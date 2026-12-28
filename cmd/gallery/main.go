@@ -3,6 +3,7 @@
 package main
 
 import (
+	"flag"
 	"image"
 	"image/color"
 	"log"
@@ -21,10 +22,18 @@ import (
 )
 
 func main() {
+	fast := flag.Bool("speed", false, "print how many frames a second each page gets, and quit")
+	wide := flag.Int("width", 1180, "of the window")
+	high := flag.Int("height", 800, "of the window")
+	flag.Parse()
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("rime gallery"), app.Size(1180, 800), app.MinSize(900, 560))
-		if err := run(w); err != nil {
+		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(900, 560))
+		show := run
+		if *fast {
+			show = speed
+		}
+		if err := show(w); err != nil {
 			log.Fatal(err)
 		}
 		os.Exit(0)

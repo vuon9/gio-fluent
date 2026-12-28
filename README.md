@@ -16,6 +16,8 @@ cd rime
 go run ./cmd/gallery
 ```
 
+To see how many frames a second your computer draws, run `go run ./cmd/gallery -speed` and keep its window in view. `-width` and `-height` set the window size.
+
 ## What is in it
 
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, segmented switches, menus, and tabs.
