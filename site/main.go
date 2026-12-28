@@ -55,7 +55,7 @@ func write(out string) error {
 	if err := put(out, "rime.svg", logo); err != nil {
 		return err
 	}
-	for _, dir := range []string{"style.css", "pictures"} {
+	for _, dir := range []string{"style.css", "analytics.js", "pictures"} {
 		err := fs.WalkDir(root, "site/"+dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err

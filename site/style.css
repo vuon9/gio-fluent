@@ -36,6 +36,8 @@ img { display: block; max-width: 100%; height: auto; }
 .intro .small { margin-top: 28px; font-size: 14px; }
 
 footer { max-width: 1036px; margin: 0 auto; padding: 20px 24px 28px; border-top: 1px solid var(--line); text-align: center; font-size: 14px; }
+footer button { margin-left: 14px; padding: 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+:root { --analytics-bg: light-dark(#fff, #1c1f2e); --analytics-ink: var(--fg); --analytics-line: var(--line); }
 
 /* docs */
 .docs { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; max-width: 1060px; margin: 0 auto; padding: 12px; }
