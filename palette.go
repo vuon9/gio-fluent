@@ -28,6 +28,7 @@ type Palette struct {
 	at       int // the picked one of the commands found
 	ptr      image.Point
 	shown    bool
+	fence    fence
 	since    time.Time
 	searched string
 }
@@ -90,6 +91,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 		th.scrim(gtx)
 		return layout.Dimensions{Size: size}
 	})
+	defer p.fence.open(gtx, &p.search, &p.search)()
 	gtx.Constraints = layout.Constraints{Max: image.Pt(min(size.X-gtx.Dp(48), gtx.Dp(560)), min(size.Y*3/4, gtx.Dp(478)))}
 	defer op.Offset(image.Pt((size.X-gtx.Constraints.Max.X)/2, size.Y/8)).Push(gtx.Ops).Pop()
 	Appear(gtx, p.since, func(gtx layout.Context) layout.Dimensions { return th.paletteCard(gtx, p, cmds, found, can) })

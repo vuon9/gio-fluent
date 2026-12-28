@@ -75,6 +75,23 @@ func (th *Theme) Card(gtx layout.Context, w layout.Widget) layout.Dimensions {
 	return Panel(gtx, th.Bg1, th.Stroke2, RadiusL, layout.UniformInset(16), w)
 }
 
+// CardButton is a card to press, one of a few to choose from: w on a soft
+// fill, as large as the least room there is. name is what a screen reader
+// calls it.
+func (th *Theme) CardButton(gtx layout.Context, c *widget.Clickable, name string, picked bool, w layout.Widget) layout.Dimensions {
+	return th.press(gtx, c, semantic.Button, name, RadiusL, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(picked).Add(gtx.Ops)
+		bg, edge := th.Hover, transparent
+		if c.Hovered() {
+			bg = th.Control
+		}
+		if picked {
+			edge = th.BrandFg
+		}
+		return Panel(gtx, bg, edge, RadiusL, layout.UniformInset(16), w)
+	})
+}
+
 // Kind is a button's look.
 type Kind int
 

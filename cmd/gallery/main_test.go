@@ -355,3 +355,83 @@ func TestListItem(t *testing.T) {
 		t.Fatal("the button picked its row, or did nothing", s.g.picked["branch"])
 	}
 }
+
+// The form is emptied after a question with three answers, and a draft comes
+// back as it was.
+func TestThreeAnswers(t *testing.T) {
+	for _, tc := range []struct {
+		answer      string
+		name, draft string // what the form has after, and after the draft is opened
+	}{
+		{"Cancel", "webshop", ""},
+		{"Don't save", "", ""},
+		{"Save draft", "", "webshop"},
+	} {
+		t.Run(tc.answer, func(t *testing.T) {
+			s := newScreen("Form")
+			s.click(t, "Start over")
+			if s.g.dialog.Open {
+				t.Fatal("asked about an empty form")
+			}
+			s.g.form.name.Editor.SetText("webshop")
+			s.click(t, "Start over")
+			s.click(t, tc.answer)
+			if got := s.g.form.name.Text(); s.g.dialog.Open || got != tc.name {
+				t.Fatalf("open %v, the name is %q", s.g.dialog.Open, got)
+			}
+			if tc.draft != "" {
+				s.click(t, "Open draft")
+				if got := s.g.form.name.Text(); got != tc.draft {
+					t.Fatalf("the draft's name is %q", got)
+				}
+			}
+		})
+	}
+}
+
+// A dialog with a field has the keys in it, and Enter there is its action.
+func TestRename(t *testing.T) {
+	s := newScreen("Agent chat")
+	s.g.menu("session").Open = true
+	s.frame()
+	s.click(t, "Rename")
+	s.typed("Sign-in") // over the old name, which is selected
+	s.r.Queue(key.Event{Name: key.NameReturn, State: key.Press})
+	s.frame()
+	if got := s.g.agent.all[0].name; s.g.dialog.Open || got != "Sign-in" {
+		t.Fatalf("open %v, the name is %q", s.g.dialog.Open, got)
+	}
+}
+
+// A dialog with no action closes with its X or by a pick in it.
+func TestWideDialog(t *testing.T) {
+	s := newScreen("Form")
+	s.click(t, "Templates")
+	s.r.Queue(key.Event{Name: key.NameReturn, State: key.Press})
+	s.frame()
+	if !s.g.dialog.Open {
+		t.Fatal("Enter closed it, with nothing to agree to")
+	}
+	s.click(t, "Close")
+	if s.g.dialog.Open {
+		t.Fatal("the X did not close it")
+	}
+	s.click(t, "Templates")
+	s.click(t, "Library")
+	if s.g.dialog.Open || s.g.form.name.Text() != "library" {
+		t.Fatalf("open %v, the name is %q", s.g.dialog.Open, s.g.form.name.Text())
+	}
+}
+
+// The icons are found as one types, and the box says how many.
+func TestIconSearch(t *testing.T) {
+	s := newScreen("Icons")
+	s.click(t, "Search")
+	s.typed("folder_o")
+	if _, ok := s.find("folder_open"); !ok {
+		t.Fatal("folder_open was not found")
+	}
+	if _, ok := s.find("chat"); ok {
+		t.Fatal("chat is still there")
+	}
+}

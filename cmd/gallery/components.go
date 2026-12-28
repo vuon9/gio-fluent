@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 	"time"
 
 	"gioui.org/layout"
@@ -16,20 +17,23 @@ import (
 
 // parts is what the controls on the Controls page keep.
 type parts struct {
-	ctx        rime.ContextMenu
-	tabs       rime.Tabs
-	names      []string // the tabs
-	slider     widget.Float
-	field, bad rime.Field
-	many       rime.Field
-	steps      int
-	radio      int
+	ctx         rime.ContextMenu
+	tabs        rime.Tabs
+	names       []string // the tabs
+	slider      widget.Float
+	field, bad  rime.Field
+	many        rime.Field
+	grow, small rime.Field
+	steps       int
+	radio       int
 }
 
 func newParts() parts {
 	return parts{names: []string{"Files", "Changes", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
-		many: rime.Field{Hint: "A few lines", Lines: 2}}
+		many:  rime.Field{Hint: "A few lines", Lines: 2},
+		grow:  rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
+		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true}}
 }
 
 // row is one line of the page: a control's name, as in the code, and the
@@ -74,11 +78,20 @@ func (g *gallery) controls(gtx layout.Context) layout.Dimensions {
 }
 
 func (g *gallery) iconPage(gtx layout.Context) layout.Dimensions {
+	all, find := rime.IconNames(), strings.ToLower(strings.TrimSpace(g.iconSearch.Text()))
+	names := slices.DeleteFunc(slices.Clone(all), func(n string) bool { return !strings.Contains(n, find) })
+	g.iconSearch.Note = fmt.Sprint(len(names), " of ", len(all))
 	return g.pane(gtx, "Icons", func(gtx layout.Context) layout.Dimensions {
+		if len(names) == 0 {
+			return g.th.Empty(gtx, "search", "No icon found", "Try another word, such as arrow.")
+		}
 		return g.scrolled(gtx, g.list("icons"), 780, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-			return layout.UniformInset(20).Layout(gtx, g.icons)
+			return layout.UniformInset(20).Layout(gtx, func(gtx layout.Context) layout.Dimensions { return g.icons(gtx, names) })
 		})
-	})
+	}, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Max.X = gtx.Dp(220)
+		return g.th.Field(gtx, &g.iconSearch)
+	}))
 }
 
 func (g *gallery) rows() []row {
@@ -110,6 +123,8 @@ func (g *gallery) fields() []row {
 	return []row{
 		{name: "Field", states: []layout.Widget{field(&p.field), field(&p.bad)}, line: layout.Baseline},
 		{name: "Field, Lines", states: []layout.Widget{field(&p.many)}},
+		{name: "Field, MaxLines", states: []layout.Widget{field(&p.grow)}},
+		{name: "Field, Small", states: []layout.Widget{field(&p.small)}},
 		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			if g.btn("step less").Clicked(gtx) {
 				p.steps--
@@ -363,8 +378,8 @@ func (g *gallery) tabRow(gtx layout.Context) layout.Dimensions {
 }
 
 // icons is a grid of every icon over its name.
-func (g *gallery) icons(gtx layout.Context) layout.Dimensions {
-	th, names := g.th, rime.IconNames()
+func (g *gallery) icons(gtx layout.Context, names []string) layout.Dimensions {
+	th := g.th
 	cell := image.Pt(gtx.Dp(104), gtx.Dp(56))
 	cols := max(gtx.Constraints.Max.X/cell.X, 1)
 	for i, n := range names {

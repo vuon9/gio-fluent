@@ -196,6 +196,7 @@ func (g *gallery) sessionMenu(gtx layout.Context, s *session) layout.Dimensions 
 	m.Title, m.Right = "Session", true
 	d, i := g.th.IconMenu(gtx, m, "more_horizontal", false, []rime.MenuItem{
 		{Icon: "copy", Label: "Duplicate"},
+		{Icon: "rename", Label: "Rename"},
 		{Icon: "delete", Label: "Delete", Danger: true},
 	})
 	switch i {
@@ -203,6 +204,16 @@ func (g *gallery) sessionMenu(gtx layout.Context, s *session) layout.Dimensions 
 		c := newSession(s.name+" 2", s.turns...)
 		a.all = append(a.all, c)
 	case 1:
+		g.rename.Editor.SetText(s.name)
+		g.rename.Editor.SetCaret(g.rename.Editor.Len(), 0) // all of it, to type over
+		g.askWith(rime.Dialog{Title: "Rename session", Action: "Rename", Focus: &g.rename.Editor}, func(gtx layout.Context) layout.Dimensions {
+			return g.th.Field(gtx, &g.rename)
+		}, func() {
+			if name := strings.TrimSpace(g.rename.Text()); name != "" {
+				s.name = name
+			}
+		}, nil)
+	case 2:
 		g.ask(rime.Dialog{Title: "Delete this session?", Text: "\"" + s.name + "\" and its messages are gone for good.", Action: "Delete session", Danger: true}, func() {
 			a.all = append(a.all[:a.open:a.open], a.all[a.open+1:]...)
 			if len(a.all) == 0 {

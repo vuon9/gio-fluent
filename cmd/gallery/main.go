@@ -96,16 +96,20 @@ type gallery struct {
 	look   look
 	page   int
 
-	btns    map[string]*widget.Clickable
-	lists   map[string]*widget.List
-	scroll  *material.Theme // for the scrollbars only
-	on      map[string]bool
-	picked  map[string]int
-	menus   map[string]*rime.Menu
-	toasts  rime.Toasts
-	dialog  rime.Dialog
-	palette rime.Palette
-	then    func() // what the dialog's action does
+	btns       map[string]*widget.Clickable
+	lists      map[string]*widget.List
+	scroll     *material.Theme // for the scrollbars only
+	on         map[string]bool
+	picked     map[string]int
+	menus      map[string]*rime.Menu
+	toasts     rime.Toasts
+	dialog     rime.Dialog
+	palette    rime.Palette
+	then       func()        // what the dialog\'s action does
+	other      func()        // and its other button
+	body       layout.Widget // what is in it
+	iconSearch rime.Field
+	rename     rime.Field
 
 	parts    parts
 	alerts   []*rime.Alert
@@ -120,21 +124,23 @@ type gallery struct {
 
 func newGallery() *gallery {
 	g := &gallery{
-		shaper:  newShaper(),
-		look:    look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
-		btns:    map[string]*widget.Clickable{},
-		lists:   map[string]*widget.List{},
-		scroll:  material.NewTheme(),
-		on:      map[string]bool{"switch on": true, "toggle on": true, "check on": true, "notify": true, "thinking": true},
-		picked:  map[string]int{},
-		menus:   map[string]*rime.Menu{},
-		parts:   newParts(),
-		alerts:  newAlerts(),
-		links:   newLinks(),
-		agent:   newAgent(),
-		form:    newForm(),
-		runs:    newRuns(),
-		palette: rime.Palette{Hint: "What do you want to do?"},
+		shaper:     newShaper(),
+		look:       look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
+		btns:       map[string]*widget.Clickable{},
+		lists:      map[string]*widget.List{},
+		scroll:     material.NewTheme(),
+		on:         map[string]bool{"switch on": true, "toggle on": true, "check on": true, "notify": true, "thinking": true},
+		picked:     map[string]int{},
+		menus:      map[string]*rime.Menu{},
+		parts:      newParts(),
+		alerts:     newAlerts(),
+		links:      newLinks(),
+		agent:      newAgent(),
+		form:       newForm(),
+		runs:       newRuns(),
+		iconSearch: rime.Field{Hint: "Search", Icon: "search", Small: true},
+		rename:     rime.Field{Label: "Name"},
+		palette:    rime.Palette{Hint: "What do you want to do?"},
 	}
 	g.textSize = 14
 	g.retheme()
@@ -235,8 +241,11 @@ func (g *gallery) open(name string) {
 }
 
 // ask opens the dialog; then runs when its action is taken.
-func (g *gallery) ask(d rime.Dialog, then func()) {
-	g.dialog, g.then = d, then
+func (g *gallery) ask(d rime.Dialog, then func()) { g.askWith(d, nil, then, nil) }
+
+// askWith is ask with body in the dialog, and other for its second way out.
+func (g *gallery) askWith(d rime.Dialog, body layout.Widget, then, other func()) {
+	g.dialog, g.body, g.then, g.other = d, body, then, other
 	g.dialog.Show()
 }
 
@@ -280,8 +289,12 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	top := gtx
 	top.Constraints.Min = top.Constraints.Max
 	layout.NE.Layout(top, func(gtx layout.Context) layout.Dimensions { return th.ToastStack(gtx, &g.toasts) })
-	if th.Dialog(gtx, &g.dialog, nil) {
+	switch th.Dialog(gtx, &g.dialog, g.body) {
+	case rime.Agreed:
 		g.then()
+		gtx.Execute(op.InvalidateCmd{})
+	case rime.TookOther:
+		g.other()
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	g.paletteLayer(gtx)
