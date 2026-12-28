@@ -1,11 +1,11 @@
-package fluent
+package rime
 
 import (
 	"image"
 
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/op/clip"
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
@@ -19,29 +19,36 @@ var (
 	CornerNames = []string{"Square", "Subtle", "Rounded", "Round"}
 )
 
-// The corner radii of the choice set.
+// The corner radii of the choice set. There are two rules: what is small and
+// pressed is a pill, and rows and surfaces are soft, where what sits in a
+// surface takes its radius less the gap between them, so their corners run in
+// parallel.
 var (
-	RadiusM unit.Dp // rows, buttons, fields
-	RadiusL unit.Dp // cards, menus, toasts, the chat box
+	RadiusC unit.Dp // controls: buttons, tabs, one-line fields, switches between views
+	RadiusM unit.Dp // rows
+	RadiusL unit.Dp // cards, menus, toasts, fields of many lines
 	RadiusX unit.Dp // the window's panes
 )
 
+// pill is more than half the height of any control.
+const pill unit.Dp = 100
+
 func init() { SetCorners("") }
 
-func (c Corners) radii() (m, l, x unit.Dp) {
+func (c Corners) radii() (ctl, m, l, x unit.Dp) {
 	switch c {
 	case "square":
-		return 0, 0, 0
+		return 0, 0, 0, 0
 	case "subtle":
-		return 4, 6, 8
+		return 8, 8, 14, 16
 	case "round":
-		return 10, 18, 24
+		return pill, 16, 22, 30
 	}
-	return 8, 12, 14
+	return pill, 12, 18, 24
 }
 
 // SetCorners sets the radii.
-func SetCorners(c Corners) { RadiusM, RadiusL, RadiusX = c.radii() }
+func SetCorners(c Corners) { RadiusC, RadiusM, RadiusL, RadiusX = c.radii() }
 
 // CornerTile is a pick of c: a picture of a pane's corner over its name.
 func (th *Theme) CornerTile(gtx layout.Context, b *widget.Clickable, c Corners, name string, picked bool) layout.Dimensions {
@@ -50,16 +57,17 @@ func (th *Theme) CornerTile(gtx layout.Context, b *widget.Clickable, c Corners, 
 	if picked {
 		edge, fg = th.BrandFg, th.Fg1
 	}
-	return b.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return th.press(gtx, b, semantic.RadioButton, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(picked).Add(gtx.Ops)
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				_, _, r := c.radii()
+				_, _, _, r := c.radii()
 				bg := th.Bg2
 				if b.Hovered() {
 					bg = th.Hover
 				}
 				Fill(gtx, size, RadiusM, bg)
-				in := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(RadiusM)).Push(gtx.Ops)
+				in := Shape(gtx, size, RadiusM).Push(gtx.Ops)
 				st := op.Offset(image.Pt(gtx.Dp(20), gtx.Dp(14))).Push(gtx.Ops)
 				Fill(gtx, size.Mul(2), r, th.Bg1) // only its corner shows
 				Border(gtx, size.Mul(2), r, th.Fg3)
@@ -72,4 +80,22 @@ func (th *Theme) CornerTile(gtx layout.Context, b *widget.Clickable, c Corners, 
 			layout.Rigid(th.Text(Caption, fg, name).Layout),
 		)
 	})
+}
+
+// CornerTiles is a pick of how round the corners are: a tile for each of
+// AllCorners. bs are their clicks.
+func (th *Theme) CornerTiles(gtx layout.Context, bs []*widget.Clickable, picked int) layout.Dimensions {
+	kids := make([]layout.FlexChild, len(AllCorners))
+	for i, c := range AllCorners {
+		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			in := layout.Inset{}
+			if i > 0 {
+				in.Left = 10
+			}
+			return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.CornerTile(gtx, bs[i], c, CornerNames[i], i == picked)
+			})
+		})
+	}
+	return layout.Flex{}.Layout(gtx, kids...)
 }

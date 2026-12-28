@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"image"
@@ -8,6 +8,7 @@ import (
 	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -17,7 +18,7 @@ import (
 	"gioui.org/widget"
 )
 
-// The controls of panes and panels: the pane's 32 dp bar, tabs, chips
+// The controls of panes and panels: the pane's bar, tabs, chips
 // for filters, fold rows, a confirm in place of a row. Feature code uses
 // these instead of drawing its own.
 
@@ -204,7 +205,7 @@ func (ts *Tabs) grow(n int) {
 	}
 }
 
-// TabRow lays out tabs side by side, 24 dp high: the picked one on a grey
+// TabRow lays out tabs side by side, SmallHeight high: the picked one on a grey
 // pill, the others dim until hovered. Read its clicks with ts.Clicked and
 // ts.Closed.
 func (th *Theme) TabRow(gtx layout.Context, ts *Tabs, tabs []Tab, picked int) layout.Dimensions {
@@ -312,7 +313,7 @@ func (th *Theme) tabLiftDraw(gtx layout.Context, ts *Tabs, liftX int, d layout.D
 	}
 	defer op.Offset(image.Pt(liftX, 0)).Push(gtx.Ops).Pop()
 	size := image.Pt(ts.xs[2*pi+1]-ts.xs[2*pi]-gtx.Dp(tabGap), d.Size.Y) // a solid pill under it, so it covers the tabs it passes
-	Fill(gtx, size, RadiusM, th.Bg4)
+	Fill(gtx, size, RadiusC, th.Bg4)
 	lifted.Add(gtx.Ops)
 }
 
@@ -325,8 +326,8 @@ const (
 
 func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool) layout.Dimensions {
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tabWidest))
-	d := c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		pointer.CursorPointer.Add(gtx.Ops)
+	d := th.press(gtx, c, semantic.Button, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(picked).Add(gtx.Ops)
 		bg, fg := transparent, th.Fg2
 		switch {
 		case picked:
@@ -334,11 +335,11 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 		case c.Hovered() || x.Hovered():
 			bg = th.Hover
 		}
-		in := layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8}
+		in := layout.Inset{Top: 5, Bottom: 6, Left: 12, Right: 12}
 		if t.Close {
-			in.Right = 4
+			in.Right = 7
 		}
-		return Panel(gtx, bg, transparent, RadiusM, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) })
+		return Panel(gtx, bg, transparent, RadiusC, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) })
 	})
 	if t.Title != "" && c.Hovered() {
 		if t.Card {
@@ -353,10 +354,7 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 func (th *Theme) tabFace(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool, fg color.NRGBA) layout.Dimensions {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			l := th.Line(Caption+1, fg, t.Label)
-			if picked {
-				l.Font.Weight = font.Medium
-			}
+			l := th.Label(Caption+1, fg, t.Label) // as strong when not picked: the tabs after it stay in place
 			if t.Italic {
 				l.Font.Style = font.Italic
 			}
@@ -389,13 +387,13 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 			Fill(gtx, image.Pt(gtx.Dp(6), gtx.Dp(6)), 3, th.BrandFg)
 			return layout.Dimensions{Size: size}
 		}
-		return x.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.press(gtx, x, semantic.Button, "Close "+t.Label, RadiusC, func(gtx layout.Context) layout.Dimensions {
 			fg := th.Fg3
 			if picked || hov {
 				fg = th.Fg2
 			}
 			if x.Hovered() {
-				Fill(gtx, size, RadiusM, th.Pressed)
+				Fill(gtx, size, RadiusC, th.Pressed)
 			}
 			defer op.Offset(image.Pt(gtx.Dp(2), gtx.Dp(2))).Push(gtx.Ops).Pop()
 			Icon(gtx, "dismiss", 12, fg)
@@ -404,15 +402,15 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 	})
 }
 
-// Chips is one look for filters: a row of pills, the picked one filled.
+// Chips is one look for filters: a row of outlines, the picked one filled.
 // off[i] dims a chip that has nothing to show (it still takes clicks).
 func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []string, picked int, off []bool) layout.Dimensions {
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {
 		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return b.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					pointer.CursorPointer.Add(gtx.Ops)
+			return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.press(gtx, b, semantic.RadioButton, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
+					semantic.SelectedOp(i == picked).Add(gtx.Ops)
 					bg, border, fg := transparent, th.Stroke2, th.Fg2
 					switch {
 					case i == picked:
@@ -422,7 +420,7 @@ func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []stri
 					case b.Hovered():
 						bg = th.Hover
 					}
-					return Panel(gtx, bg, border, 10, layout.Inset{Top: 2, Bottom: 2, Left: 8, Right: 8}, th.Line(Caption, fg, labels[i]).Layout)
+					return Panel(gtx, bg, border, RadiusC, layout.Inset{Top: 4, Bottom: 5, Left: 12, Right: 12}, th.Line(Caption+1, fg, labels[i]).Layout)
 				})
 			})
 		})
@@ -440,10 +438,9 @@ func (th *Theme) Section(gtx layout.Context, c *widget.Clickable, title string, 
 		icon = "chevron_right"
 	}
 	kids := append([]layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-		return c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			pointer.CursorPointer.Add(gtx.Ops)
+		return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Inset{Top: 4, Bottom: 4, Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 8, Bottom: 8, Left: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 12, th.Fg3) }),
 					layout.Rigid(layout.Spacer{Width: 6}.Layout),
@@ -475,30 +472,13 @@ func (th *Theme) ConfirmChoices(gtx layout.Context, question string, actions []s
 	for i := len(actions) - 1; i >= 0; i-- {
 		kids = append(kids, layout.Rigid(layout.Spacer{Width: 4}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if i == 0 {
-				return th.dangerButton(gtx, bs[i], actions[i])
+				return th.SmallButton(gtx, bs[i], Danger, actions[i])
 			}
 			return th.SmallButton(gtx, bs[i], Standard, actions[i])
 		}))
 	}
-	return Panel(gtx, th.DangerBg, transparent, RadiusM, layout.Inset{Top: 4, Bottom: 4, Left: 12, Right: 4}, func(gtx layout.Context) layout.Dimensions {
+	return Panel(gtx, th.DangerBg, transparent, RadiusL, layout.Inset{Top: 8, Bottom: 8, Left: 16, Right: 8}, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
-	})
-}
-
-// dangerButton is a 24 dp text button in the error color, for the action
-// a Confirm asks about.
-func (th *Theme) dangerButton(gtx layout.Context, c *widget.Clickable, label string) layout.Dimensions {
-	return c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Min = image.Point{}
-		pointer.CursorPointer.Add(gtx.Ops)
-		bg, fg := th.Danger, th.OnBrand
-		if th.Dark { // the danger color is light there
-			fg = th.Nav
-		}
-		if c.Hovered() {
-			bg = mix(th.Danger, th.Fg1, 0x30)
-		}
-		return Panel(gtx, bg, transparent, RadiusM, layout.Inset{Top: 2, Bottom: 2, Left: 10, Right: 10}, th.Strong(Body, fg, label).Layout)
 	})
 }
 
@@ -524,7 +504,7 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 			return d
 		}))
 	}
-	return Panel(gtx, th.Hover, th.Hover, RadiusM+2, layout.UniformInset(2), func(gtx layout.Context) layout.Dimensions {
+	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(segmentGap), func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{}.Layout(gtx, kids...)
 	})
 }
@@ -532,26 +512,23 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 // segment is one choice of a segmented switch: the picked one a raised
 // card on the track, lighter than it in dark mode too.
 func (th *Theme) segment(gtx layout.Context, b *widget.Clickable, label string, picked, fill bool) layout.Dimensions {
-	return b.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		pointer.CursorPointer.Add(gtx.Ops)
+	return th.press(gtx, b, semantic.RadioButton, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(picked).Add(gtx.Ops)
 		bg, border, fg := transparent, transparent, th.Fg2
 		if picked {
-			bg, border, fg = th.Bg1, th.Stroke2, th.Fg1
+			bg, border, fg = white, th.Stroke2, th.Fg1
 			if th.Dark {
-				bg = th.Picked
+				bg, border = th.Pressed, transparent
 			}
 		} else if b.Hovered() {
 			bg = th.Hover
 		}
-		in, size := layout.Inset{Top: 1, Bottom: 1, Left: 8, Right: 8}, Caption+1
+		in, size := layout.Inset{Top: 4, Bottom: 5, Left: 13, Right: 13}, Caption+1
 		if fill {
-			in, size = layout.Inset{Top: 5, Bottom: 5}, Body
+			in, size = layout.Inset{Top: 4, Bottom: 4}, Body
 		}
-		return Panel(gtx, bg, border, RadiusM, in, func(gtx layout.Context) layout.Dimensions {
-			l := th.Line(size, fg, label)
-			if picked {
-				l.Font.Weight = font.SemiBold
-			}
+		return Panel(gtx, bg, border, RadiusC, in, func(gtx layout.Context) layout.Dimensions {
+			l := th.Label(size, fg, label) // as strong when not picked, to keep its width
 			if fill {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				l.Alignment = text.Middle

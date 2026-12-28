@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"image"
@@ -30,7 +30,7 @@ func TestToastBellPointer(t *testing.T) {
 	r.Frame(ops)
 	r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(float32(d.Size.X)/2, float32(d.Size.Y)/2)})
 	r.Frame(ops)
-	if got := r.Cursor(); got != pointer.CursorPointer {
-		t.Fatalf("toast bell cursor = %v, want pointer", got)
+	if got := r.Cursor(); got != pointer.CursorDefault {
+		t.Fatalf("toast bell cursor = %v, want the arrow, as on macOS", got)
 	}
 }

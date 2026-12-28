@@ -1,0 +1,79 @@
+package rime
+
+import (
+	"image"
+
+	"gioui.org/io/semantic"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"gioui.org/widget"
+)
+
+const markSize unit.Dp = 18
+
+// Check draws a checkbox's box, for a row that is itself what is clicked.
+func (th *Theme) Check(gtx layout.Context, on bool) layout.Dimensions {
+	return th.mark(gtx, on, min(RadiusM, 6), func(gtx layout.Context) { Icon(gtx, "checkmark", 14, th.OnBrand) })
+}
+
+func (th *Theme) mark(gtx layout.Context, on bool, r unit.Dp, in func(gtx layout.Context)) layout.Dimensions {
+	size := image.Pt(gtx.Dp(markSize), gtx.Dp(markSize))
+	if !on {
+		Fill(gtx, size, r, th.Bg1)
+		Border(gtx, size, r, th.Fg3)
+		return layout.Dimensions{Size: size}
+	}
+	Fill(gtx, size, r, th.Brand)
+	defer op.Offset(image.Pt(gtx.Dp(2), gtx.Dp(2))).Push(gtx.Ops).Pop()
+	in(gtx)
+	return layout.Dimensions{Size: size}
+}
+
+// Checkbox is a choice of its own, on or off.
+func (th *Theme) Checkbox(gtx layout.Context, c *widget.Clickable, on bool, label string) layout.Dimensions {
+	return th.choice(gtx, c, semantic.CheckBox, on, label, func(gtx layout.Context) layout.Dimensions { return th.Check(gtx, on) })
+}
+
+// Radio is one choice of a few, of which one is picked.
+func (th *Theme) Radio(gtx layout.Context, c *widget.Clickable, on bool, label string) layout.Dimensions {
+	return th.choice(gtx, c, semantic.RadioButton, on, label, func(gtx layout.Context) layout.Dimensions {
+		return th.mark(gtx, on, pill, func(gtx layout.Context) {
+			defer op.Offset(image.Pt(gtx.Dp(3), gtx.Dp(3))).Push(gtx.Ops).Pop()
+			Fill(gtx, image.Pt(gtx.Dp(8), gtx.Dp(8)), pill, th.OnBrand)
+		})
+	})
+}
+
+func (th *Theme) choice(gtx layout.Context, c *widget.Clickable, class semantic.ClassOp, on bool, label string, box layout.Widget) layout.Dimensions {
+	gtx.Constraints.Min = image.Point{}
+	return th.press(gtx, c, class, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(on).Add(gtx.Ops)
+		return layout.Inset{Top: 5, Bottom: 5, Left: 6, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(box),
+				layout.Rigid(layout.Spacer{Width: 9}.Layout), layout.Rigid(th.Text(Body, th.Fg1, label).Layout))
+		})
+	})
+}
+
+// Stepper changes a value a step at a time: less, the value, more. In what
+// it counts, what names the buttons for screen readers.
+func (th *Theme) Stepper(gtx layout.Context, less, more *widget.Clickable, value, what string) layout.Dimensions {
+	side := func(c *widget.Clickable, icon, name string) layout.FlexChild {
+		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.press(gtx, c, semantic.Button, name+" "+what, RadiusC, func(gtx layout.Context) layout.Dimensions {
+				bg, fg := th.buttonPaint(gtx, c, Subtle)
+				return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 14, fg) })
+			})
+		})
+	}
+	return box(gtx, ControlHeight, 0, RadiusC, th.Control, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			side(less, "subtract", "Less"),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.X = gtx.Dp(44)
+				return layout.Center.Layout(gtx, th.Line(Body, th.Fg1, value).Layout)
+			}),
+			side(more, "add", "More"))
+	})
+}

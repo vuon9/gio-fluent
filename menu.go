@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"image"
@@ -12,6 +12,7 @@ import (
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -43,6 +44,7 @@ type Menu struct {
 	Title  string // shown under the button while the pointer is on it, closed
 	Strong bool   // the label is a title: body size, semibold, full color
 	Bare   bool   // no chevron
+	Field  bool   // the button is a form's field: filled, with arrows up and down
 	After  string // a quieter word after the label
 	button widget.Clickable
 	scrim  widget.Clickable
@@ -64,8 +66,8 @@ type Menu struct {
 }
 
 const (
-	menuPad  = 8 // beside a row's content
-	menuEdge = 4 // around the rows
+	menuPad  = 10 // beside a row's content
+	menuEdge = 6  // around the rows
 )
 
 // searchFrom is how many items make a menu long enough for a search box.
@@ -96,14 +98,24 @@ func (m *Menu) shown(items []MenuItem, body int) []int {
 // items above it (up) or below it. It returns the item picked, or -1.
 func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []MenuItem, up bool) (layout.Dimensions, int) {
 	picked := m.update(gtx, th, items)
-	d := m.button.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	name := ""
+	if label == "" {
+		name = m.Title
+	}
+	d := th.press(gtx, &m.button, semantic.Button, name, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
-		pointer.CursorPointer.Add(gtx.Ops)
 		bg, fg := th.menuPaint(m, items)
-		return Panel(gtx, bg, transparent, RadiusM, layout.Inset{Top: 4, Bottom: 4, Left: 6, Right: 4}, func(gtx layout.Context) layout.Dimensions {
+		in := layout.Inset{Top: 5, Bottom: 6, Left: 10, Right: 7}
+		if m.Field {
+			in = layout.Inset{Top: 7, Bottom: 8, Left: 16, Right: 10}
+		}
+		return Panel(gtx, bg, transparent, RadiusC, in, func(gtx layout.Context) layout.Dimensions {
 			end := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "chevron_down", 16, th.Fg3) }
 			if m.Bare {
 				end = layout.Spacer{Width: 2}.Layout
+			}
+			if m.Field {
+				end = func(gtx layout.Context) layout.Dimensions { return upDown(gtx, th.Fg2) }
 			}
 			return th.menuButton(gtx, m, icon, label, fg, end)
 		})
@@ -116,11 +128,26 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	return d, picked
 }
 
+// upDown is the pair of arrows of a field that opens a list.
+func upDown(gtx layout.Context, c color.NRGBA) layout.Dimensions {
+	defer op.Offset(image.Pt(gtx.Dp(8), -gtx.Dp(1))).Push(gtx.Ops).Pop()
+	Icon(gtx, "chevron_up", 10, c)
+	defer op.Offset(image.Pt(0, gtx.Dp(8))).Push(gtx.Ops).Pop()
+	Icon(gtx, "chevron_down", 10, c)
+	return layout.Dimensions{Size: image.Pt(gtx.Dp(20), gtx.Dp(16))}
+}
+
 // menuPaint is the fill and the text color of a menu's button.
 func (th *Theme) menuPaint(m *Menu, items []MenuItem) (bg, fg color.NRGBA) {
 	bg, fg = transparent, th.Fg2
+	if m.Field {
+		bg, fg = th.Control, th.Fg1
+	}
 	if m.button.Hovered() || m.Open {
 		bg = th.Hover
+		if m.Field {
+			bg = th.Picked
+		}
 	}
 	if slices.ContainsFunc(items, func(it MenuItem) bool { return it.Checked && it.Danger }) {
 		fg = th.Danger
@@ -150,7 +177,7 @@ func (th *Theme) menuIcon(gtx layout.Context, icon string, fg color.NRGBA) layou
 }
 
 func (th *Theme) menuLabel(gtx layout.Context, m *Menu, label string, fg color.NRGBA) layout.Dimensions {
-	if label == "" { // an empty line is taller than the icons: the button keeps to 24 dp
+	if label == "" { // an empty line is taller than the icons: the button keeps its height
 		return layout.Dimensions{}
 	}
 	if m.Strong {
@@ -165,8 +192,7 @@ func (th *Theme) menuLabel(gtx layout.Context, m *Menu, label string, fg color.N
 // when on (a filter that hides something).
 func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, items []MenuItem) (layout.Dimensions, int) {
 	picked := m.update(gtx, th, items)
-	d := m.button.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		pointer.CursorPointer.Add(gtx.Ops)
+	d := th.press(gtx, &m.button, semantic.Button, m.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		bg, fg := transparent, th.Fg2
 		if m.button.Hovered() || m.Open {
 			bg = th.Hover
@@ -174,7 +200,7 @@ func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, ite
 		if on {
 			fg = th.BrandFg
 		}
-		return Panel(gtx, bg, transparent, RadiusM, layout.UniformInset(4), func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
+		return box(gtx, SmallHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
 	})
 	track(gtx, &m.at, d.Size)
 	th.menuPopup(gtx, m, d, items, false)
@@ -188,8 +214,7 @@ func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, ite
 // upward, lined up with the button's right edge when m.Right is set.
 func (th *Theme) BarMenu(gtx layout.Context, m *Menu, items []MenuItem, w layout.Widget) (layout.Dimensions, int) {
 	picked := m.update(gtx, th, items)
-	d := m.button.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		pointer.CursorPointer.Add(gtx.Ops)
+	d := th.press(gtx, &m.button, semantic.Button, m.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		return th.BarItem(gtx, m.button.Hovered() || m.Open, w)
 	})
 	track(gtx, &m.at, d.Size)
@@ -213,7 +238,7 @@ func (th *Theme) BarItem(gtx layout.Context, hover bool, w layout.Widget) layout
 	if hover {
 		v := gtx.Dp(3)
 		off := op.Offset(image.Pt(0, v)).Push(gtx.Ops)
-		Fill(gtx, image.Pt(size.X, size.Y-2*v), RadiusM, th.Hover)
+		Fill(gtx, image.Pt(size.X, size.Y-2*v), RadiusC, th.Hover)
 		off.Pop()
 	}
 	defer op.Offset(image.Pt(pad, (size.Y-c.Size.Y)/2)).Push(gtx.Ops).Pop()
@@ -682,7 +707,7 @@ func (th *Theme) menuSearch(m *Menu) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return Panel(gtx, th.Bg2, th.Stroke1, RadiusM, layout.Inset{Top: 4, Bottom: 4, Left: 8, Right: 8}, func(gtx layout.Context) layout.Dimensions {
+			return Panel(gtx, th.Bg1, th.Stroke2, RadiusM, layout.Inset{Top: 7, Bottom: 7, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "search", 14, th.Fg3) })
@@ -761,7 +786,7 @@ func (th *Theme) scrollThumb(gtx layout.Context, l *layout.List, n int, size ima
 	y := min(max(scrolled*size.Y/p.Length, 0), size.Y-h)
 	w := gtx.Dp(3)
 	r := image.Rect(size.X-w-gtx.Dp(1), y, size.X-gtx.Dp(1), y+h)
-	paint.FillShape(gtx.Ops, th.Stroke1, clip.UniformRRect(r, w/2).Op(gtx.Ops))
+	paint.FillShape(gtx.Ops, th.Stroke1, shape(gtx, r, w/2))
 }
 
 func (th *Theme) popup(gtx layout.Context, w layout.Widget) layout.Dimensions {
@@ -782,10 +807,10 @@ func (th *Theme) Float(gtx layout.Context, tint color.NRGBA, in layout.Inset, w 
 
 func (th *Theme) menuItem(gtx layout.Context, c *widget.Clickable, it MenuItem, hl bool) layout.Dimensions {
 	if it.Heading {
-		return layout.Inset{Top: 6, Bottom: 2, Left: 8}.Layout(gtx, th.Strong(Caption, th.Fg3, it.Label).Layout)
+		return layout.Inset{Top: 8, Bottom: 4, Left: menuPad}.Layout(gtx, th.Strong(Caption, th.Fg3, it.Label).Layout)
 	}
-	return c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		pointer.CursorPointer.Add(gtx.Ops)
+	return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(it.Checked).Add(gtx.Ops)
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		bg := transparent
 		if c.Hovered() || hl {
@@ -795,9 +820,9 @@ func (th *Theme) menuItem(gtx layout.Context, c *widget.Clickable, it MenuItem, 
 		if it.Danger {
 			fg = th.Danger
 		}
-		in := layout.Inset{Top: 3, Bottom: 3, Left: menuPad, Right: menuPad}
+		in := layout.Inset{Top: 7, Bottom: 8, Left: menuPad, Right: menuPad}
 		if it.Hint != "" {
-			in.Top, in.Bottom = 5, 5
+			in.Top, in.Bottom = 7, 8
 		}
 		return Panel(gtx, bg, transparent, RadiusM, in, func(gtx layout.Context) layout.Dimensions {
 			flex := func(w layout.Widget) layout.FlexChild { return layout.Flexed(1, w) }

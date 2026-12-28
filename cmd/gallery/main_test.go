@@ -2,28 +2,263 @@ package main
 
 import (
 	"image"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+
+	"github.com/vuon9/rime"
 )
 
-func (g *gallery) frame(ops *op.Ops, h int) {
-	ops.Reset()
-	g.layout(layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(980, h))})
+type screen struct {
+	g   *gallery
+	r   input.Router
+	now time.Time
 }
 
-// Dark draws the whole page in the dark theme.
-func TestDark(t *testing.T) {
-	g, ops := newGallery(), new(op.Ops)
-	g.frame(ops, 4000)
-	if g.th.Dark {
-		t.Fatal("starts dark")
+func newScreen(page string) *screen {
+	s := &screen{g: newGallery(), now: time.Unix(1000, 0)}
+	s.g.open(page)
+	s.frame()
+	return s
+}
+
+// frame lays the window out after a second more.
+func (s *screen) frame() {
+	s.now = s.now.Add(time.Second)
+	ops := new(op.Ops)
+	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, 2400))})
+	s.r.Frame(ops)
+}
+
+// click presses the control that says label, in its middle, or that text.
+func (s *screen) click(t *testing.T, label string) {
+	t.Helper()
+	b, ok := s.find(label)
+	if !ok {
+		t.Fatalf("nothing says %q", label)
 	}
-	g.btn("themeDark").Click()
-	g.frame(ops, 4000)
-	if !g.th.Dark {
-		t.Fatal("still light")
+	s.press(f32.Pt(float32(b.Min.X+b.Max.X)/2, float32(b.Min.Y+b.Max.Y)/2))
+}
+
+func (s *screen) press(at f32.Point) {
+	for _, k := range []pointer.Kind{pointer.Move, pointer.Press, pointer.Release} {
+		s.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: at})
+	}
+	s.frame()
+	s.frame()
+}
+
+// find is the place of the topmost control that says label, or of the start
+// of that text when it is on none.
+func (s *screen) find(label string) (at image.Rectangle, found bool) {
+	var walk func(n input.SemanticNode, on image.Rectangle)
+	walk = func(n input.SemanticNode, on image.Rectangle) {
+		if n.Desc.Gestures&input.ClickGesture != 0 {
+			on = n.Desc.Bounds
+		}
+		if n.Desc.Label == label {
+			at, found = on, true
+			if on.Empty() {
+				at = image.Rectangle{Min: n.Desc.Bounds.Min, Max: n.Desc.Bounds.Min.Add(image.Pt(10, 10))}
+			}
+		}
+		for _, k := range n.Children {
+			walk(k, on)
+		}
+	}
+	walk(s.r.AppendSemantics(nil)[0], image.Rectangle{})
+	return at, found
+}
+
+func (s *screen) typed(text string) {
+	s.r.Queue(key.EditEvent{Range: s.r.EditorState().Selection.Range, Text: text})
+	s.frame()
+	s.frame()
+}
+
+// Every page draws, in both themes.
+func TestPages(t *testing.T) {
+	for _, p := range newGallery().pages() {
+		t.Run(p.name, func(t *testing.T) {
+			s := newScreen(p.name)
+			s.click(t, "Light")
+			if s.g.th.Dark {
+				t.Fatal("still dark")
+			}
+		})
+	}
+}
+
+// A message gets a reply that stops at a question, and a yes goes on.
+func TestAgentChat(t *testing.T) {
+	s := newScreen("Agent chat")
+	s.click(t, "New session")
+	s.click(t, "Ask anything")
+	s.typed("Add a logout button")
+	s.click(t, "Send")
+	chat := s.g.agent.all[0]
+	if len(chat.turns) == 0 || chat.turns[0].text != "Add a logout button" || s.g.agent.box.Editor.Text() != "" {
+		t.Fatalf("sent %d messages, the box holds %q", len(chat.turns), s.g.agent.box.Editor.Text())
+	}
+	for range 8 {
+		s.frame()
+	}
+	s.click(t, "Run it")
+	for range 5 {
+		s.frame()
+	}
+	if last := chat.last(); last.kind != says || !strings.Contains(last.text, "pass") {
+		t.Fatalf("after a yes: %q", last.text)
+	}
+}
+
+// The form says what is wrong until it is right, then makes the project.
+func TestForm(t *testing.T) {
+	s := newScreen("Form")
+	before := len(s.g.agent.all)
+	s.click(t, "Create project")
+	if _, ok := s.find("Give the project a name."); !ok || len(s.g.agent.all) != before {
+		t.Fatal("an empty form went through")
+	}
+	s.click(t, "webshop") // the hint in the name field
+	s.typed("webshop")
+	b, _ := s.find("https://")
+	s.press(f32.Pt(float32(b.Min.X)+20, float32(b.Min.Y)+4)) // the icon at its start is the field too
+	s.typed("https://example.com/webshop")
+	s.click(t, "Create project")
+	if len(s.g.agent.all) != before+1 {
+		t.Fatal("a good form did not go through:", s.g.form.name.Err, s.g.form.repo.Err)
+	}
+	s.click(t, "Open its first session")
+	if _, ok := s.find("Start on webshop"); !ok {
+		t.Fatal("the toast did not open the session")
+	}
+}
+
+// Rows are found, picked, deleted after a yes and brought back.
+func TestRuns(t *testing.T) {
+	s := newScreen("Table")
+	r := &s.g.runs
+	all := len(r.all)
+	s.click(t, "Cost")
+	if rows := r.shown(); rows[0].task != "Explain the cache" {
+		t.Fatal("the cheapest run is", rows[0].task)
+	}
+	s.click(t, "Search tasks")
+	s.typed("images")
+	if rows := r.shown(); len(rows) != 2 {
+		t.Fatal(rows)
+	}
+	s.click(t, "Remove unused images")
+	row, _ := s.find("Move the images to storage")
+	s.click(t, "Delete 1")
+	s.press(f32.Pt(float32(row.Min.X+5), float32(row.Min.Y+5))) // beside the dialog: cancels, and does not pick the row
+	if s.g.dialog.Open || len(r.picked) != 1 || len(r.all) != all {
+		t.Fatal("a click beside the dialog did more than close it", r.picked)
+	}
+	s.click(t, "Delete 1")
+	s.click(t, "Delete 1 run")
+	if len(r.all) != all-1 {
+		t.Fatal("not deleted")
+	}
+	s.click(t, "Undo")
+	if len(r.all) != all {
+		t.Fatal("not brought back")
+	}
+}
+
+// Esc closes the dialog, and Enter does not delete.
+func TestDialogKeys(t *testing.T) {
+	s := newScreen("Table")
+	s.click(t, "Check the links")
+	for _, name := range []key.Name{key.NameReturn, key.NameEscape} {
+		s.click(t, "Delete 1")
+		s.r.Queue(key.Event{Name: name, State: key.Press})
+		s.frame()
+		if open := name == key.NameReturn; s.g.dialog.Open != open || len(s.g.runs.all) != 12 {
+			t.Fatalf("%s: open %v, %d runs", name, s.g.dialog.Open, len(s.g.runs.all))
+		}
+		s.g.dialog.Open = false
+		s.frame()
+	}
+}
+
+// The settings change the gallery.
+func TestSettings(t *testing.T) {
+	s := newScreen("Settings")
+	s.click(t, "Blue")
+	s.click(t, "Rose")
+	if s.g.th.Brand != hues[3].c {
+		t.Fatal(s.g.th.Brand)
+	}
+}
+
+// Picking a tab moves no other tab.
+func TestTabsStay(t *testing.T) {
+	s := newScreen("Controls")
+	places := func() (out []image.Rectangle) {
+		for _, l := range []string{"Files", "Changes", "server.go"} {
+			b, _ := s.find(l)
+			out = append(out, b)
+		}
+		return out
+	}
+	before := places()
+	for _, l := range []string{"Changes", "server.go", "Files"} {
+		s.click(t, l)
+		if after := places(); !slices.Equal(after, before) {
+			t.Errorf("with %s picked: %v, before %v", l, after, before)
+		}
+	}
+}
+
+// A field with an error stands level with the one beside it.
+func TestFieldsLevel(t *testing.T) {
+	s := newScreen("Controls")
+	a, _ := s.find("Write something")
+	b, _ := s.find("you@example.com")
+	if a.Min.Y != b.Min.Y || a.Dy() != b.Dy() {
+		t.Fatal(a, b)
+	}
+}
+
+// An alert closes for good, a notification shows its title, and a message
+// has no Cancel.
+func TestFeedback(t *testing.T) {
+	s := newScreen("Feedback")
+	s.click(t, "Dismiss")
+	if n := len(slices.DeleteFunc(slices.Clone(s.g.alerts), func(a *rime.Alert) bool { return a.Gone })); n != len(s.g.alerts)-1 {
+		t.Fatal(n, "alerts are left")
+	}
+	s.click(t, "Warning")
+	if _, ok := s.find("The agent waits for you"); !ok {
+		t.Fatal("no notification")
+	}
+	s.click(t, "Message")
+	if _, ok := s.find("Cancel"); ok {
+		t.Fatal("a message asks nothing, but has a Cancel")
+	}
+	s.click(t, "OK")
+	if s.g.dialog.Open {
+		t.Fatal("still open")
+	}
+}
+
+// A corner tile changes the corners at once.
+func TestCorners(t *testing.T) {
+	defer rime.SetCorners("")
+	s := newScreen("Settings")
+	s.click(t, "Square")
+	if rime.RadiusX != 0 {
+		t.Fatal(rime.RadiusX)
 	}
 }

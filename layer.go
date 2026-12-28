@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"image"
@@ -29,7 +29,7 @@ type layer struct {
 }
 
 // edge is the room a popup keeps from the window's edge.
-const edge = 8
+const edge = 12
 
 // tipDelay is how long the pointer rests on a control before its title
 // shows.

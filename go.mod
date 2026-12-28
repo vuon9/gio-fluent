@@ -1,4 +1,4 @@
-module github.com/vuon9/gio-fluent
+module github.com/vuon9/rime
 
 go 1.26.0
 

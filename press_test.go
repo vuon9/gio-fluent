@@ -1,0 +1,150 @@
+package rime
+
+import (
+	"image"
+	"strings"
+	"testing"
+
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"gioui.org/widget"
+)
+
+func routed(r *input.Router, w layout.Widget) {
+	ops := new(op.Ops)
+	w(layout.Context{Ops: ops, Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(400, 200)}})
+	r.Frame(ops)
+}
+
+// What a screen reader gets of each control: its class, name and state, and
+// the names of what is in it.
+func TestSemantics(t *testing.T) {
+	th := New(false, NewShaper(), Accent{})
+	c, x := new(widget.Clickable), new(widget.Clickable)
+	one, two := []*widget.Clickable{c, x}, []string{"List", "Board"}
+	checked := []MenuItem{{Label: "Small", Checked: true}}
+	for _, tt := range []struct {
+		id   string
+		w    layout.Widget
+		want string
+	}{
+		{"button", func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, c, Primary, "", "Save") }, "Button Save"},
+		{"icon button", func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, c, Subtle, "copy", "Copy", false)
+		}, "Button Copy"},
+		{"switch on", func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, c, true) }, "Switch selected"},
+		{"switch off", func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, c, false) }, "Switch"},
+		{"segmented", func(gtx layout.Context) layout.Dimensions { return th.Segmented(gtx, one, two, two, 1) }, "RadioButton List, RadioButton Board selected"},
+		{"chips", func(gtx layout.Context) layout.Dimensions { return th.Chips(gtx, one, two, 0, nil) }, "RadioButton List selected, RadioButton Board"},
+		{"icon toggle on", func(gtx layout.Context) layout.Dimensions {
+			return th.SmallIconToggle(gtx, c, "pin", "Unpin", false, true)
+		}, "Button Unpin selected"},
+		{"small button", func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, c, Standard, "Undo") }, "Button Undo"},
+		{"nav item", func(gtx layout.Context) layout.Dimensions {
+			return th.NavItem(gtx, c, "chat", "Sessions", "", false, true)
+		}, "Button Sessions selected"},
+		{"tabs", func(gtx layout.Context) layout.Dimensions {
+			return th.TabRow(gtx, new(Tabs), []Tab{{Label: "a.go", Close: true}}, 0)
+		}, "Button a.go selected, Button Close a.go"},
+		{"section", func(gtx layout.Context) layout.Dimensions { return th.Section(gtx, c, "Details", false) }, "Button Details"},
+		{"confirm", func(gtx layout.Context) layout.Dimensions { return th.Confirm(gtx, "Sure?", "Remove", c, x) }, "Button Cancel, Button Remove"},
+		{"menu", func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.Menu(gtx, new(Menu), "", "Size", checked, false)
+			return d
+		}, "Button Size"},
+		{"checkbox", func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, c, true, "Email me") }, "CheckBox Email me selected"},
+		{"radio", func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, c, false, "My team") }, "RadioButton My team"},
+		{"stepper", func(gtx layout.Context) layout.Dimensions { return th.Stepper(gtx, c, x, "3", "text size") }, "Button Less text size, Button More text size"},
+		{"icon menu", func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.IconMenu(gtx, &Menu{Title: "More"}, "more_horizontal", false, checked)
+			return d
+		}, "Button More"},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			r := new(input.Router)
+			routed(r, tt.w)
+			if got := said(r); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// said lists the controls a screen reader finds in r.
+func said(r *input.Router) string {
+	var out []string
+	for _, n := range r.AppendSemantics(nil) {
+		if n.Desc.Class == semantic.Unknown {
+			continue
+		}
+		words := []string{n.Desc.Class.String()}
+		if n.Desc.Label != "" {
+			words = append(words, n.Desc.Label)
+		}
+		words = append(words, texts(n)...)
+		if n.Desc.Selected {
+			words = append(words, "selected")
+		}
+		out = append(out, strings.Join(words, " "))
+	}
+	return strings.Join(out, ", ")
+}
+
+func texts(n input.SemanticNode) []string {
+	var out []string
+	for _, k := range n.Children {
+		if k.Desc.Class != semantic.Unknown {
+			continue
+		}
+		if k.Desc.Label != "" {
+			out = append(out, k.Desc.Label)
+		}
+		out = append(out, texts(k)...)
+	}
+	return out
+}
+
+// Tab reaches a slider, Left and Right move it, and it stops at its ends.
+func TestSliderKeys(t *testing.T) {
+	th, r, f := New(false, NewShaper(), Accent{}), new(input.Router), &widget.Float{Value: .92}
+	frame := func() {
+		routed(r, func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, f, 200) })
+	}
+	frame()
+	r.MoveFocus(key.FocusForward)
+	for _, tt := range []struct {
+		press key.Name
+		want  float32
+	}{{key.NameRightArrow, .97}, {key.NameRightArrow, 1}, {key.NameLeftArrow, .95}} {
+		frame()
+		r.Queue(key.Event{Name: tt.press, State: key.Press})
+		frame()
+		if d := f.Value - tt.want; d > .001 || d < -.001 {
+			t.Fatalf("%s: %v, want %v", tt.press, f.Value, tt.want)
+		}
+	}
+}
+
+// A press at the very ends of a slider takes it all the way.
+func TestSliderEnds(t *testing.T) {
+	th, r, f := New(false, NewShaper(), Accent{}), new(input.Router), &widget.Float{Value: .5}
+	frame := func() {
+		routed(r, func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, f, 200) })
+	}
+	for _, tt := range []struct{ x, want float32 }{{199, 1}, {1, 0}} {
+		frame()
+		for _, k := range []pointer.Kind{pointer.Press, pointer.Release} {
+			r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(tt.x, 10)})
+		}
+		frame()
+		if f.Value != tt.want {
+			t.Errorf("a press at %v: %v, want %v", tt.x, f.Value, tt.want)
+		}
+	}
+}

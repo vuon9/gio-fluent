@@ -1,0 +1,133 @@
+package main
+
+import (
+	"image/color"
+	"time"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+
+	"github.com/vuon9/rime"
+)
+
+// Feedback is what an app says on its own: alerts beside what they are about,
+// notifications that pass by, and dialogs that wait for an answer.
+
+func newAlerts() []*rime.Alert {
+	return []*rime.Alert{
+		{Tone: rime.Info, Title: "A new version is ready", Text: "It is installed the next time you open the app.", Action: "Restart now", Close: true},
+		{Tone: rime.Success, Title: "Your project is live", Text: "Everyone on your team can open it.", Close: true},
+		{Tone: rime.Warning, Title: "You are close to today's limit", Text: "$4.60 of $5 is used. Work stops when it is reached.", Action: "Raise the limit", Close: true},
+		{Tone: rime.Error, Title: "The server did not answer", Text: "Your changes are kept here until it does.", Action: "Try again"},
+		{Tone: rime.Info, Text: "One line is enough when there is not much to say.", Close: true},
+	}
+}
+
+var notes = []struct {
+	name string
+	t    rime.Toast
+}{
+	{"Info", rime.Toast{Title: "Nora shared a project", Text: "webshop, with your team", Action: "Open", Do: func() {}, For: 8 * time.Second}},
+	{"Success", rime.Toast{Tone: rime.Success, Title: "Release notes written", Text: "The agent finished in 1 min 35 s.", For: 6 * time.Second}},
+	{"Warning", rime.Toast{Tone: rime.Warning, Title: "The agent waits for you", Text: "It would like to run go test ./signin", Action: "Answer", Do: func() {}}},
+	{"Error", rime.Toast{Tone: rime.Error, Title: "Could not save", Text: "The disk is full.", Action: "Try again", Do: func() {}}},
+	{"One line", rime.Toast{Text: "Copied signin.go", For: 3 * time.Second}},
+}
+
+func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
+	th := g.th
+	rows := []row{{name: "Notifications"}, {name: "Toast", states: g.noteButtons()}, {name: "Dialogs"}, {name: "Dialog", states: g.dialogButtons()}, {name: "Status"}}
+	rows = append(rows, g.status()...)
+	alerts := func(gtx layout.Context) layout.Dimensions {
+		kids := []layout.FlexChild{layout.Rigid(func(gtx layout.Context) layout.Dimensions { return g.row(gtx, row{name: "Alerts"}) })}
+		gone := 0
+		for _, a := range g.alerts {
+			if a.Gone {
+				gone++
+				continue
+			}
+			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 5, Bottom: 5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					d, did := th.Alert(gtx, a)
+					if did {
+						g.toasts.Add(rime.Toast{Text: "An app would do it now: " + a.Action, For: 4 * time.Second})
+					}
+					return d
+				})
+			}))
+		}
+		if gone > 0 {
+			if g.btn("alerts back").Clicked(gtx) {
+				g.alerts = newAlerts()
+				gtx.Execute(op.InvalidateCmd{})
+			}
+			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.SmallButton(gtx, g.btn("alerts back"), rime.Subtle, "Bring back the closed ones")
+				})
+			}))
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+	}
+	return g.pane(gtx, "Feedback", func(gtx layout.Context) layout.Dimensions {
+		return g.scrolled(gtx, g.list("feedback"), 680, len(rows)+1, func(gtx layout.Context, i int) layout.Dimensions {
+			if i == 0 {
+				return alerts(gtx)
+			}
+			return g.row(gtx, rows[i-1])
+		})
+	}, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ToastBell(gtx, &g.toasts) }))
+}
+
+func (g *gallery) noteButtons() []layout.Widget {
+	out := make([]layout.Widget, len(notes))
+	for i, n := range notes {
+		out[i] = func(gtx layout.Context) layout.Dimensions {
+			if g.btn("note " + n.name).Clicked(gtx) {
+				g.toasts.Add(n.t)
+				gtx.Execute(op.InvalidateCmd{})
+			}
+			return g.th.Button(gtx, g.btn("note "+n.name), rime.Standard, "", n.name)
+		}
+	}
+	return out
+}
+
+func (g *gallery) dialogButtons() []layout.Widget {
+	open := func(label string, d rime.Dialog) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			if g.btn("dialog " + label).Clicked(gtx) {
+				g.ask(d, func() {})
+				gtx.Execute(op.InvalidateCmd{})
+			}
+			return g.th.Button(gtx, g.btn("dialog "+label), rime.Standard, "", label)
+		}
+	}
+	return []layout.Widget{
+		open("Question", rime.Dialog{Title: "Send it to your team?", Text: "All 6 people get an email.", Action: "Send"}),
+		open("Danger", rime.Dialog{Title: "Delete this project?", Text: "Its sessions and files are gone for good.", Action: "Delete project", Danger: true}),
+		open("Message", rime.Dialog{Title: "You are signed out", Text: "You signed in on another computer.", Action: "OK", Message: true}),
+	}
+}
+
+func (g *gallery) status() []row {
+	th := g.th
+	meter := func(frac float32) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = gtx.Dp(120)
+			return th.Meter(gtx, frac)
+		}
+	}
+	badge := func(label string, bg, fg color.NRGBA) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, label, bg, fg) }
+	}
+	return []row{
+		{name: "Badge", states: []layout.Widget{badge("New", th.BrandBg, th.BrandFg), badge("Waiting", th.WarnBg, th.Warning), badge("Failed", th.DangerBg, th.Danger)}},
+		{name: "Meter", states: []layout.Widget{meter(.4), meter(.9)}},
+		{name: "Ring", states: []layout.Widget{
+			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .4) },
+			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .9) },
+		}},
+		{name: "Spinner", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }}},
+	}
+}

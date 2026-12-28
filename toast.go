@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"fmt"
@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/widget"
@@ -26,7 +26,9 @@ type Toasts struct {
 // Toast is one note or error, with an optional action button.
 type Toast struct {
 	ID     int
-	Err    bool
+	Tone   Tone
+	Err    bool   // the same as Tone: Error
+	Title  string // over the text, "" for none
 	Text   string
 	Action string        // the button's label, "" for none
 	Do     func()        // what the button does
@@ -38,12 +40,16 @@ type Toast struct {
 // toastsShown is how many toasts the stack shows; older ones wait under it.
 const toastsShown = 5
 
-// toastsTop keeps the stack under the panes' title bars.
-const toastsTop = 44
+// toastsTop keeps the stack under the panes' title bars, and toastsSide in
+// the pane it is over.
+const (
+	toastsTop  = TitleBarHeight + 22
+	toastsSide = 26
+)
 
 // Add shows a toast; the same text again moves to the top.
 func (ts *Toasts) Add(t Toast) {
-	ts.List = slices.DeleteFunc(ts.List, func(o Toast) bool { return o.Text == t.Text })
+	ts.List = slices.DeleteFunc(ts.List, func(o Toast) bool { return o.Text == t.Text && o.Title == t.Title })
 	ts.n++
 	t.ID = ts.n
 	ts.List = append(ts.List, t)
@@ -91,7 +97,7 @@ func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 		return layout.Dimensions{}
 	}
 	gtx.Constraints.Min = image.Point{}
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(24), gtx.Dp(420))
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(2*toastsSide), gtx.Dp(380))
 	shown := ts.List[max(0, len(ts.List)-toastsShown):]
 	var kids []layout.FlexChild
 	if len(ts.List) > 1 {
@@ -102,7 +108,7 @@ func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 			return Appear(gtx, t.at, th.toastCard(ts, t))
 		}))
 	}
-	return layout.Inset{Right: 12, Top: toastsTop}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Right: toastsSide, Top: toastsTop}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})
 }
@@ -132,7 +138,7 @@ func (th *Theme) toastHead(ts *Toasts, shown []Toast) layout.Widget {
 	hide, clear := ts.btn("hide"), ts.btn("clear")
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return th.Float(gtx, Clear, layout.Inset{Top: 2, Bottom: 2, Left: 12, Right: 4}, func(gtx layout.Context) layout.Dimensions {
+		return th.Float(gtx, Clear, layout.Inset{Top: 5, Bottom: 5, Left: 16, Right: 8}, func(gtx layout.Context) layout.Dimensions {
 			label := fmt.Sprintf("%d notifications", len(ts.List))
 			if len(ts.List) == 1 {
 				label = "1 notification"
@@ -155,34 +161,14 @@ func (th *Theme) toastHead(ts *Toasts, shown []Toast) layout.Widget {
 func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		icon, fg, bg := "info", th.BrandFg, Clear
 		if t.Err {
-			icon, fg, bg = "dismiss_circle", th.Danger, th.DangerBg
+			t.Tone = Error
 		}
-		return th.Float(gtx, bg, layout.Inset{Top: 8, Bottom: 8, Left: 12, Right: 6}, func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: 2, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 18, fg) })
-				}),
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Inset{Top: 2}.Layout(gtx, th.Text(Body, th.Fg1, t.Text).Layout)
-						}),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if t.Action == "" {
-								return layout.Dimensions{}
-							}
-							return layout.Inset{Top: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return th.SmallButton(gtx, ts.btn(fmt.Sprint("a", t.ID)), Standard, t.Action)
-							})
-						}))
-				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
-					})
-				}))
+		icon, fg, _ := th.tone(t.Tone)
+		return th.Float(gtx, Clear, layout.Inset{Top: 12, Bottom: 13, Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
+			return th.news(gtx, icon, fg, t.Title, t.Text, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
+				return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
+			})
 		})
 	}
 }
@@ -200,7 +186,7 @@ func (th *Theme) ToastBell(gtx layout.Context, ts *Toasts) layout.Dimensions {
 		ts.Off = !ts.Off
 	}
 	fg := th.Fg2
-	if slices.ContainsFunc(ts.List, func(t Toast) bool { return t.Err }) {
+	if slices.ContainsFunc(ts.List, func(t Toast) bool { return t.Err || t.Tone == Error }) {
 		fg = th.Danger
 	}
 	tip := "Hide notifications"
@@ -208,8 +194,7 @@ func (th *Theme) ToastBell(gtx layout.Context, ts *Toasts) layout.Dimensions {
 		tip = "Show notifications"
 	}
 	gtx.Constraints.Min.Y = gtx.Dp(toastBellHeight)
-	d := b.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		pointer.CursorPointer.Add(gtx.Ops)
+	d := th.press(gtx, b, semantic.Button, tip, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		return th.BarItem(gtx, b.Hovered(), func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "alert", 16, fg) }),

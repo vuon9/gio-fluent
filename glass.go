@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"image"
@@ -27,6 +27,7 @@ const (
 	RoomDesktop Room = ""       // the desktop, blurred (macOS; elsewhere Aurora)
 	RoomAurora  Room = "aurora" // green and blue
 	RoomDusk    Room = "dusk"   // violet and rose
+	RoomSky     Room = "sky"    // clear blue, violet and teal, as bright by night
 	RoomPlain   Room = "plain"  // the page color
 )
 
@@ -46,6 +47,11 @@ var rooms = map[Room]struct {
 		{0.95, 0.10, .50, 0xa9d4f7, 0x173f66},
 		{0.75, 0.95, .55, 0xb9e8df, 0x11434f},
 		{0.20, 0.98, .45, 0xd4ecb4, 0x1c3c2c},
+	}},
+	RoomSky: {0xb9c6ee, 0x46558c, []light{
+		{0.10, 0.06, .55, 0x9dbcf7, 0x6f8fd0},
+		{0.94, 0.18, .50, 0xcdb4f5, 0x9a7ad0},
+		{0.70, 1.00, .55, 0x9fe0d6, 0x4fa7a0},
 	}},
 	RoomDusk: {0xf0ebf3, 0x120f18, []light{
 		{0.04, 0.08, .55, 0xc5b6fb, 0x3d2f78},
@@ -150,15 +156,14 @@ func (th *Theme) Sheet(gtx layout.Context, size image.Point, tint color.NRGBA) {
 		return
 	}
 	r := image.Rectangle{Max: size}
-	shape := clip.UniformRRect(r, gtx.Dp(RadiusX))
-	inParts(gtx, r, gtx.Dp(RadiusX), 0, shape.Op(gtx.Ops), func() { paint.Fill(gtx.Ops, tint) })
+	inParts(gtx, r, gtx.Dp(RadiusX), 0, shape(gtx, r, gtx.Dp(RadiusX)), func() { paint.Fill(gtx.Ops, tint) })
 }
 
 // Frost is a pane of size that blurs what is already drawn under it, with a
 // tint, an edge and a soft shadow.
 func (th *Theme) Frost(gtx layout.Context, size image.Point, r unit.Dp) {
 	th.Shadow(gtx, size, r, 12)
-	area := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(r)).Push(gtx.Ops)
+	area := Shape(gtx, size, r).Push(gtx.Ops)
 	Blur(gtx, 16)
 	th.Tint(gtx)
 	area.Pop()
@@ -178,15 +183,16 @@ func Blur(gtx layout.Context, by unit.Dp) {
 // Tint fills the clip area with a frosted pane's color.
 func (th *Theme) Tint(gtx layout.Context) { paint.Fill(gtx.Ops, th.Frosted) }
 
-// Rim is the edge of a pane of glass: a hairline that hardly shows. Its
-// shadow sets the pane apart, not a line.
+// Rim is the edge of a pane of glass: a hairline that catches the light at
+// its top.
 func (th *Theme) Rim(gtx layout.Context, size image.Point, r unit.Dp) {
-	w, rect := max(gtx.Dp(.5), 1), image.Rectangle{Max: size}
-	var p clip.Path
-	p.Begin(gtx.Ops)
-	contour(&p, rect, gtx.Dp(r), false)
-	contour(&p, rect.Inset(w), gtx.Dp(r)-w, true)
-	inParts(gtx, rect, gtx.Dp(r), w, clip.Outline{Path: p.End()}.Op(), func() { paint.Fill(gtx.Ops, th.Edge) })
+	rect := image.Rectangle{Max: size}
+	low := th.Edge
+	low.A /= 3
+	inParts(gtx, rect, gtx.Dp(r), max(gtx.Dp(1), 1), ring(gtx, size, r, 1), func() {
+		paint.LinearGradientOp{Color1: th.Edge, Color2: low, Stop2: f32.Pt(0, float32(size.Y))}.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+	})
 }
 
 // Edges draws the edge of a Sheet of size, over what was drawn on it.
@@ -200,7 +206,7 @@ func (th *Theme) Edges(gtx layout.Context, size image.Point) {
 // with w its edge that wide. Only the corners are drawn through the shape:
 // the GPU takes a large one through a mask as large.
 func inParts(gtx layout.Context, r image.Rectangle, radius, w int, shape clip.Op, draw func()) {
-	c := min(radius, r.Dx()/2, r.Dy()/2)
+	c := min(int(float32(radius)*eased[0].X)+1, r.Dx()/2, r.Dy()/2)
 	in := func(x0, y0, x1, y1 int) {
 		defer clip.Rect(image.Rect(x0, y0, x1, y1)).Push(gtx.Ops).Pop()
 		draw()
@@ -344,35 +350,6 @@ func (th *Theme) shadow(gtx layout.Context, size image.Point, k shadowKey) {
 	side(1, image.Rect(in.Min.X, size.Y, in.Max.X, outer.Max.Y), image.Rect(in.Min.X, outer.Max.Y-h, in.Max.X, outer.Max.Y))
 	side(2, image.Rect(outer.Min.X, in.Min.Y, 0, in.Max.Y), image.Rect(outer.Min.X, in.Min.Y, outer.Min.X+h, in.Max.Y))
 	side(3, image.Rect(size.X, in.Min.Y, outer.Max.X, in.Max.Y), image.Rect(outer.Max.X-h, in.Min.Y, outer.Max.X, in.Max.Y))
-}
-
-// contour adds a rounded rectangle to p, the other way round for a hole.
-func contour(p *clip.Path, r image.Rectangle, radius int, hole bool) {
-	const q = 0.5522847498 // a circle's quarter as one curve
-	c := float32(min(radius, r.Dx()/2, r.Dy()/2))
-	lo, hi := layout.FPt(r.Min), layout.FPt(r.Max)
-	corners := [4]struct{ at, in, out f32.Point }{ // where it is, and the ways along the edges to it and from it
-		{lo, f32.Pt(0, c), f32.Pt(c, 0)},
-		{f32.Pt(hi.X, lo.Y), f32.Pt(-c, 0), f32.Pt(0, c)},
-		{hi, f32.Pt(0, -c), f32.Pt(-c, 0)},
-		{f32.Pt(lo.X, hi.Y), f32.Pt(c, 0), f32.Pt(0, -c)},
-	}
-	for i := range corners {
-		k := corners[i]
-		if hole {
-			k = corners[3-i]
-			k.in, k.out = k.out, k.in
-		}
-		if from := k.at.Add(k.in); i == 0 {
-			p.MoveTo(from)
-		} else {
-			p.LineTo(from)
-		}
-		if c > 0 {
-			p.CubeTo(k.at.Add(k.in.Mul(1-q)), k.at.Add(k.out.Mul(1-q)), k.at.Add(k.out))
-		}
-	}
-	p.Close()
 }
 
 // Gap is the room between two panes: with thin borders, a line's.

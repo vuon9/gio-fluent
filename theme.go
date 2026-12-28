@@ -1,7 +1,7 @@
-// Package fluent is the Fluent 2 look drawn on Gio: the color, type and
-// shape tokens of Microsoft's design system, and the few controls the app
-// uses, on top of Gio's widget state.
-package fluent
+// Package rime is a set of desktop controls drawn on Gio, on top of its
+// widget state. Tokens and icons are named as in Microsoft's Fluent 2; the
+// controls look and act like those of macOS, on panes of frosted glass.
+package rime
 
 import (
 	"image/color"
@@ -29,6 +29,7 @@ type Theme struct {
 	Bg1, Bg2, Bg3, Bg4      color.NRGBA // neutral tints over a pane, page to deepest
 	Nav                     color.NRGBA // the navigation pane
 	Hover, Pressed, Picked  color.NRGBA // subtle backgrounds of list rows and buttons
+	Control                 color.NRGBA // the fill of a button or a field that opens
 	Fg1, Fg2, Fg3, Disabled color.NRGBA
 	Stroke1, Stroke2        color.NRGBA
 	Accent
@@ -110,28 +111,28 @@ func New(dark bool, shaper *text.Shaper, accent Accent) *Theme {
 		Mono: font.Font{Typeface: SystemMono},
 	}
 	if dark {
-		th.Bg1, th.Bg2, th.Bg3, th.Bg4 = alpha(black, 70), tint(white, 4), alpha(black, 80), tint(white, 9)
-		th.Nav = rgb(0x212523)
-		th.Hover, th.Pressed, th.Picked = tint(white, 6), tint(white, 10), tint(white, 12)
-		th.Fg1, th.Fg2, th.Fg3, th.Disabled = rgb(0xf1f3f2), rgb(0xcfd4d1), rgb(0xb0b7b3), rgb(0x5c625f)
-		th.Stroke1, th.Stroke2 = rgb(0x4b504d), tint(white, 11)
-		th.Danger, th.DangerBg, th.Success, th.Info = rgb(0xff8a8f), alpha(rgb(0xf0404a), 50), rgb(0x6ad596), rgb(0x7ab8f5)
-		th.Warning, th.WarnBg = rgb(0xffb070), alpha(rgb(0xf08a30), 50)
-		th.Haze, th.Pane, th.Frosted = alpha(rgb(0x121214), 140), alpha(rgb(0x1b1c1f), 160), alpha(rgb(0x26272b), 160)
-		th.Page, th.Veil = alpha(rgb(0x121315), 175), alpha(rgb(0x121315), 100)
-		th.Edge = tint(white, 7)
+		th.Bg1, th.Bg2, th.Bg3, th.Bg4 = alpha(black, 105), tint(white, 4), alpha(black, 130), tint(white, 9)
+		th.Nav = rgb(0x1e1e22)
+		th.Hover, th.Control, th.Picked, th.Pressed = tint(white, 8), tint(white, 13), tint(white, 15), tint(white, 21)
+		th.Fg1, th.Fg2, th.Fg3, th.Disabled = rgb(0xf5f5f7), rgb(0xd2d2da), rgb(0xb8b8c2), rgb(0x75757f)
+		th.Stroke1, th.Stroke2 = tint(white, 24), tint(white, 10)
+		th.Danger, th.DangerBg, th.Success, th.Info = rgb(0xff9a9a), alpha(rgb(0xf0404a), 50), rgb(0x7fdca5), rgb(0x8cc4fa)
+		th.Warning, th.WarnBg = rgb(0xffbd82), alpha(rgb(0xf08a30), 50)
+		th.Haze, th.Pane, th.Frosted = alpha(rgb(0x121216), 120), alpha(rgb(0x18181e), 222), alpha(rgb(0x26262e), 236)
+		th.Page, th.Veil = alpha(rgb(0x18181e), 230), alpha(rgb(0x121216), 100)
+		th.Edge = tint(white, 26)
 		th.Lit = rgb(0x665212)
 	} else {
-		th.Bg1, th.Bg2, th.Bg3, th.Bg4 = alpha(white, 190), tint(black, 1.5), tint(black, 3), tint(black, 6)
-		th.Nav = rgb(0xecefed)
-		th.Hover, th.Pressed, th.Picked = tint(black, 5), tint(black, 11), tint(black, 9)
-		th.Fg1, th.Fg2, th.Fg3, th.Disabled = rgb(0x1c1f1d), rgb(0x4a504d), rgb(0x525855), rgb(0xb4bab7)
-		th.Stroke1, th.Stroke2 = rgb(0xcfd4d1), tint(black, 10)
-		th.Danger, th.DangerBg, th.Success, th.Info = rgb(0xb4232c), alpha(rgb(0xd8303a), 34), rgb(0x0e7a43), rgb(0x0f6cbd)
-		th.Warning, th.WarnBg = rgb(0xa34a00), alpha(rgb(0xe07b1a), 40)
-		th.Haze, th.Pane, th.Frosted = alpha(white, 80), alpha(white, 135), alpha(white, 150)
-		th.Page, th.Veil = alpha(white, 180), alpha(rgb(0xf0f1f5), 90)
-		th.Edge = tint(black, 4)
+		th.Bg1, th.Bg2, th.Bg3, th.Bg4 = alpha(white, 160), tint(black, 1.5), tint(black, 3), tint(black, 6)
+		th.Nav = rgb(0xf1f1f5)
+		th.Hover, th.Control, th.Picked, th.Pressed = tint(black, 5), tint(black, 7.5), tint(black, 10), tint(black, 15)
+		th.Fg1, th.Fg2, th.Fg3, th.Disabled = rgb(0x1b1b20), rgb(0x3f404a), rgb(0x50515c), rgb(0x9c9da8)
+		th.Stroke1, th.Stroke2 = tint(black, 20), tint(black, 9)
+		th.Danger, th.DangerBg, th.Success, th.Info = rgb(0xa81f2a), alpha(rgb(0xd8303a), 34), rgb(0x0b6339), rgb(0x0f5ca8)
+		th.Warning, th.WarnBg = rgb(0x8a3e00), alpha(rgb(0xe07b1a), 40)
+		th.Haze, th.Pane, th.Frosted = alpha(white, 70), alpha(rgb(0xf7f8fc), 205), alpha(rgb(0xfcfcff), 232)
+		th.Page, th.Veil = alpha(rgb(0xfafbfe), 216), alpha(rgb(0xf0f1f5), 90)
+		th.Edge = alpha(white, 230)
 		th.Lit = rgb(0xffdf6b)
 	}
 	th.tints = [4]uint8{th.Haze.A, th.Pane.A, th.Frosted.A, th.Page.A}

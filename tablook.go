@@ -1,4 +1,4 @@
-package fluent
+package rime
 
 import (
 	"image"
@@ -11,11 +11,11 @@ import (
 )
 
 // TitleBar is the header of a pane, a title or a row of tabs: the pane's
-// own color, 40 dp high with a line under it, lead taking what acts leave.
+// own color, TitleBarHeight high with a line under it, lead taking what acts leave.
 func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout.FlexChild) layout.Dimensions {
 	h, w := gtx.Dp(TitleBarHeight), gtx.Constraints.Max.X
 	paint.FillShape(gtx.Ops, th.Stroke2, clip.Rect{Min: image.Pt(0, h), Max: image.Pt(w, h+gtx.Dp(1))}.Op())
-	layout.Inset{Left: 12, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	layout.Inset{Left: 20, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
 		kids := append([]layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.Y = 0
@@ -29,7 +29,7 @@ func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout
 }
 
 // TitleBarHeight is a TitleBar's height, and the side column's top row's.
-const TitleBarHeight unit.Dp = 40
+const TitleBarHeight unit.Dp = 52
 
 // Clear is no color: a row that lets its panel's background show.
 var Clear color.NRGBA
