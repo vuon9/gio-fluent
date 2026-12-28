@@ -19,9 +19,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: ./cmd/gallery/web/build.sh site
+      - run: ./site/build.sh _site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: page
         uses: actions/deploy-pages@v4

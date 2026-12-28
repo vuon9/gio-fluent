@@ -1,0 +1,137 @@
+package main
+
+import (
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+
+	"github.com/vuon9/rime"
+)
+
+// Every link and picture of the pages is there, and every example shows its
+// code. The gallery is built apart from them.
+func TestPages(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	for _, page := range []string{"index.html", "docs/index.html"} {
+		b, err := os.ReadFile(filepath.Join(out, page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := map[string]bool{}
+		for _, m := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(string(b), -1) {
+			if ids[m[1]] {
+				t.Errorf("%s: %s is there twice", page, m[1])
+			}
+			ids[m[1]] = true
+		}
+		for _, m := range regexp.MustCompile(`(?:href|src|srcset)="([^"]+)"`).FindAllStringSubmatch(string(b), -1) {
+			to := m[1]
+			switch {
+			case strings.HasPrefix(to, "https://"), to == "/gallery/":
+			case strings.HasPrefix(to, "#"):
+				if !strings.Contains(string(b), `id="`+to[1:]+`"`) {
+					t.Errorf("%s: nothing is at %s", page, to)
+				}
+			default:
+				path := filepath.Join(out, to)
+				if strings.HasSuffix(to, "/") {
+					path = filepath.Join(path, "index.html")
+				}
+				if _, err := os.Stat(path); err != nil {
+					t.Errorf("%s: %s is not there", page, to)
+				}
+			}
+		}
+	}
+	for _, e := range examples {
+		if !strings.Contains(e.Source(), "func ") {
+			t.Errorf("%s has no code", e.id)
+		}
+	}
+}
+
+// TestPictures draws the examples to the folder PICTURES names, for
+// pictures.sh.
+func TestPictures(t *testing.T) {
+	dir := os.Getenv("PICTURES")
+	if dir == "" {
+		t.Skip("PICTURES names no folder")
+	}
+	saved()
+	ask.Show()
+	find.Show()
+	sizes.Open = true
+	const scale = 2
+	shaper := rime.NewShaper()
+	for _, dark := range []bool{true, false} {
+		th := rime.New(dark, shaper, rime.NewAccent(color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, dark))
+		th.SetRoom(rime.RoomSky)
+		for _, e := range examples {
+			size := e.size.Mul(scale)
+			w, err := headless.NewWindow(size.X, size.Y)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var r input.Router
+			ops := new(op.Ops)
+			for i := range 6 { // what fades in is there by then
+				ops.Reset()
+				gtx := layout.Context{Ops: ops, Now: time.Now().Add(time.Duration(i) * 200 * time.Millisecond), Source: r.Source(), Metric: unit.Metric{PxPerDp: scale, PxPerSp: scale}, Constraints: layout.Exact(size)}
+				th.Begin(gtx)
+				th.Backdrop(gtx, false)
+				if e.window {
+					e.draw(gtx, th)
+				} else {
+					layout.UniformInset(20).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						th.Under(gtx)
+						th.PagePane(gtx)
+						layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							gtx.Constraints.Min = image.Point{}
+							return e.draw(gtx, th)
+						})
+						th.Edges(gtx, gtx.Constraints.Max)
+						return layout.Dimensions{Size: gtx.Constraints.Max}
+					})
+				}
+				th.End(gtx)
+				r.Frame(ops)
+			}
+			img := image.NewRGBA(image.Rectangle{Max: size})
+			if err := w.Frame(ops); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.Screenshot(img); err != nil {
+				t.Fatal(err)
+			}
+			w.Release()
+			name := e.id + "-light.png"
+			if dark {
+				name = e.id + "-dark.png"
+			}
+			f, err := os.Create(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := png.Encode(f, img); err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+	}
+}

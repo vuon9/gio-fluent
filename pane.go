@@ -488,8 +488,8 @@ func mix(a, b color.NRGBA, alpha uint8) color.NRGBA {
 	return color.NRGBA{R: f(a.R, b.R), G: f(a.G, b.G), B: f(a.B, b.B), A: 0xff}
 }
 
-// segmented lays out a switch whose choices share the width given, for a
-// switch that fills its place (Agents and Code). tips are the hover titles.
+// SegmentedFill is a Segmented whose choices share the width given, for a
+// switch that fills its place. tips are the hover titles.
 func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
 	kids := make([]layout.FlexChild, 0, 2*len(bs))
 	for i, b := range bs {
