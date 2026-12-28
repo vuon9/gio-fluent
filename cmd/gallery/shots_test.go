@@ -21,7 +21,7 @@ func TestShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("SHOTS names no folder")
 	}
-	size := image.Pt(2360, 1600)
+	size := image.Pt(2400, 1350) // as wide as a video, for the site
 	w, err := headless.NewWindow(size.X, size.Y)
 	if err != nil {
 		t.Fatal(err)

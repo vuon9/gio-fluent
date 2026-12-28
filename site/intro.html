@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rime: frosted glass controls for Go apps</title>
+<meta name="description" content="Frosted glass controls for desktop apps written in Go with Gio, in dark and light.">
+<link rel="icon" href="/rime.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="intro">
+	<h1><img src="/rime.svg" width="48" height="48" alt="">rime</h1>
+	<p class="say">Frosted glass controls for desktop apps written in Go with <a href="https://gioui.org">Gio</a>. Buttons, fields, tables, dialogs, a chat, and more, in dark and light.</p>
+	<p class="ways"><a class="button main" href="/docs/">{{icon "document_text"}}Get started</a><a class="button" href="/gallery/">{{icon "flash"}}Try it in the browser</a><a class="button" href="https://github.com/vuon9/rime"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"/></svg>GitHub</a></p>
+	<p class="tabs"><a href="#video" aria-current="true">Video</a>{{range .Slides}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</p>
+	<div class="slides" tabindex="0" role="region" aria-label="A video, and pictures of the gallery">
+		<a class="video" id="video" href="https://www.youtube.com/watch?v=XQQz9Mxgqe4" aria-label="Play the video, half a minute, with music">
+			<img src="/pictures/video.webp" width="1600" height="900" alt="">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>
+		</a>
+{{range .Slides}}		<picture id="{{.ID}}"><source media="(prefers-color-scheme: light)" srcset="/pictures/page-{{.ID}}-light.webp"><img src="/pictures/page-{{.ID}}-dark.webp" width="2400" height="1350" loading="lazy" alt="{{.Alt}}"></picture>
+{{end}}	</div>
+	<p class="small">The gallery downloads about 4.5 MB. rime is new, and tested on macOS only.</p>
+</main>
+{{template "foot"}}
+<script>
+	const slides = document.querySelector(".slides"), tabs = [...document.querySelectorAll(".tabs a")];
+	const slide = (tab) => document.getElementById(tab.hash.slice(1));
+	const show = (tab) => slides.scrollTo({ left: slide(tab).offsetLeft - slides.offsetLeft - (slides.clientWidth - slide(tab).clientWidth) / 2 });
+	for (const tab of tabs) tab.onclick = (e) => {
+		e.preventDefault(); // the page itself stays where it is
+		show(tab);
+	};
+	const seen = new IntersectionObserver((entries) => {
+		for (const { target, isIntersecting } of entries) if (isIntersecting) for (const tab of tabs) tab.ariaCurrent = slide(tab) === target ? "true" : null;
+	}, { root: slides, threshold: .6 });
+	const watch = () => tabs.forEach((tab) => seen.observe(slide(tab)));
+	watch();
+
+	// A mouse can drag the slides. Fingers and trackpads scroll them already.
+	let drag = null, dragged = false;
+	slides.ondragstart = (e) => e.preventDefault(); // not the picture or the link
+	slides.onpointerdown = (e) => {
+		dragged = false;
+		if (e.pointerType === "mouse" && e.button === 0) drag = { x: e.clientX, left: slides.scrollLeft, at: tabs.findIndex((tab) => tab.ariaCurrent) };
+	};
+	slides.onpointermove = (e) => {
+		if (!drag || !dragged && Math.abs(e.clientX - drag.x) < 6) return;
+		if (!dragged) slides.setPointerCapture(e.pointerId);
+		dragged = true;
+		slides.style.scrollSnapType = "none";
+		slides.scrollTo({ left: drag.left - (e.clientX - drag.x), behavior: "instant" });
+	};
+	slides.onpointerup = slides.onpointercancel = (e) => {
+		if (drag && dragged) {
+			const by = e.clientX - drag.x, to = drag.at + (by < -60 ? 1 : by > 60 ? -1 : 0);
+			show(tabs[Math.max(0, Math.min(to, tabs.length - 1))]);
+		}
+		drag = null;
+	};
+	slides.addEventListener("scrollend", () => { if (!drag) slides.style.scrollSnapType = ""; });
+	slides.addEventListener("click", (e) => { // the end of a drag does not play the video
+		if (dragged) { e.preventDefault(); e.stopPropagation(); }
+	}, true);
+
+	// YouTube loads only once the video is played.
+	document.getElementById("video").onclick = (e) => {
+		if (e.metaKey || e.ctrlKey) return; // in a new tab, as any link
+		e.preventDefault();
+		const player = Object.assign(document.createElement("iframe"), {
+			src: "https://www.youtube-nocookie.com/embed/XQQz9Mxgqe4?autoplay=1&rel=0", allow: "autoplay; fullscreen; picture-in-picture", title: "rime in half a minute" });
+		const box = Object.assign(document.createElement("div"), { className: "video", id: "video" });
+		box.append(player);
+		e.currentTarget.replaceWith(box);
+		watch();
+	};
+</script>
+</body>
+</html>

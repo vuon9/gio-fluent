@@ -9,9 +9,9 @@ rime is a set of frosted glass controls for desktop apps written in Go with Gio.
 Run these before you finish:
 
 ```bash
-gofmt -l *.go cmd                               # must print nothing
-go vet . ./cmd/...
-go test . ./cmd/...
+gofmt -l *.go cmd site                          # must print nothing
+go vet . ./cmd/... ./site/...
+go test . ./cmd/... ./site
 GOOS=js GOARCH=wasm go vet ./cmd/gallery        # the web page
 (cd gio && go test ./text ./app ./gpu/headless ./widget/material)   # after a change in gio/
 ```
@@ -21,10 +21,10 @@ Then look at it. Tests check behavior, not looks:
 ```bash
 go run ./cmd/gallery                                   # the gallery
 mkdir -p /tmp/shots && SHOTS=/tmp/shots go test -run TestShots ./cmd/gallery   # every page, dark and light, as pictures
-cmd/gallery/web/build.sh /tmp/site                     # the web page, to serve from that folder
+site/build.sh /tmp/site                                # all of rimeui.dev, to serve from that folder
 ```
 
-Pull requests have no CI. A push to `main` publishes the gallery to https://rimeui.dev/.
+Pull requests have no CI. A push to `main` publishes `site/` and the gallery to https://rimeui.dev/.
 
 ## Where things are
 
@@ -37,6 +37,7 @@ Pull requests have no CI. A push to `main` publishes the gallery to https://rime
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
 - **`ease.go`**: how things glide and fade.
 - **`cmd/gallery`**: every part on its own, and the examples made of them.
+- **`site`**: rimeui.dev, with an intro, the docs, and the gallery one click away.
 - **`gio`**: our copy of Gio, a module of its own.
 
 ## How it looks
@@ -56,6 +57,8 @@ Pull requests have no CI. A push to `main` publishes the gallery to https://rime
 - **The app keeps the state.** A part is a struct the app holds and a method on `Theme` that lays it out, as `Dialog` and `th.Dialog`.
 - **Anything you press goes through `th.press`**, for its name to a screen reader and its focus ring. It works with the keyboard.
 - **Put it in the gallery**, in all its states, and in the README's list when it is new.
+- **Its comment is its docs.** The docs page takes its words from the comments in the code, and lists every method of `Theme` by itself. Say what the part is for, so it reads well there. For a part that needs a picture and code, add an example in `site/examples.go`.
+- **Run `site/pictures.sh` when the look changes.** It draws every picture of the site again.
 - **A renamed or removed name breaks the apps.** Say so in the commit, with what to use instead.
 - **No app's names here.** Examples use made-up data.
 

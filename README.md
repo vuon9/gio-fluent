@@ -11,7 +11,7 @@ Frosted glass controls for desktop apps written in Go with [Gio](https://gioui.o
 
 ![A table of runs in light glass, with a search field, a filter, sortable columns and a status on each row.](images/table-light.png)
 
-**[Try the gallery in your browser](https://rimeui.dev/)**, or run it as an app:
+**[Try the gallery in your browser](https://rimeui.dev/gallery/)**, or run it as an app:
 
 ```bash
 git clone https://github.com/vuon9/rime
@@ -32,90 +32,9 @@ To see how many frames a second your computer draws, run `go run ./cmd/gallery -
 
 The gallery's code shows how to put them together: [an agent chat](cmd/gallery/agent.go), [a form](cmd/gallery/form.go), [a table](cmd/gallery/table.go), [a command palette](cmd/gallery/palette.go), and [settings](cmd/gallery/settings.go).
 
-## Add it to an app
+## Use it
 
-You need Go 1.26 or later, and what [Gio needs on your system](https://gioui.org/doc/install).
-
-1. Point your module at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
-
-   ```bash
-   go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main
-   ```
-
-2. Add rime.
-
-   ```bash
-   go get github.com/vuon9/rime@main
-   go mod tidy
-   ```
-
-`go mod tidy` replaces `main` with a fixed version. Your app stays on that version until you run both steps again.
-
-## A first window
-
-```go
-package main
-
-import (
-	"image/color"
-	"log"
-	"os"
-
-	"gioui.org/app"
-	"gioui.org/layout"
-	"gioui.org/op"
-	"gioui.org/widget"
-
-	"github.com/vuon9/rime"
-)
-
-func main() {
-	go func() {
-		if err := run(new(app.Window)); err != nil {
-			log.Fatal(err)
-		}
-		os.Exit(0)
-	}()
-	app.Main()
-}
-
-func run(w *app.Window) error {
-	blue := color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}
-	th := rime.New(true, rime.NewShaper(), rime.NewAccent(blue, true))
-	th.SetRoom(rime.RoomSky)
-
-	var ops op.Ops
-	var save widget.Clickable
-	name := rime.Field{Label: "Name", Hint: "webshop"}
-	for {
-		switch e := w.Event().(type) {
-		case app.DestroyEvent:
-			return e.Err
-		case app.FrameEvent:
-			gtx := app.NewContext(&ops, e)
-			if save.Clicked(gtx) {
-				log.Println("saved", name.Text())
-			}
-			th.Begin(gtx)
-			th.Backdrop(gtx, false)
-			layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-					return layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &name) }),
-							layout.Rigid(layout.Spacer{Height: 16}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.Button(gtx, &save, rime.Primary, "", "Save")
-							}))
-					})
-				})
-			})
-			th.End(gtx)
-			e.Frame(&ops)
-		}
-	}
-}
-```
+**[The docs](https://rimeui.dev/docs/)** say how to add rime to an app, show a first window, and have a picture and the code of each part.
 
 ## What to know before you use it
 

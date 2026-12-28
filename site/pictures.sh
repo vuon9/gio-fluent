@@ -1,0 +1,17 @@
+#!/bin/sh
+# pictures.sh draws the pictures of the site again. It needs a Mac, for its
+# fonts, and cwebp (brew install webp).
+set -e
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+PICTURES=$tmp go test -count=1 -run TestPictures ./site
+SHOTS=$tmp go test -count=1 -run TestShots ./cmd/gallery
+for page in "Agent chat" Table Form Settings "Command palette"; do # as in slides, main.go
+	for theme in Dark Light; do
+		mv "$tmp/$page $theme.png" "$tmp/$(echo "page $page $theme" | tr 'A-Z ' 'a-z-').png"
+	done
+done
+for f in "$tmp"/*-dark.png "$tmp"/*-light.png; do
+	cwebp -quiet -q 82 "$f" -o "site/pictures/$(basename "$f" .png).webp"
+done
+rm -r "$tmp"
