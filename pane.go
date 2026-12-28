@@ -1,0 +1,569 @@
+package fluent
+
+import (
+	"image"
+	"image/color"
+	"strconv"
+
+	"gioui.org/font"
+	"gioui.org/io/event"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/text"
+	"gioui.org/unit"
+	"gioui.org/widget"
+)
+
+// The controls of panes and panels: the pane's 32 dp bar, tabs, chips
+// for filters, fold rows, a confirm in place of a row. Feature code uses
+// these instead of drawing its own.
+
+// PaneTitle is a TitleBar's lead: the pane's name.
+func (th *Theme) PaneTitle(title string) layout.Widget {
+	return th.Strong(Body, th.Fg1, title).Layout
+}
+
+// Tab is one tab of a row of tabs.
+type Tab struct {
+	Label  string
+	Title  string // the hover title, when the label does not say it all
+	Close  bool   // an X, dim until picked or hovered
+	Italic bool   // a preview tab, which the next open replaces
+	Dot    bool   // changed since it was last picked
+	Bad    int    // errors in it, a red count after the label
+	Card   bool   // Title shows as a hover card, its first line bold
+}
+
+// Tabs keeps the clicks of a row of tabs and its scroll: tabs that do not
+// fit scroll sideways, and the picked one scrolls into view.
+type Tabs struct {
+	// Wrap, when set, lays out tab i through it, for a right-click menu.
+	Wrap         func(gtx layout.Context, i int, w layout.Widget) layout.Dimensions
+	tabs, closes []widget.Clickable
+	list         layout.List
+	picked       int
+	reveal       bool        // the picked tab is not all in view yet
+	room         int         // the row's width last frame
+	held         int         // the tab pressed, plus one; 0 for none
+	from         image.Point // where it was pressed, in the window
+	dragging     bool        // moved past a few dp since
+	org          image.Point // the row's place in the window, while the pointer is on it
+	at           image.Point // the pointer on the row, in its own coordinates
+	xs           []int       // each tab shown's left and right edges, in the row's coordinates
+	first        int         // the first tab shown
+	lifted       bool        // the dragged tab moves along its own row
+	place        int         // where the lifted tab goes: the tab it goes before, as for At
+}
+
+// Lifted says a tab is being dragged along its own row: it follows the
+// pointer and the others make room.
+func (ts *Tabs) Lifted() bool { return ts.lifted }
+
+// Place is the tab the lifted tab would go before, as At says, or -1.
+func (ts *Tabs) Place() int {
+	if !ts.lifted {
+		return -1
+	}
+	return ts.place
+}
+
+// lift works out the lifted tab of this frame from the last frame's
+// places: its left edge in the row (following the pointer), where it
+// would go, and how far each other tab shown moves to make room.
+func (ts *Tabs) lift(th *Theme, h, width int) (x int, shift []int) {
+	held := ts.held - 1
+	rel := th.l.ptr.Sub(ts.org)
+	pi := held - ts.first
+	ts.lifted = ts.dragging && held >= 0 && pi >= 0 && 2*pi+1 < len(ts.xs) && rel.Y > -h/2 && rel.Y < h
+	if !ts.lifted {
+		return 0, nil
+	}
+	x0, x1 := ts.xs[2*pi], ts.xs[2*pi+1]
+	w := x1 - x0
+	x = min(max(x0+th.l.ptr.X-ts.from.X, 0), max(width-w, 0))
+	edge := x // its place among the others: the tabs whose middle its leading edge passed
+	if x > x0 {
+		edge = x + w
+	}
+	p := ts.first
+	for i := 0; i+1 < len(ts.xs); i += 2 {
+		if i/2 != pi && (ts.xs[i]+ts.xs[i+1])/2 < edge {
+			p++
+		}
+	}
+	ts.place = p // as At: the tab it goes before, counting itself
+	if p >= held {
+		ts.place = p + 1
+	}
+	shift = make([]int, len(ts.xs)/2)
+	for i := range shift {
+		j := ts.first + i
+		switch {
+		case j > held && j <= p:
+			shift[i] = -w
+		case j < held && j >= p:
+			shift[i] = w
+		}
+	}
+	return x, shift
+}
+
+// Drag reports a tab being dragged: pressed and moved more than 8 dp. It
+// returns the tab, or -1, and whether it was let go this frame (a drop).
+func (ts *Tabs) Drag(gtx layout.Context, th *Theme) (int, bool) {
+	ts.grow(1)
+	if ts.held == 0 {
+		for i := range ts.tabs {
+			if ts.tabs[i].Pressed() {
+				ts.held, ts.from = i+1, th.l.ptr
+			}
+		}
+		return -1, false
+	}
+	i := ts.held - 1
+	if i < len(ts.tabs) && ts.tabs[i].Pressed() {
+		if d := th.l.ptr.Sub(ts.from); !ts.dragging && d.X*d.X+d.Y*d.Y > gtx.Dp(8)*gtx.Dp(8) {
+			ts.dragging = true
+		}
+		if ts.dragging {
+			gtx.Execute(op.InvalidateCmd{})
+			return i, false
+		}
+		return -1, false
+	}
+	dropped := ts.dragging
+	ts.held, ts.dragging = 0, false
+	if dropped {
+		return i, true
+	}
+	return -1, false
+}
+
+// At is the tab under x in the window, -1 for none, len(tabs) past the
+// last one.
+func (ts *Tabs) At(x int) int {
+	x -= ts.org.X
+	for i := 0; i+1 < len(ts.xs); i += 2 {
+		if x < ts.xs[i+1] {
+			return ts.first + i/2
+		}
+	}
+	return ts.first + len(ts.xs)/2
+}
+
+// Pointer is the pointer's place in the window.
+func (th *Theme) Pointer() image.Point { return th.l.ptr }
+
+// Clicked is the tab clicked this frame, or -1.
+func (ts *Tabs) Clicked(gtx layout.Context, n int) int {
+	i, _ := ts.Click(gtx, n)
+	return i
+}
+
+// Click is the tab clicked this frame, or -1, and whether it was a double
+// click (which keeps a preview tab).
+func (ts *Tabs) Click(gtx layout.Context, n int) (int, bool) {
+	ts.grow(n)
+	for i := range n {
+		if c, ok := ts.tabs[i].Update(gtx); ok {
+			return i, c.NumClicks > 1
+		}
+	}
+	return -1, false
+}
+
+// Overflow says whether some tabs did not fit last frame.
+func (ts *Tabs) Overflow() bool {
+	p := ts.list.Position
+	return p.First > 0 || p.Offset > 0 || p.BeforeEnd
+}
+
+// Closed is the tab whose X was clicked this frame, or -1.
+func (ts *Tabs) Closed(gtx layout.Context, n int) int {
+	ts.grow(n)
+	for i := range n {
+		if ts.closes[i].Clicked(gtx) {
+			return i
+		}
+	}
+	return -1
+}
+
+// Tab is the clickable of tab i, for its own clicks (a double click).
+func (ts *Tabs) Tab(i int) *widget.Clickable {
+	ts.grow(i + 1)
+	return &ts.tabs[i]
+}
+
+func (ts *Tabs) grow(n int) {
+	for len(ts.tabs) < n {
+		ts.tabs, ts.closes = append(ts.tabs, widget.Clickable{}), append(ts.closes, widget.Clickable{})
+	}
+}
+
+// TabRow lays out tabs side by side, 24 dp high: the picked one on a grey
+// pill, the others dim until hovered. Read its clicks with ts.Clicked and
+// ts.Closed.
+func (th *Theme) TabRow(gtx layout.Context, ts *Tabs, tabs []Tab, picked int) layout.Dimensions {
+	ts.grow(len(tabs))
+	th.tabRevealNew(ts, picked)
+	ts.list.Alignment = layout.Middle
+	gtx.Constraints.Min = image.Point{}
+	th.tabHear(gtx, ts)
+	ws := make([]int, len(tabs))
+	liftX, shift := ts.lift(th, gtx.Constraints.Max.Y, gtx.Constraints.Max.X)
+	var lifted op.CallOp // the dragged tab, drawn over the others
+	m := op.Record(gtx.Ops)
+	d := ts.list.Layout(gtx, len(tabs), func(gtx layout.Context, i int) layout.Dimensions {
+		return th.tabSlot(gtx, ts, tabs, picked, i, shift, ws, &lifted)
+	})
+	th.tabPlaces(ts, tabs, ws, d)
+	th.tabShowPicked(gtx, ts, picked, d)
+	call := m.Stop()
+	call.Add(gtx.Ops)
+	th.tabLiftDraw(gtx, ts, liftX, d, lifted)
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, &ts.at)
+	return d
+}
+
+func (th *Theme) tabRevealNew(ts *Tabs, picked int) {
+	if picked != ts.picked && picked >= 0 { // a newly picked tab scrolls into view
+		ts.picked, ts.reveal = picked, true
+		if p := ts.list.Position; picked < p.First || picked >= p.First+p.Count-1 {
+			ts.list.ScrollTo(max(picked-1, 0))
+		}
+	}
+}
+
+func (th *Theme) tabHear(gtx layout.Context, ts *Tabs) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: &ts.at, Kinds: pointer.Move | pointer.Enter | pointer.Press})
+		if !ok {
+			return
+		}
+		ts.at = ev.(pointer.Event).Position.Round()
+		ts.org = th.l.ptr.Sub(ts.at)
+	}
+}
+
+func (th *Theme) tabSlot(gtx layout.Context, ts *Tabs, tabs []Tab, picked, i int, shift, ws []int, lifted *op.CallOp) layout.Dimensions {
+	w := func(gtx layout.Context) layout.Dimensions {
+		return th.tab(gtx, &ts.tabs[i], &ts.closes[i], tabs[i], i == picked)
+	}
+	up := ts.lifted && i == ts.held-1
+	var lm op.MacroOp
+	if up {
+		lm = op.Record(gtx.Ops)
+	} else if k := i - ts.first; k >= 0 && k < len(shift) {
+		defer op.Offset(image.Pt(shift[k], 0)).Push(gtx.Ops).Pop()
+	}
+	var d layout.Dimensions
+	if ts.Wrap != nil {
+		d = ts.Wrap(gtx, i, w)
+	} else {
+		d = w(gtx)
+	}
+	if up {
+		*lifted = lm.Stop()
+	}
+	ws[i] = d.Size.X
+	return d
+}
+
+func (th *Theme) tabPlaces(ts *Tabs, tabs []Tab, ws []int, d layout.Dimensions) {
+	ts.xs, ts.first = ts.xs[:0], ts.list.Position.First
+	x := -ts.list.Position.Offset
+	for i := ts.list.Position.First; i < len(tabs) && i < ts.list.Position.First+ts.list.Position.Count; i++ {
+		ts.xs, x = append(ts.xs, x, x+ws[i]), x+ws[i]
+	}
+	if d.Size.X != ts.room { // a row that got shorter may cut the picked tab
+		ts.room, ts.reveal = d.Size.X, true
+	}
+}
+
+func (th *Theme) tabShowPicked(gtx layout.Context, ts *Tabs, picked int, d layout.Dimensions) {
+	if !ts.reveal || picked < 0 {
+		return
+	}
+	pi := picked - ts.first
+	switch {
+	case pi < 0 || 2*pi+1 >= len(ts.xs): // out of the row
+		ts.list.ScrollTo(picked)
+	case ts.xs[2*pi] < 0 && ts.xs[2*pi+1] < d.Size.X: // and all of it, not cut at the start
+		ts.list.ScrollTo(picked)
+	case ts.xs[2*pi+1] > d.Size.X: // nor at the end
+		ts.list.Position.Offset += ts.xs[2*pi+1] - d.Size.X
+	default:
+		ts.reveal = false
+		return
+	}
+	gtx.Execute(op.InvalidateCmd{})
+}
+
+func (th *Theme) tabLiftDraw(gtx layout.Context, ts *Tabs, liftX int, d layout.Dimensions, lifted op.CallOp) {
+	pi := ts.held - 1 - ts.first
+	if !ts.lifted || pi < 0 || 2*pi >= len(ts.xs) {
+		return
+	}
+	defer op.Offset(image.Pt(liftX, 0)).Push(gtx.Ops).Pop()
+	size := image.Pt(ts.xs[2*pi+1]-ts.xs[2*pi]-gtx.Dp(tabGap), d.Size.Y) // a solid pill under it, so it covers the tabs it passes
+	Fill(gtx, size, RadiusM, th.Bg4)
+	lifted.Add(gtx.Ops)
+}
+
+// tabGap is the room between two tabs, tabWidest the widest one: a longer
+// name is cut.
+const (
+	tabGap    unit.Dp = 2
+	tabWidest unit.Dp = 200
+)
+
+func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool) layout.Dimensions {
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tabWidest))
+	d := c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		pointer.CursorPointer.Add(gtx.Ops)
+		bg, fg := transparent, th.Fg2
+		switch {
+		case picked:
+			bg, fg = th.Picked, th.Fg1
+		case c.Hovered() || x.Hovered():
+			bg = th.Hover
+		}
+		in := layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8}
+		if t.Close {
+			in.Right = 4
+		}
+		return Panel(gtx, bg, transparent, RadiusM, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) })
+	})
+	if t.Title != "" && c.Hovered() {
+		if t.Card {
+			t.Title = "\x01" + t.Title
+		}
+		th.Tip(gtx, d, t.Title, false)
+	}
+	d.Size.X += gtx.Dp(tabGap)
+	return d
+}
+
+func (th *Theme) tabFace(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool, fg color.NRGBA) layout.Dimensions {
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			l := th.Line(Caption+1, fg, t.Label)
+			if picked {
+				l.Font.Weight = font.Medium
+			}
+			if t.Italic {
+				l.Font.Style = font.Italic
+			}
+			if t.Close { // what the X leaves
+				gtx.Constraints.Max.X -= gtx.Dp(20)
+			}
+			if t.Bad > 0 {
+				gtx.Constraints.Max.X -= gtx.Dp(20)
+			}
+			return l.Layout(gtx)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if t.Bad == 0 {
+				return layout.Dimensions{}
+			}
+			return layout.Inset{Left: 5}.Layout(gtx, th.Strong(Caption, th.Danger, strconv.Itoa(t.Bad)).Layout)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.tabClose(gtx, c, x, t, picked) }),
+	)
+}
+
+func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool) layout.Dimensions {
+	if !t.Close {
+		return layout.Dimensions{}
+	}
+	return layout.Inset{Left: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		size, hov := image.Pt(gtx.Dp(16), gtx.Dp(16)), c.Hovered() || x.Hovered()
+		if t.Dot && !picked && !hov {
+			defer op.Offset(image.Pt(size.X/2-gtx.Dp(3), size.Y/2-gtx.Dp(3))).Push(gtx.Ops).Pop()
+			Fill(gtx, image.Pt(gtx.Dp(6), gtx.Dp(6)), 3, th.BrandFg)
+			return layout.Dimensions{Size: size}
+		}
+		return x.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			fg := th.Fg3
+			if picked || hov {
+				fg = th.Fg2
+			}
+			if x.Hovered() {
+				Fill(gtx, size, RadiusM, th.Pressed)
+			}
+			defer op.Offset(image.Pt(gtx.Dp(2), gtx.Dp(2))).Push(gtx.Ops).Pop()
+			Icon(gtx, "dismiss", 12, fg)
+			return layout.Dimensions{Size: size}
+		})
+	})
+}
+
+// Chips is one look for filters: a row of pills, the picked one filled.
+// off[i] dims a chip that has nothing to show (it still takes clicks).
+func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []string, picked int, off []bool) layout.Dimensions {
+	kids := make([]layout.FlexChild, len(bs))
+	for i, b := range bs {
+		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return b.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					pointer.CursorPointer.Add(gtx.Ops)
+					bg, border, fg := transparent, th.Stroke2, th.Fg2
+					switch {
+					case i == picked:
+						bg, border, fg = th.Picked, th.Stroke1, th.Fg1
+					case off != nil && off[i]:
+						fg = th.Disabled
+					case b.Hovered():
+						bg = th.Hover
+					}
+					return Panel(gtx, bg, border, 10, layout.Inset{Top: 2, Bottom: 2, Left: 8, Right: 8}, th.Line(Caption, fg, labels[i]).Layout)
+				})
+			})
+		})
+	}
+	gtx.Constraints.Min = image.Point{}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+}
+
+// Section is a fold row inside a panel: a chevron and the section's
+// title, then acts at its right end. A click on it folds or unfolds; the
+// caller keeps folded.
+func (th *Theme) Section(gtx layout.Context, c *widget.Clickable, title string, folded bool, acts ...layout.FlexChild) layout.Dimensions {
+	icon := "chevron_down"
+	if folded {
+		icon = "chevron_right"
+	}
+	kids := append([]layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+		return c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			pointer.CursorPointer.Add(gtx.Ops)
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Inset{Top: 4, Bottom: 4, Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 12, th.Fg3) }),
+					layout.Rigid(layout.Spacer{Width: 6}.Layout),
+					layout.Flexed(1, th.Strong(Caption, th.Fg2, title).Layout),
+				)
+			})
+		})
+	})}, acts...)
+	return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+	})
+}
+
+// Confirm is the question in place of the row it asks about, with Cancel
+// and the action as a danger button.
+func (th *Theme) Confirm(gtx layout.Context, question, action string, yes, no *widget.Clickable) layout.Dimensions {
+	return th.ConfirmChoices(gtx, question, []string{action}, []*widget.Clickable{yes}, no)
+}
+
+// ConfirmChoices is a Confirm with more than one way to do it: the first
+// action is the danger button, the others plain buttons before it.
+func (th *Theme) ConfirmChoices(gtx layout.Context, question string, actions []string, bs []*widget.Clickable, no *widget.Clickable) layout.Dimensions {
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	kids := []layout.FlexChild{
+		layout.Flexed(1, th.Text(Body, th.Fg1, question).Layout),
+		layout.Rigid(layout.Spacer{Width: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, no, Subtle, "Cancel") }),
+	}
+	for i := len(actions) - 1; i >= 0; i-- {
+		kids = append(kids, layout.Rigid(layout.Spacer{Width: 4}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if i == 0 {
+				return th.dangerButton(gtx, bs[i], actions[i])
+			}
+			return th.SmallButton(gtx, bs[i], Standard, actions[i])
+		}))
+	}
+	return Panel(gtx, th.DangerBg, transparent, RadiusM, layout.Inset{Top: 4, Bottom: 4, Left: 12, Right: 4}, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+	})
+}
+
+// dangerButton is a 24 dp text button in the error color, for the action
+// a Confirm asks about.
+func (th *Theme) dangerButton(gtx layout.Context, c *widget.Clickable, label string) layout.Dimensions {
+	return c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = image.Point{}
+		pointer.CursorPointer.Add(gtx.Ops)
+		bg, fg := th.Danger, th.OnBrand
+		if th.Dark { // the danger color is light there
+			fg = th.Nav
+		}
+		if c.Hovered() {
+			bg = mix(th.Danger, th.Fg1, 0x30)
+		}
+		return Panel(gtx, bg, transparent, RadiusM, layout.Inset{Top: 2, Bottom: 2, Left: 10, Right: 10}, th.Strong(Body, fg, label).Layout)
+	})
+}
+
+// mix is a with b laid over it at alpha.
+func mix(a, b color.NRGBA, alpha uint8) color.NRGBA {
+	f := func(x, y uint8) uint8 { return uint8((int(x)*(255-int(alpha)) + int(y)*int(alpha)) / 255) }
+	return color.NRGBA{R: f(a.R, b.R), G: f(a.G, b.G), B: f(a.B, b.B), A: 0xff}
+}
+
+// segmented lays out a switch whose choices share the width given, for a
+// switch that fills its place (Agents and Code). tips are the hover titles.
+func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
+	kids := make([]layout.FlexChild, 0, 2*len(bs))
+	for i, b := range bs {
+		if i > 0 {
+			kids = append(kids, layout.Rigid(layout.Spacer{Width: 2}.Layout))
+		}
+		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			d := th.segment(gtx, b, labels[i], i == picked, true)
+			if b.Hovered() && tips != nil {
+				th.Tip(gtx, d, tips[i], false)
+			}
+			return d
+		}))
+	}
+	return Panel(gtx, th.Hover, th.Hover, RadiusM+2, layout.UniformInset(2), func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{}.Layout(gtx, kids...)
+	})
+}
+
+// segment is one choice of a segmented switch: the picked one a raised
+// card on the track, lighter than it in dark mode too.
+func (th *Theme) segment(gtx layout.Context, b *widget.Clickable, label string, picked, fill bool) layout.Dimensions {
+	return b.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		pointer.CursorPointer.Add(gtx.Ops)
+		bg, border, fg := transparent, transparent, th.Fg2
+		if picked {
+			bg, border, fg = th.Bg1, th.Stroke2, th.Fg1
+			if th.Dark {
+				bg = th.Picked
+			}
+		} else if b.Hovered() {
+			bg = th.Hover
+		}
+		in, size := layout.Inset{Top: 1, Bottom: 1, Left: 8, Right: 8}, Caption+1
+		if fill {
+			in, size = layout.Inset{Top: 5, Bottom: 5}, Body
+		}
+		return Panel(gtx, bg, border, RadiusM, in, func(gtx layout.Context) layout.Dimensions {
+			l := th.Line(size, fg, label)
+			if picked {
+				l.Font.Weight = font.SemiBold
+			}
+			if fill {
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				l.Alignment = text.Middle
+			}
+			return l.Layout(gtx)
+		})
+	})
+}
+
+// DropZone tints r, where a dragged tab would go.
+func (th *Theme) DropZone(gtx layout.Context, r image.Rectangle) {
+	c := th.Brand
+	c.A = 0x38
+	paint.FillShape(gtx.Ops, c, clip.Rect(r).Op())
+}

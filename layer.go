@@ -1,0 +1,152 @@
+package fluent
+
+import (
+	"image"
+	"time"
+
+	"gioui.org/io/event"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+)
+
+// The popup layer: menus, context menus, tips and toasts draw over every
+// pane, one menu open at a time, kept inside the window. Gio gives no
+// window position for a widget, so the layer follows the pointer in
+// window coordinates (a pass-through area over everything) and each
+// popup learns where its button is from the pointer's position on it.
+
+// layer is the popup layer's state, kept in the theme.
+type layer struct {
+	win   image.Point // the window's size
+	ptr   image.Point // the pointer, in window coordinates
+	open  *Menu       // the one menu open
+	tip   string      // the title hovered, and since when
+	tipAt time.Time
+	tipOn bool // a tip asked to show this frame
+	tips  map[string]*image.Point
+}
+
+// edge is the room a popup keeps from the window's edge.
+const edge = 8
+
+// tipDelay is how long the pointer rests on a control before its title
+// shows.
+const tipDelay = 500 * time.Millisecond
+
+// Begin starts a frame of the window: gtx is the whole window's.
+func (th *Theme) Begin(gtx layout.Context) {
+	l := &th.l
+	l.win = gtx.Constraints.Max
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: l, Kinds: pointer.Move | pointer.Press | pointer.Drag | pointer.Release | pointer.Enter})
+		if !ok {
+			break
+		}
+		l.ptr = ev.(pointer.Event).Position.Round()
+	}
+	if !l.tipOn {
+		l.tip = ""
+	}
+	l.tipOn = false
+}
+
+// End ends the frame: the layer's pointer area, over everything else
+// and passing every event on.
+func (th *Theme) End(gtx layout.Context) {
+	m := op.Record(gtx.Ops)
+	p := pointer.PassOp{}.Push(gtx.Ops)
+	a := clip.Rect{Max: th.l.win}.Push(gtx.Ops)
+	event.Op(gtx.Ops, &th.l)
+	a.Pop()
+	p.Pop()
+	op.Defer(gtx.Ops, m.Stop())
+}
+
+// track keeps *at as the pointer's position over an area of size, in its
+// own coordinates; with the layer's pointer it gives the area's place in
+// the window.
+func track(gtx layout.Context, at *image.Point, size image.Point) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: at, Kinds: pointer.Move | pointer.Press | pointer.Enter | pointer.Drag})
+		if !ok {
+			break
+		}
+		*at = ev.(pointer.Event).Position.Round()
+	}
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, at)
+}
+
+// place moves a popup of size, wanted at (x, y) from an origin at org in
+// the window, inside the window: flip is where it goes when it would
+// cross the bottom (or the top), then it is pushed in from the edges.
+func (th *Theme) place(gtx layout.Context, org image.Point, x, y, flipY int, size image.Point) (int, int) {
+	win, e := th.l.win, gtx.Dp(edge)
+	if win == (image.Point{}) {
+		return x, y
+	}
+	if top := org.Y + y; top+size.Y > win.Y-e || top < e {
+		if f := org.Y + flipY; f >= e && f+size.Y <= win.Y-e {
+			y = flipY
+		}
+	}
+	if over := org.Y + y + size.Y - (win.Y - e); over > 0 {
+		y -= over
+	}
+	if under := e - (org.Y + y); under > 0 {
+		y += under
+	}
+	if over := org.X + x + size.X - (win.X - e); over > 0 {
+		x -= over
+	}
+	if under := e - (org.X + x); under > 0 {
+		x += under
+	}
+	return x, y
+}
+
+// TextPlace is a place in the text of an area whose origin is at Org in the
+// window: where a character starts, and its line's top and bottom.
+type TextPlace struct {
+	Org            image.Point
+	X, Top, Bottom int
+	Over           bool // the card goes over the line, else under it
+	Live           bool // the card takes events
+}
+
+// TextCard floats w beside a place in a text, on the other side of its line
+// when it does not fit. It fades in from since.
+func (th *Theme) TextCard(gtx layout.Context, at TextPlace, since time.Time, w layout.Widget) {
+	macro := op.Record(gtx.Ops)
+	rec := op.Record(gtx.Ops)
+	g := gtx
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(520), gtx.Dp(400))}
+	d := Appear(g, since, func(gtx layout.Context) layout.Dimensions {
+		if !at.Live {
+			gtx = gtx.Disabled()
+		}
+		return th.Float(gtx, th.Frosted, layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}, w)
+	})
+	card := rec.Stop()
+	gap := gtx.Dp(4)
+	under, over := at.Bottom+gap, at.Top-gap-d.Size.Y
+	if at.Over {
+		under, over = over, under
+	}
+	x, y := th.place(gtx, at.Org, at.X-gtx.Dp(10), under, over, d.Size)
+	off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
+	card.Add(gtx.Ops)
+	off.Pop()
+	op.Defer(gtx.Ops, macro.Stop())
+}
+
+// Layer is a window's popup layer, for an app with more than one window:
+// each window swaps its own in for its frames (SwapLayer before Begin,
+// and again after End).
+type Layer struct{ l layer }
+
+// SwapLayer swaps the theme's popup layer with l.
+func (th *Theme) SwapLayer(l *Layer) { th.l, l.l = l.l, th.l }

@@ -1,0 +1,39 @@
+package fluent
+
+import (
+	"image"
+	"image/color"
+
+	"gioui.org/layout"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
+)
+
+// TitleBar is the header of a pane, a title or a row of tabs: the pane's
+// own color, 40 dp high with a line under it, lead taking what acts leave.
+func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout.FlexChild) layout.Dimensions {
+	h, w := gtx.Dp(TitleBarHeight), gtx.Constraints.Max.X
+	paint.FillShape(gtx.Ops, th.Stroke2, clip.Rect{Min: image.Pt(0, h), Max: image.Pt(w, h+gtx.Dp(1))}.Op())
+	layout.Inset{Left: 12, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
+		kids := append([]layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.Y = 0
+			d := lead(gtx)
+			d.Size.X = gtx.Constraints.Max.X
+			return d
+		})}, acts...)
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+	})
+	return layout.Dimensions{Size: image.Pt(w, h+gtx.Dp(1))}
+}
+
+// TitleBarHeight is a TitleBar's height, and the side column's top row's.
+const TitleBarHeight unit.Dp = 40
+
+// Clear is no color: a row that lets its panel's background show.
+var Clear color.NRGBA
+
+func alpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
+
+var white, black = color.NRGBA{R: 255, G: 255, B: 255, A: 255}, color.NRGBA{A: 255}
