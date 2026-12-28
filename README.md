@@ -117,3 +117,7 @@ func run(w *app.Window) error {
 - **It is tried on macOS, and in a desktop browser through the gallery.** Windows and Linux are not tried yet.
 - **Screen readers do not work with it on a desktop.** The controls have labels, but Gio does not pass them on there.
 - **It carries a changed Gio.** The [`gio`](gio) folder is Gio v0.10.3 with changes, such as the blur and text in the weight you ask for. Changes that help every Gio app are sent to Gio, starting with [variable fonts](https://github.com/gioui/gio/pull/208).
+
+## License
+
+[MIT](LICENSE). Three parts keep their own: Gio in [`gio`](gio/LICENSE), Microsoft's icons in [`icons.txt`](icons.txt), and the Inter font in the gallery's [web page](cmd/gallery/web/fonts/OFL.txt).
