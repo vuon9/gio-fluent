@@ -535,13 +535,11 @@ func (e *textView) layoutText(lt *text.Shaper) {
 	it := textIterator{viewport: image.Rectangle{Max: image.Point{X: math.MaxInt, Y: math.MaxInt}}}
 	if lt != nil {
 		lt.Layout(e.params, r)
-		runePos := 0
+		tabs := tabJoiner{runes: tabMap}
 		for {
 			g, ok := lt.NextGlyph()
-			if tabMap != nil {
-				end := min(runePos+int(g.Runes), len(tabMap)-1)
-				g.Runes = uint16(tabMap[end] - tabMap[runePos])
-				runePos = end
+			if ok && tabMap != nil && !tabs.join(&g) {
+				continue
 			}
 			if !it.processGlyph(g, ok) {
 				break
@@ -616,6 +614,34 @@ func expandTabs(src string) (string, []int) {
 		orig++
 	}
 	return b.String(), m
+}
+
+// tabJoiner makes one glyph of the spaces a tab was expanded to, so there is
+// no caret position inside it.
+type tabJoiner struct {
+	runes []int // from expandTabs
+	pos   int
+	tab   text.Glyph // the spaces so far of the tab begun
+	begun bool
+}
+
+// join gives g the runes it has in the text before tabs were expanded. It
+// returns false for a space that the ones after it are still to join.
+func (t *tabJoiner) join(g *text.Glyph) bool {
+	end := min(t.pos+int(g.Runes), len(t.runes)-1)
+	n := t.runes[end] - t.runes[t.pos]
+	inTab := g.Runes > 0 && n == 0
+	t.pos, g.Runes = end, uint16(n)
+	if t.begun {
+		g.X = min(g.X, t.tab.X)
+		g.Advance += t.tab.Advance
+		t.begun = false
+	}
+	if inTab && g.Flags&text.FlagLineBreak == 0 {
+		t.tab, t.begun = *g, true
+		return false
+	}
+	return true
 }
 
 // CaretPos returns the line & column numbers of the caret.
