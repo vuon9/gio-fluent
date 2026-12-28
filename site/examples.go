@@ -46,7 +46,7 @@ var groups = []group{
 		{id: "cards", title: "Cards", names: "Theme.Card Theme.CardButton Theme.Divider Theme.Empty", size: image.Pt(640, 384), draw: cards},
 		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
 		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row", size: image.Pt(640, 224), draw: list},
-		{id: "table", title: "Tables", names: "Table Theme.Table", size: image.Pt(640, 262), draw: table},
+		{id: "table", title: "Tables", names: "Table Table.Picks Theme.Table", size: image.Pt(640, 262), draw: table},
 	}},
 	{"feedback", "Feedback", []example{
 		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},
@@ -267,15 +267,27 @@ func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:table
-var runs rime.Table
+var runs = rime.Table{Boxes: true, Picked: 1}
 var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Width: 90, End: true, Sort: true}}
 var tasks = [][]string{{"Fix the sign-in", "4:12"}, {"Write the notes", "1:35"}, {"Sort the list", "2:22"}}
+var pickedTasks = map[string]bool{"Write the notes": true}
 
 func table(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if runs.Sorted(gtx, columns) {
 		// sort tasks by runs.SortBy and runs.Desc
 	}
-	picked := func(row int) bool { return row == 1 }
+	if row := runs.Clicked(gtx, len(tasks)); row >= 0 {
+		// open it
+	}
+	picked := func(row int) bool { return pickedTasks[tasks[row][0]] }
+	from, to, on := runs.Picks(gtx, len(tasks), picked)
+	for _, task := range tasks[from:to] { // none, one, or many
+		if delete(pickedTasks, task[0]); on {
+			pickedTasks[task[0]] = true
+		}
+	}
+	runs.Picked = len(pickedTasks)
+	// Only the cells in view are asked for, so there can be 50,000 rows.
 	return th.Table(gtx, &runs, columns, len(tasks), picked, func(gtx layout.Context, row, col int) layout.Dimensions {
 		return th.Line(rime.Body, th.Fg1, tasks[row][col]).Layout(gtx)
 	})

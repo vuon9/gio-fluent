@@ -37,6 +37,7 @@ type Code struct {
 	lines  []string
 	starts []int // where each line starts in text
 	list   layout.List
+	bar    scroller
 
 	lo, hi   int    // the selected text
 	anchor   [2]int // what the press that began it selected
@@ -198,6 +199,7 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 		c.look, c.laid = look, nil
 	}
 	c.update(gtx)
+	c.bar.update(gtx, &c.list, len(c.lines))
 
 	m := op.Record(gtx.Ops)
 	c.list.Axis = layout.Vertical
@@ -205,13 +207,14 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	d := c.list.Layout(gtx, len(c.lines), func(gtx layout.Context, i int) layout.Dimensions { return th.codeLine(gtx, c, i) })
 	call := m.Stop()
 
-	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+	area := clip.Rect{Max: d.Size}.Push(gtx.Ops)
 	event.Op(gtx.Ops, c)
 	text := clip.Rect{Min: image.Pt(look.left, 0), Max: d.Size}.Push(gtx.Ops)
 	pointer.CursorText.Add(gtx.Ops)
 	text.Pop()
 	call.Add(gtx.Ops)
-	th.scrollThumb(gtx, &c.list, len(c.lines), d.Size)
+	area.Pop()
+	c.bar.layout(gtx, th, &c.list, len(c.lines), d.Size)
 	return d
 }
 
