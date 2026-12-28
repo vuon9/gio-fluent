@@ -202,7 +202,7 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	c.bar.update(gtx, &c.list, len(c.lines))
 
 	m := op.Record(gtx.Ops)
-	c.list.Axis = layout.Vertical
+	c.list.Axis, c.list.Even = layout.Vertical, true
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	d := c.list.Layout(gtx, len(c.lines), func(gtx layout.Context, i int) layout.Dimensions { return th.codeLine(gtx, c, i) })
 	call := m.Stop()

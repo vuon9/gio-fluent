@@ -768,6 +768,16 @@ func (q *Router) EditorState() EditorState {
 	return q.key.queue.editorState(q.handlers, q.state().keyState)
 }
 
+// handlerFor is handlers[tag], also for a nil tag. In a browser, Go 1.26 and
+// 1.27 crash when they look for nil in a large map: https://go.dev/issue/83042
+func handlerFor(handlers map[event.Tag]*handler, tag event.Tag) (*handler, bool) {
+	if tag == nil {
+		return nil, false
+	}
+	h, ok := handlers[tag]
+	return h, ok
+}
+
 func (q *Router) stateFor(tag event.Tag) *handler {
 	if tag == nil {
 		panic("internal error: nil tag")

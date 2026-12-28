@@ -21,6 +21,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Tabs in a hidden title bar drag without moving the window (`mouseDownCanMoveWindow`) | `app/os_macos.m` | Ready to split out |
 | A tab character is four spaces wide | `widget/text.go` | Has a test, `widget/tab_test.go` |
 | Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
+| `List.Even`: a far scroll goes there without a layout of every child it passes | `layout/list.go`, `skip` | Has a test, `TestListEven` |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
 
 ## To ask about first
@@ -38,6 +39,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 
 ## Drop at the next update
 
+- **A web page crashed with many controls in a frame**, such as a list scrolled fast: Go 1.26 and 1.27 crash there when they look for `nil` in a large map ([go.dev/issue/83042](https://go.dev/issue/83042)). `handlerFor` in `io/input/router.go` avoids it. Drop it when rime needs Go 1.28.
 - **The back and forward mouse buttons** on macOS and X11. Gio has them since 22 October 2026.
 
 ## Send a change

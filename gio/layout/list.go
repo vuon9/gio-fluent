@@ -33,6 +33,10 @@ type List struct {
 	ScrollAnyAxis bool
 	// Gap is the space in pixels between children.
 	Gap int
+	// Even says that the children are about the same size. A scroll further
+	// than the list is long then goes there without a layout of every child it
+	// passes.
+	Even bool
 
 	cs          Constraints
 	scroll      gesture.Scroll
@@ -101,6 +105,9 @@ func (l *List) init(gtx Context, len int) {
 	l.children = l.children[:0]
 	l.len = len
 	l.update(gtx)
+	if l.Even {
+		l.skip()
+	}
 	if l.Position.First < 0 {
 		l.Position.Offset = 0
 		l.Position.First = 0
@@ -108,6 +115,20 @@ func (l *List) init(gtx Context, len int) {
 	if l.scrollToEnd() || l.Position.First > len {
 		l.Position.Offset = 0
 		l.Position.First = len
+	}
+}
+
+// skip moves over the children that a far scroll passes, so that they are not
+// laid out only to find their size.
+func (l *List) skip() {
+	_, vsize := l.Axis.mainConstraint(l.cs)
+	off := l.Position.Offset
+	if l.len == 0 || max(off, -off) <= vsize || l.scrollToEnd() {
+		return
+	}
+	if size := l.Position.Length / l.len; size > 0 {
+		l.Position.First += off / size
+		l.Position.Offset = off % size
 	}
 }
 
