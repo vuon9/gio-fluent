@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -49,7 +50,11 @@ func (f *form) check() bool {
 func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
 	f := &g.form
 	if g.btn("reset").Clicked(gtx) {
-		g.form = newForm()
+		g.startOver()
+	}
+	if g.btn("templates").Clicked(gtx) {
+		g.askWith(rime.Dialog{Title: "Start from a template", Text: "It fills in the form. You can change everything after.", Width: 640}, g.templateCards, nil, nil)
+		gtx.Execute(op.InvalidateCmd{})
 	}
 	if g.btn("create").Clicked(gtx) {
 		f.tried = true
@@ -73,7 +78,62 @@ func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
 			}
 			return in.Layout(gtx, rows[i])
 		})
-	})
+	}, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return g.th.SmallButton(gtx, g.btn("templates"), rime.Standard, "Templates")
+	}))
+}
+
+// startOver empties the form, and asks first what to do with what is typed.
+func (g *gallery) startOver() {
+	was := g.form
+	if was.name.Text()+was.repo.Text()+was.about.Text() == "" {
+		g.form = newForm()
+		return
+	}
+	g.askWith(rime.Dialog{Title: "Keep what you typed?", Text: "A draft waits in the notifications until you need it.", Action: "Save draft", Other: "Don't save"}, nil, func() {
+		g.form = newForm()
+		g.toasts.Add(rime.Toast{Title: "Draft saved", Text: cmp.Or(was.name.Text(), "A project with no name yet"), Action: "Open draft", Do: func() { g.form = was }})
+	}, func() { g.form = newForm() })
+}
+
+var templates = []struct{ name, icon, about string }{
+	{"Website", "window_console", "Pages, a blog, and a form to reach you"},
+	{"Tool", "wrench", "A small program for the terminal"},
+	{"Library", "notebook", "Code that other projects use"},
+	{"Experiment", "lightbulb", "Something to try and throw away"},
+}
+
+// templateCards is two cards a row. A click on one fills in the form.
+func (g *gallery) templateCards(gtx layout.Context) layout.Dimensions {
+	th := g.th
+	card := func(i int) layout.FlexChild {
+		t, c := templates[i], g.btn("template "+templates[i].name)
+		if c.Clicked(gtx) {
+			g.form.name.Editor.SetText(strings.ToLower(t.name))
+			g.form.about.Editor.SetText(t.about)
+			g.dialog.Open = false
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return th.CardButton(gtx, c, t.name, false, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return rime.Icon(gtx, t.icon, 20, th.Fg2) }),
+							layout.Rigid(layout.Spacer{Width: 9}.Layout),
+							layout.Rigid(th.Strong(rime.Body, th.Fg1, t.name).Layout))
+					}),
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					layout.Rigid(th.Text(rime.Caption, th.Fg3, t.about).Layout))
+			})
+		})
+	}
+	row := func(a, b int) layout.FlexChild {
+		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{}.Layout(gtx, card(a), layout.Rigid(layout.Spacer{Width: 10}.Layout), card(b))
+		})
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, row(0, 1), layout.Rigid(layout.Spacer{Height: 10}.Layout), row(2, 3))
 }
 
 func (g *gallery) formRows() []layout.Widget {

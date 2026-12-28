@@ -97,7 +97,7 @@ func (g *gallery) dialogButtons() []layout.Widget {
 	open := func(label string, d rime.Dialog) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			if g.btn("dialog " + label).Clicked(gtx) {
-				g.ask(d, func() {})
+				g.askWith(d, nil, func() {}, func() {})
 				gtx.Execute(op.InvalidateCmd{})
 			}
 			return g.th.Button(gtx, g.btn("dialog "+label), rime.Standard, "", label)
@@ -106,6 +106,7 @@ func (g *gallery) dialogButtons() []layout.Widget {
 	return []layout.Widget{
 		open("Question", rime.Dialog{Title: "Send it to your team?", Text: "All 6 people get an email.", Action: "Send"}),
 		open("Danger", rime.Dialog{Title: "Delete this project?", Text: "Its sessions and files are gone for good.", Action: "Delete project", Danger: true}),
+		open("Three ways", rime.Dialog{Title: "Save your changes?", Text: "server.go was changed since you opened it.", Action: "Save", Other: "Don't save"}),
 		open("Message", rime.Dialog{Title: "You are signed out", Text: "You signed in on another computer.", Action: "OK", Message: true}),
 	}
 }

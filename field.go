@@ -22,7 +22,10 @@ type Field struct {
 	Label, Hint      string
 	Help, Err        string
 	Icon             string // in the box, before the text
+	Note             string // a few quiet words in the box, after the text: "3 of 12"
 	Lines            int    // the height of a field for more than one line of text, 0 for one line
+	MaxLines         int    // it grows with the text from Lines to this
+	Small            bool   // SmallHeight high, for slim bars and rows; only without Lines
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
 }
 
@@ -69,8 +72,13 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 
 func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	r, in := RadiusC, layout.Inset{Top: 7, Bottom: 7, Left: 14, Right: 14}
-	if f.Lines > 0 {
+	switch {
+	case f.Lines > 1:
 		r, in = RadiusL, layout.Inset{Top: 11, Bottom: 11, Left: 14, Right: 14}
+	case f.Lines == 1: // as high as one line's field until it grows
+		r = RadiusL
+	case f.Small:
+		in = layout.Inset{Top: 5, Bottom: 5, Left: 11, Right: 11}
 	}
 	edge, w := th.Stroke1, unit.Dp(1)
 	switch {
@@ -96,10 +104,16 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					if f.Lines > 0 {
-						h := gtx.Sp(Body) * 5 / 4 * f.Lines
-						gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
+						line := gtx.Sp(Body) * 5 / 4
+						gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = line*f.Lines, line*max(f.Lines, f.MaxLines)
 					}
 					return th.Editor(&f.Editor, f.Hint).Layout(gtx)
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if f.Note == "" {
+						return layout.Dimensions{}
+					}
+					return layout.Inset{Left: 8}.Layout(gtx, th.Line(Caption, th.Fg3, f.Note).Layout)
 				}))
 		})
 		paint.FillShape(gtx.Ops, edge, ring(gtx, d.Size, r, w))
