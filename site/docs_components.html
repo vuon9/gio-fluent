@@ -1,0 +1,18 @@
+{{define "components"}}	<p>Each picture is what the code under it draws. For all states of each one, see the <a target="_blank" href="/gallery/">gallery</a>. Some of the code uses <code>row</code> and <code>column</code>, two small helpers.</p>
+	<details><summary>The code of row and column</summary><pre><code>{{code .Helpers}}</code></pre></details>
+{{range .Groups}}
+	<h2 id="{{.ID}}">{{.Title}}</h2>
+{{range .Examples}}
+{{if .Title}}	<h3 id="{{.ID}}">{{.Title}}</h3>
+{{end}}{{range .Names}}	<div class="about"><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime#{{.}}"><code>{{.}}</code></a>{{about .}}</div>
+{{end}}	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/{{.ID}}-light.webp"><img src="/pictures/{{.ID}}-dark.webp" width="{{.Width}}" height="{{.Height}}" loading="lazy" alt="{{or .Title .ID}}"></picture>
+	<details><summary>Code</summary><pre><code>{{code .Source}}</code></pre></details>
+{{end}}{{end}}
+	<h2 id="blocks">Building blocks</h2>
+	<p>The other methods of a <code>Theme</code>. The components are made of them, and most apps need only <code>Begin</code> and <code>End</code>.</p>
+{{range .Blocks}}{{if .Entries}}	<h3>{{.Title}}</h3>
+	<dl>{{range .Entries}}
+		<dt><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime#Theme.{{.Name}}"><code>{{.Name}}</code></a></dt><dd>{{.About}}</dd>{{end}}
+	</dl>
+{{end}}{{end}}
+{{end}}

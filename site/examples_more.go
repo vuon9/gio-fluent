@@ -1,0 +1,339 @@
+package main
+
+import (
+	"fmt"
+	"image"
+
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+	"gioui.org/widget"
+
+	"github.com/vuon9/rime"
+)
+
+//doc:helpers
+
+// row puts widgets side by side, and column under each other.
+func row(gtx layout.Context, gap unit.Dp, ws ...layout.Widget) layout.Dimensions {
+	return layout.Flex{Alignment: layout.Middle, Gap: gtx.Dp(gap)}.Layout(gtx, rigid(ws)...)
+}
+
+func column(gtx layout.Context, gap unit.Dp, ws ...layout.Widget) layout.Dimensions {
+	return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(gap)}.Layout(gtx, rigid(ws)...)
+}
+
+func rigid(ws []layout.Widget) []layout.FlexChild {
+	kids := make([]layout.FlexChild, len(ws))
+	for i, w := range ws {
+		kids[i] = layout.Rigid(w)
+	}
+	return kids
+}
+
+//doc:end
+
+//doc:text
+func texts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return column(gtx, 8,
+		th.Strong(rime.Title, th.Fg1, "Strong, in the size Title").Layout,
+		th.Text(rime.Body, th.Fg1, "Text, in the size Body. It goes on in the next line when there is no more room in this one, as you can see here.").Layout,
+		th.Line(rime.Body, th.Fg2, "Line, in the quieter color Fg2. It stays on one line, and what does not fit in that line is cut at the end.").Layout,
+		th.Label(rime.Body, th.BrandFg, "Label, in the accent color BrandFg").Layout,
+		th.Text(rime.Caption, th.Fg3, "Text, in the size Caption and the quietest color, Fg3").Layout)
+}
+
+//doc:end
+
+//doc:small
+var create, more, open, clone, pin widget.Clickable
+var pinned = true
+
+func small(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if pin.Clicked(gtx) {
+		pinned = !pinned
+	}
+	return row(gtx, 10,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, &create, rime.Primary, "add", "New file", false)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, &more, rime.Standard, "settings", "Settings", false)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.SmallButton(gtx, &open, rime.Standard, "Open")
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.SmallIconButton(gtx, &clone, "copy", "Copy", false)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.SmallIconToggle(gtx, &pin, "pin", "Pin", false, pinned)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.SmallIconOff(gtx, "arrow_undo") // nothing to undo
+		})
+}
+
+//doc:end
+
+//doc:views
+var files rime.Tabs
+var file int
+var view, filter [3]widget.Clickable
+var viewOn, filterOn int
+
+func views(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	tabs := []rime.Tab{{Label: "main.go"}, {Label: "store.go", Dot: true, Close: true}, {Label: "notes.md", Close: true}}
+	if i := files.Clicked(gtx, len(tabs)); i >= 0 {
+		file = i
+	}
+	names, filters := []string{"List", "Board", "Timeline"}, []string{"All", "Open", "Done"}
+	for i := range names {
+		if view[i].Clicked(gtx) {
+			viewOn = i
+		}
+		if filter[i].Clicked(gtx) {
+			filterOn = i
+		}
+	}
+	bs := []*widget.Clickable{&view[0], &view[1], &view[2]}
+	fs := []*widget.Clickable{&filter[0], &filter[1], &filter[2]}
+	return column(gtx, 16,
+		func(gtx layout.Context) layout.Dimensions { return th.TabRow(gtx, &files, tabs, file) },
+		func(gtx layout.Context) layout.Dimensions { return th.Segmented(gtx, bs, names, names, viewOn) },
+		// SegmentedFill is as wide as its place.
+		func(gtx layout.Context) layout.Dimensions { return th.SegmentedFill(gtx, bs, names, nil, viewOn) },
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Chips(gtx, fs, filters, filterOn, make([]bool, len(filters)))
+		})
+}
+
+//doc:end
+
+//doc:values
+var volume = widget.Float{Value: 0.4}
+var less, plus widget.Clickable
+var copies = 2
+
+func values(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if less.Clicked(gtx) {
+		copies--
+	}
+	if plus.Clicked(gtx) {
+		copies++
+	}
+	return column(gtx, 18,
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 14,
+				func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &volume, 240) },
+				th.Text(rime.Body, th.Fg2, fmt.Sprintf("%.0f%%", volume.Value*100)).Layout)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Stepper(gtx, &less, &plus, fmt.Sprint(copies), "copies")
+		})
+}
+
+//doc:end
+
+//doc:progress
+func progress(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return column(gtx, 18,
+		func(gtx layout.Context) layout.Dimensions { return th.Meter(gtx, 0.45) },
+		func(gtx layout.Context) layout.Dimensions { return th.Meter(gtx, 0.9) }, // nearly full
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 14,
+				func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, 0.7) },
+				func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }, // it is not known how long
+				th.Text(rime.Body, th.Fg2, "Copying files").Layout)
+		})
+}
+
+//doc:end
+
+//doc:badges
+func badges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return column(gtx, 14,
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 10,
+				func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, "Running", th.BrandBg, th.BrandFg) },
+				func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, "Waiting", th.WarnBg, th.Warning) },
+				func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, "Failed", th.DangerBg, th.Danger) },
+				func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, "12", th.Hover, th.Fg2) })
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 20, th.Status(rime.Success, "Connected"), th.Status(rime.Warning, "Slow"), th.Status(rime.Error, "Signed out"))
+		})
+}
+
+//doc:end
+
+//doc:titlebar
+var share widget.Clickable
+
+func titleBar(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
+			// TabRow can take the place of the title.
+			return th.TitleBar(gtx, th.PaneTitle("Sessions"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.SmallButton(gtx, &share, rime.Standard, "Share")
+			}))
+		})
+	})
+}
+
+//doc:end
+
+//doc:side
+var places [3]widget.Clickable
+var older widget.Clickable
+var place int
+var folded = true
+
+func side(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	for i := range places {
+		if places[i].Clicked(gtx) {
+			place = i
+		}
+	}
+	if older.Clicked(gtx) {
+		folded = !folded
+	}
+	gtx.Constraints.Max.X = gtx.Dp(220)
+	return column(gtx, 0,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.NavItem(gtx, &places[0], "chat", "Sessions", "12", false, place == 0)
+		},
+		func(gtx layout.Context) layout.Dimensions { // the red dot says there is news
+			return th.NavItem(gtx, &places[1], "pulse", "Activity", "", true, place == 1)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.NavItem(gtx, &places[2], "settings", "Settings", "", false, place == 2)
+		},
+		func(gtx layout.Context) layout.Dimensions { return th.Section(gtx, &older, "Older", folded) })
+}
+
+//doc:end
+
+//doc:cards
+var templates [2]widget.Clickable
+var chosen int
+
+func cards(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	names, abouts := []string{"Website", "Tool"}, []string{"Pages and a blog", "For the terminal"}
+	var picks []layout.FlexChild
+	for i := range templates {
+		if templates[i].Clicked(gtx) {
+			chosen = i
+		}
+		picks = append(picks, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return th.CardButton(gtx, &templates[i], names[i], i == chosen, func(gtx layout.Context) layout.Dimensions {
+				return column(gtx, 4, th.Strong(rime.Body, th.Fg1, names[i]).Layout, th.Text(rime.Caption, th.Fg3, abouts[i]).Layout)
+			})
+		}))
+	}
+	return column(gtx, 16,
+		func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return th.Card(gtx, th.Text(rime.Body, th.Fg1, "A Card holds what belongs together.").Layout)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Gap: gtx.Dp(10)}.Layout(gtx, picks...)
+		},
+		func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) },
+		func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.Y = gtx.Dp(130)
+			return th.Empty(gtx, "search", "Nothing found", "Try another word.")
+		})
+}
+
+//doc:end
+
+//doc:glass
+var corners [4]widget.Clickable // one for each of rime.AllCorners
+var corner = 2
+
+func glass(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	th.Backdrop(gtx, false) // what is behind the panes, over the whole window
+	bs := make([]*widget.Clickable, len(corners))
+	for i := range corners {
+		bs[i] = &corners[i]
+		if bs[i].Clicked(gtx) {
+			corner = i
+			rime.SetCorners(rime.AllCorners[i])
+		}
+	}
+	return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Stack{Alignment: layout.SE}.Layout(gtx,
+			layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+				return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						return th.CornerTiles(gtx, bs, corner)
+					})
+				})
+			}),
+			layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+				return layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.Float(gtx, rime.Clear, layout.UniformInset(14), th.Text(rime.Body, th.Fg1, "Float, over a pane").Layout)
+				})
+			}))
+	})
+}
+
+// style is for a new theme, after rime.New.
+func style(th *rime.Theme) {
+	th.SetRoom(rime.RoomDusk) // other colors behind the glass
+	th.SetOpacity(70)         // panes you see more through
+}
+
+//doc:end
+
+//doc:tips
+var branchName, health widget.Clickable
+var healthOpen = true
+
+func tips(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if health.Clicked(gtx) {
+		healthOpen = !healthOpen
+	}
+	return row(gtx, 120,
+		func(gtx layout.Context) layout.Dimensions {
+			d := th.Button(gtx, &health, rime.Standard, "", "Status")
+			if healthOpen {
+				defer op.Offset(image.Pt(0, d.Size.Y+gtx.Dp(6))).Push(gtx.Ops).Pop()
+				gtx.Constraints.Min = image.Point{}
+				th.Popup(gtx, false, func(gtx layout.Context) layout.Dimensions { // true opens it upward
+					return layout.UniformInset(10).Layout(gtx, th.Text(rime.Body, th.Fg1, "Everything works").Layout)
+				})
+			}
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			// Buttons with only an icon show their title by themselves.
+			d := branchName.Layout(gtx, th.Line(rime.Body, th.Fg1, "dark-theme").Layout)
+			if branchName.Hovered() {
+				th.Tip(gtx, d, "The branch you are on", false) // TipAbove is for the bottom of a window
+			}
+			return d
+		})
+}
+
+//doc:end
+
+//doc:confirm
+var yes, no, onlyLocal, everywhere, keep widget.Clickable
+
+func confirm(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if yes.Clicked(gtx) {
+		// remove it
+	}
+	return column(gtx, 12,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Confirm(gtx, "Remove this session?", "Remove", &yes, &no)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.ConfirmChoices(gtx, "Delete the branch?", []string{"Everywhere", "Only here"},
+				[]*widget.Clickable{&everywhere, &onlyLocal}, &keep)
+		})
+}
+
+//doc:end
