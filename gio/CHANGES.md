@@ -34,6 +34,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 
 - **The blur behind glass:** `paint.BackdropOp`, in `gpu/backdrop.go`, `gpu/gpu.go`, and `op/paint/paint.go`.
 - **The editor for big files:** `Editor.Unshaped`, `Editor.ClearHistory`, and `Editor.Composition`, in `widget/editor.go` and `widget/text.go`. `Editor.Text` also keeps its string until the text changes.
+- **Newer `golang.org/x` libraries**, in `go.mod`, for their security fixes. When you update Gio, keep the higher version of each.
 
 ## Drop at the next update
 
