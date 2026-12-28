@@ -8,7 +8,7 @@ Frosted glass controls for desktop apps written in Go with [Gio](https://gioui.o
 
 ![A table of runs in light glass, with a search field, a filter, sortable columns and a status on each row.](images/table-light.png)
 
-**[Try the gallery in your browser](https://vuon9.github.io/rime/)**, or run it as an app:
+**[Try the gallery in your browser](https://rimeui.dev/)**, or run it as an app:
 
 ```bash
 git clone https://github.com/vuon9/rime
