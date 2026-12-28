@@ -4,7 +4,9 @@ import (
 	_ "embed"
 	"image"
 	"image/color"
+	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,6 +43,9 @@ func AddIcons(data string) {
 		}
 	}
 }
+
+// IconNames are the names of all icons, sorted.
+func IconNames() []string { return slices.Sorted(maps.Keys(icons)) }
 
 // Icon draws the named Fluent System Icon, size dp square, in c.
 func Icon(gtx layout.Context, name string, size unit.Dp, c color.NRGBA) layout.Dimensions {
