@@ -43,12 +43,13 @@ func write(out string) error {
 	}
 	_, window, _ := strings.Cut(string(first), "\n") // without its comment
 	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "about": ref.about}).ParseFS(root, "site/*.html"))
-	for path, name := range map[string]string{"index.html": "intro.html", "docs/index.html": "docs.html"} {
+	for _, p := range pages {
 		var b strings.Builder
-		if err := page.ExecuteTemplate(&b, name, map[string]any{"Slides": slides, "Examples": examples, "First": window, "Rest": ref.rest()}); err != nil {
+		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Title": p.title, "About": p.about, "Moved": moved,
+			"Slides": slides, "Groups": groups, "Helpers": source("helpers"), "First": window, "Blocks": ref.blocks()}); err != nil {
 			return err
 		}
-		if err := put(out, path, []byte(b.String())); err != nil {
+		if err := put(out, p.path+"index.html", []byte(b.String())); err != nil {
 			return err
 		}
 	}
@@ -73,18 +74,39 @@ func write(out string) error {
 	return nil
 }
 
+var pages = []struct{ path, file, name, title, about string }{
+	{"", "intro.html", "", "", ""},
+	{"docs/", "docs.html", "start", "Start", "How to add rime to a Go app, a first window, and how it works."},
+	{"docs/components/", "docs.html", "components", "Components", "Every component of rime, with a picture and its code."},
+	{"docs/examples/", "docs.html", "examples", "Examples", "Whole pages made of rime's components, with their code."},
+}
+
+// moved are the places that were on the first page of the docs when it was
+// the only one, and where each is on the components page.
+var moved = map[string]string{
+	"parts": "controls", "rest": "blocks", "chat": "messages",
+	"buttons": "buttons", "fields": "fields", "choices": "choices", "menu": "menu", "settings": "settings", "list": "list",
+	"table": "table", "alerts": "alerts", "toasts": "toasts", "dialog": "dialog", "palette": "palette",
+}
+
 // slides are the gallery's pages on the home page, after the video. pictures.sh
 // draws them.
 var slides = []slide{
-	{"Agent chat", "agent-chat", "A chat with steps, code, and a question that waits for an answer"},
-	{"Table", "table", "A table with search, a filter, and rows to pick"},
-	{"Code", "code", "A file to read, in colors, with line numbers"},
-	{"Form", "form", "A form with fields, choices, and a menu"},
-	{"Settings", "settings", "Settings in groups, with switches, menus, and the status of each connection"},
-	{"Command palette", "command-palette", "A palette that finds a command by a part of its name"},
+	{"Agent chat", "agent-chat", "A chat with steps, code, and a question that waits for an answer", "agent.go",
+		"Sessions beside a conversation. The agent asks before it runs a command, and the box to write in stays at the bottom."},
+	{"Table", "table", "A table with search, a filter, and rows to pick", "table.go",
+		"Search, a filter, and columns to sort by. Picking rows brings up what can be done with them."},
+	{"Code viewer", "code", "A file to read, in colors, with line numbers", "code.go",
+		"A file to read, with a switch between files and a button to copy."},
+	{"Form", "form", "A form with fields, choices, and a menu", "form.go",
+		"Fields that say what is wrong with them, a template to start from, and a question before typed text is lost."},
+	{"Settings", "settings", "Settings in groups, with switches, menus, and the status of each connection", "settings.go",
+		"Groups of settings, and connections that open to show more."},
+	{"Command palette", "command-palette", "A palette that finds a command by a part of its name", "palette.go",
+		"Every command of an app, one shortcut away."},
 }
 
-type slide struct{ Title, ID, Alt string }
+type slide struct{ Title, ID, Alt, File, About string }
 
 func put(out, path string, b []byte) error {
 	path = filepath.Join(out, path)
@@ -109,17 +131,21 @@ func icon(name string) (template.HTML, error) {
 }
 
 // Source is the code of an example.
-func (e example) Source() string {
-	all, err := fs.ReadFile(root, "site/examples.go")
-	if err != nil {
-		panic(err)
+func (e example) Source() string { return source(e.id) }
+
+// source is the code between "//doc:id" and "//doc:end".
+func source(id string) string {
+	for _, file := range []string{"site/examples.go", "site/examples_more.go"} {
+		all, err := fs.ReadFile(root, file)
+		if err != nil {
+			panic(err)
+		}
+		if _, s, ok := strings.Cut(string(all), "//doc:"+id+"\n"); ok {
+			s, _, _ = strings.Cut(s, "\n//doc:end")
+			return s
+		}
 	}
-	_, s, ok := strings.Cut(string(all), "//doc:"+e.id+"\n")
-	if !ok {
-		panic("no code for " + e.id)
-	}
-	s, _, _ = strings.Cut(s, "\n//doc:end")
-	return s
+	panic("no code for " + id)
 }
 
 func (e example) ID() string      { return e.id }

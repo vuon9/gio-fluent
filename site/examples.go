@@ -14,27 +14,64 @@ import (
 // "//doc:end" as it is here, so it always builds, and a picture of what it draws.
 
 type example struct {
-	id, title string
+	id, title string      // with no title, it goes on with the part before it
 	names     string      // what it shows of rime; their comments are its text
 	size      image.Point // of the picture, in dp
 	draw      func(gtx layout.Context, th *rime.Theme) layout.Dimensions
-	window    bool // it lies over the whole window; the others are put on a pane
+	window    bool        // it lies over the whole window; the others are put on a pane
+	hover     image.Point // where the pointer is, in dp
 }
 
-var examples = []example{
-	{"buttons", "Buttons", "Theme.Button Kind", image.Pt(640, 120), buttons, false},
-	{"fields", "Text fields", "Field", image.Pt(640, 236), fields, false},
-	{"choices", "Choices", "Theme.Checkbox Theme.Switch", image.Pt(640, 152), choices, false},
-	{"menu", "Menus", "Menu Theme.Menu", image.Pt(640, 230), menu, false},
-	{"settings", "Settings", "Theme.Group Theme.Setting Theme.Item Theme.Status Theme.Heading", image.Pt(640, 278), settings, false},
-	{"list", "Lists", "Item Theme.ListItem", image.Pt(640, 188), list, false},
-	{"table", "Tables", "Table Theme.Table", image.Pt(640, 262), table, false},
-	{"alerts", "Alerts", "Alert", image.Pt(640, 198), alerts, false},
-	{"toasts", "Notifications", "Toast Theme.ToastStack", image.Pt(640, 210), toasts, true},
-	{"dialog", "Dialogs", "Dialog", image.Pt(640, 240), dialog, true},
-	{"chat", "Chat", "Theme.Message Theme.Step Composer", image.Pt(640, 350), chat, false},
-	{"code", "Code", "Code Theme.Code Theme.CodeView", image.Pt(640, 212), codeBlock, false},
-	{"palette", "Command palette", "Palette", image.Pt(640, 400), palette, true},
+// group is the examples about one kind of thing.
+type group struct {
+	ID, Title string
+	Examples  []example
+}
+
+var groups = []group{
+	{"controls", "Controls", []example{
+		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
+		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff", size: image.Pt(640, 120), draw: small},
+		{id: "fields", title: "Text fields", names: "Field", size: image.Pt(640, 236), draw: fields},
+		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.Radio Theme.Switch Theme.Check", size: image.Pt(640, 244), draw: choices},
+		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
+		{id: "values", title: "Sliders", names: "Theme.Slider Theme.Stepper", size: image.Pt(640, 168), draw: values},
+		{id: "menu", title: "Menus", names: "Menu Theme.Menu Theme.IconMenu ContextMenu Theme.Context Theme.BarMenu Theme.BarItem", size: image.Pt(640, 230), draw: menu},
+		{id: "palette", title: "Command palette", names: "Palette", size: image.Pt(640, 400), draw: palette, window: true},
+	}},
+	{"layout", "Layout", []example{
+		{id: "glass", title: "Glass", names: "Theme.Backdrop Theme.Glass Theme.Float Theme.SetRoom Theme.SetOpacity Theme.CornerTiles Theme.CornerTile", size: image.Pt(640, 250), draw: glass, window: true},
+		{id: "titlebar", title: "Title bars", names: "Theme.TitleBar Theme.PaneTitle", size: image.Pt(640, 140), draw: titleBar, window: true},
+		{id: "side", title: "Side column", names: "Theme.NavItem Theme.Section", size: image.Pt(640, 242), draw: side},
+		{id: "cards", title: "Cards", names: "Theme.Card Theme.CardButton Theme.Divider Theme.Empty", size: image.Pt(640, 384), draw: cards},
+		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
+		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row", size: image.Pt(640, 224), draw: list},
+		{id: "table", title: "Tables", names: "Table Theme.Table", size: image.Pt(640, 262), draw: table},
+	}},
+	{"feedback", "Feedback", []example{
+		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},
+		{id: "toasts", title: "Notifications", names: "Toast Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
+		{id: "dialog", title: "Dialogs", names: "Dialog", size: image.Pt(640, 240), draw: dialog, window: true},
+		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
+		{id: "tips", title: "Tooltips", names: "Theme.Tip Theme.TipAbove Theme.Popup", size: image.Pt(640, 190), draw: tips, hover: image.Pt(270, 60)},
+		{id: "progress", title: "Progress", names: "Theme.Meter Theme.Ring Theme.Spinner", size: image.Pt(640, 158), draw: progress},
+		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Status", size: image.Pt(640, 146), draw: badges},
+	}},
+	{"content", "Content", []example{
+		{id: "text", title: "Text", names: "Theme.Text Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
+		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView", size: image.Pt(640, 212), draw: codeBlock},
+		{id: "messages", title: "Messages", names: "Theme.Message Theme.Step", size: image.Pt(640, 212), draw: messages},
+		{id: "composer", title: "Chat box", names: "Composer Theme.Composer", size: image.Pt(640, 174), draw: composer},
+	}},
+}
+
+// examples are those of every group.
+func examples() []example {
+	var all []example
+	for _, g := range groups {
+		all = append(all, g.Examples...)
+	}
+	return all
 }
 
 //doc:buttons
@@ -74,8 +111,8 @@ func fields(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:choices
-var mail, notify widget.Clickable
-var mailOn, notifyOn = true, true
+var mail, notify, normal, large, logs widget.Clickable
+var mailOn, notifyOn, isLarge, logsOn = true, true, false, true
 
 func choices(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if mail.Clicked(gtx) {
@@ -84,21 +121,46 @@ func choices(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if notify.Clicked(gtx) {
 		notifyOn = !notifyOn
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+	if logs.Clicked(gtx) {
+		logsOn = !logsOn
+	}
+	if normal.Clicked(gtx) {
+		isLarge = false
+	}
+	if large.Clicked(gtx) {
+		isLarge = true
+	}
+	return column(gtx, 14,
+		func(gtx layout.Context) layout.Dimensions {
 			return th.Checkbox(gtx, &mail, mailOn, "Email me when it is done")
-		}),
-		layout.Rigid(layout.Spacer{Height: 12}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Switch(gtx, &notify, notifyOn)
-		}))
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 20,
+				func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, &normal, !isLarge, "Normal") },
+				func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, &large, isLarge, "Large") })
+		},
+		func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, &notify, notifyOn) },
+		func(gtx layout.Context) layout.Dimensions {
+			// Check is only the box: here all of the row is what is clicked.
+			return logs.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return row(gtx, 10,
+						func(gtx layout.Context) layout.Dimensions { return th.Check(gtx, logsOn) },
+						th.Text(rime.Body, th.Fg1, "Logs").Layout,
+						th.Text(rime.Caption, th.Fg3, "12 files, 3 MB").Layout)
+				})
+			})
+		})
 }
 
 //doc:end
 
 //doc:menu
-var sizes = rime.Menu{Field: true}
+var sizes, model = rime.Menu{Field: true}, rime.Menu{Title: "Model"}
+var options = rime.Menu{Title: "More"}
+var onFile rime.ContextMenu
 var size int
+var sync widget.Clickable
 
 func menu(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	names := []string{"Small", "Medium", "Large"}
@@ -106,11 +168,41 @@ func menu(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	for i, n := range names {
 		items[i] = rime.MenuItem{Label: n, Checked: i == size}
 	}
-	d, picked := th.Menu(gtx, &sizes, "", names[size], items, false)
-	if picked >= 0 {
-		size = picked
-	}
-	return d
+	acts := []rime.MenuItem{{Icon: "rename", Label: "Rename"}, {Icon: "delete", Label: "Delete", Danger: true}}
+	return row(gtx, 20,
+		func(gtx layout.Context) layout.Dimensions {
+			d, picked := th.Menu(gtx, &sizes, "", names[size], items, false)
+			if picked >= 0 {
+				size = picked
+			}
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			d, picked := th.IconMenu(gtx, &options, "more_horizontal", false, acts)
+			if picked == 1 {
+				// delete it
+			}
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			// A right-click opens it. "main.go" says which row it is for.
+			d, _ := th.Context(gtx, &onFile, "main.go", func() []rime.MenuItem { return acts }, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, th.Text(rime.Body, th.Fg1, "Right-click me").Layout)
+			})
+			return d
+		},
+		// For the bar at the bottom of a window: a menu that opens upward, and an item.
+		func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.Y = gtx.Dp(28)
+			d, _ := th.BarMenu(gtx, &model, items, th.Text(rime.Caption, th.Fg2, "Fast").Layout)
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.Y = gtx.Dp(28)
+			return sync.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.BarItem(gtx, sync.Hovered(), th.Text(rime.Caption, th.Fg2, "In sync").Layout)
+			})
+		})
 }
 
 //doc:end
@@ -142,7 +234,7 @@ func settings(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:list
 var branches [2]widget.Clickable
-var stop widget.Clickable
+var stop, newBranch widget.Clickable
 var branch int
 
 func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
@@ -163,6 +255,12 @@ func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 			return th.ListItem(gtx, it, i == branch)
 		}))
 	}
+	// Row is only the line: you say what is in it.
+	rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return newBranch.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return th.Row(gtx, newBranch.Hovered(), false, th.Text(rime.Body, th.BrandFg, "New branch").Layout)
+		})
+	}))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
 
@@ -208,8 +306,10 @@ func saved() {
 }
 
 func toasts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
-	return layout.NE.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return th.ToastStack(gtx, &notes)
+	layout.NE.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.ToastStack(gtx, &notes) })
+	// The bell goes in a bar of your window. It counts them, and a click hides them.
+	return layout.UniformInset(20).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.NW.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.ToastBell(gtx, &notes) })
 	})
 }
 
@@ -228,28 +328,39 @@ func dialog(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:end
 
-//doc:chat
+//doc:messages
 var step widget.Clickable
-var box = rime.Composer{Hint: "Ask anything"}
-var sleep rime.Code
+var stepOpen bool
 
-func chat(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+func messages(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if step.Clicked(gtx) {
+		stepOpen = !stepOpen
+	}
+	return column(gtx, 10,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Message(gtx, th.Text(rime.Body, th.Fg1, "Why is the test slow?").Layout)
+		},
+		func(gtx layout.Context) layout.Dimensions { // a click shows more
+			return th.Step(gtx, &step, "document_text", "Read 2 files", false, stepOpen)
+		},
+		func(gtx layout.Context) layout.Dimensions { // still busy
+			return th.Step(gtx, nil, "", "Running the test", true, false)
+		})
+}
+
+//doc:end
+
+//doc:composer
+var box = rime.Composer{Hint: "Ask anything"}
+var attach widget.Clickable
+
+func composer(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if sent, _ := box.Update(gtx); sent != "" {
 		// send it
 	}
-	gap := layout.Rigid(layout.Spacer{Height: 10}.Layout)
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Message(gtx, th.Text(rime.Body, th.Fg1, "Why is the test slow?").Layout)
-		}), gap,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Step(gtx, &step, "document_text", "Read 2 files", false, false)
-		}), gap,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			sleep.SetText("time.Sleep(3 * time.Second)")
-			return th.Code(gtx, "store_test.go", &sleep)
-		}), gap,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Composer(gtx, &box) }))
+	return th.Composer(gtx, &box, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return th.SmallIconButton(gtx, &attach, "attach", "Attach a file", false)
+	}))
 }
 
 //doc:end

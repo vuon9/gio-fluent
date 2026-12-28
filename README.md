@@ -35,7 +35,7 @@ The gallery's code shows how to put them together: [an agent chat](cmd/gallery/a
 
 ## Use it
 
-**[The docs](https://rimeui.dev/docs/)** say how to add rime to an app, show a first window, and have a picture and the code of each part.
+**[The docs](https://rimeui.dev/docs/)** say how to add rime to an app and show a first window. They have a picture and the code of [each component](https://rimeui.dev/docs/components/), and [examples](https://rimeui.dev/docs/examples/) of whole pages.
 
 ## What to know before you use it
 
