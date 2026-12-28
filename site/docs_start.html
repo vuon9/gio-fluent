@@ -1,0 +1,55 @@
+{{define "start"}}	<h2 id="add">Add it to an app</h2>
+	<p>rime is new, and tested on macOS only: see <a target="_blank" href="https://github.com/vuon9/rime#what-to-know-before-you-use-it">what to know before you use it</a>. You need Go 1.26 or later, and what <a target="_blank" href="https://gioui.org/doc/install">Gio needs on your system</a>.</p>
+	<ol>
+		<li>Point your module at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
+<pre><code>go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main</code></pre></li>
+		<li>Add rime.
+<pre><code>go get github.com/vuon9/rime@main
+go mod tidy</code></pre></li>
+	</ol>
+	<p><code>go mod tidy</code> replaces <code>main</code> with a fixed version. Your app stays on it until you run both steps again.</p>
+
+	<h2 id="agent">Let your agent do it</h2>
+	<p>Feeling lazy? Give this to your coding agent, in the folder of your app.</p>
+	<div class="ask">
+		<pre><code>Add rime, a set of frosted glass controls for Gio, to this Go app.
+
+Read https://rimeui.dev/docs/ first, and follow "Add it to an app".
+Components, with their code: https://rimeui.dev/docs/components/
+Whole pages, as examples: https://rimeui.dev/docs/examples/
+Keep the replace line for gioui.org in go.mod: rime does not build without it.
+Look names up with "go doc github.com/vuon9/rime". Do not guess them.
+Use rime's parts as they are. If one is missing, tell me instead of making a copy.
+When you are done, build the app, run it, and tell me what you changed.</code></pre>
+		<button class="button" type="button" data-track="copy_agent_prompt">Copy</button>
+	</div>
+
+	<h2 id="first">A first window</h2>
+	<p>A field and a button on a glass pane. Save it as <code>main.go</code>, and start it with <code>go run .</code></p>
+	<pre><code>{{code .First}}</code></pre>
+
+	<h2 id="how">How it works</h2>
+	<ul>
+		<li><b>A part is a struct you keep, and a method that lays it out.</b> Your app holds the <code>rime.Field</code>, and <code>th.Field</code> draws it in every frame. A method that reports something, such as a pick, does so in the frame it happens.</li>
+		<li><b>A frame goes between <code>th.Begin</code> and <code>th.End</code>.</b> After <code>Begin</code>, <code>th.Backdrop</code> paints the background, and <code>th.Glass</code> makes a pane on it. Notifications, dialogs, and the command palette come last.</li>
+		<li><b>One color makes your accent.</b> <code>rime.NewAccent</code> works out its shades. The accent is for the main button and for what is on.</li>
+		<li><b>Dark and light are two themes.</b> Make a new one with <code>rime.New</code> when the user switches.</li>
+		<li><b>The corners are one setting.</b> <code>rime.SetCorners</code> takes one of <code>rime.AllCorners</code>, from square to round.</li>
+	</ul>
+
+	<h2 id="contribute">Contribute</h2>
+	<p><b>Bugs and ideas are welcome</b> as <a target="_blank" href="https://github.com/vuon9/rime/issues">issues</a>. For a bug, say which system you are on, and add a picture. News from Windows and Linux helps the most, as rime has not been tried there.</p>
+	<p><b>Pull requests are closed for now.</b> rime is young, and its names and shapes still change a lot. The license lets you change your own copy as you like.</p>
+{{end}}
+
+{{define "start-script"}}<script>
+	document.querySelector(".ask button").onclick = async (e) => {
+		const button = e.currentTarget;
+		await navigator.clipboard.writeText(document.querySelector(".ask code").textContent);
+		button.textContent = "Copied";
+		setTimeout(() => button.textContent = "Copy", 2000);
+	};
+	// The components were on this page once.
+	const moved = {{.Moved}}[location.hash.slice(1)];
+	if (moved) location.replace("/docs/components/#" + moved);
+</script>{{end}}

@@ -1,0 +1,7 @@
+{{define "examples"}}	<p>Whole pages made of the <a href="/docs/components/">components</a>. Try them all in the <a target="_blank" href="/gallery/">gallery</a>.</p>
+{{range .Slides}}
+	<h3 id="{{.ID}}">{{.Title}}</h3>
+	<p>{{.About}} <a target="_blank" href="https://github.com/vuon9/rime/blob/main/cmd/gallery/{{.File}}">See its code</a></p>
+	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/page-{{.ID}}-light.webp"><img src="/pictures/page-{{.ID}}-dark.webp" width="1200" height="675" loading="lazy" alt="{{.Alt}}"></picture>
+{{end}}
+{{end}}

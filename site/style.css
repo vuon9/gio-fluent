@@ -4,6 +4,8 @@
 html { scroll-behavior: smooth; scroll-padding-top: 24px; }
 body { margin: 0; min-height: 100vh; overflow-x: clip; color: var(--fg); font: 16px/1.6 system-ui, sans-serif; background: radial-gradient(circle at 10% 6%, light-dark(#9dbcf7, #6f8fd0), transparent 55%), radial-gradient(circle at 94% 18%, light-dark(#cdb4f5, #9a7ad0), transparent 50%), radial-gradient(circle at 70% 100%, light-dark(#9fe0d6, #4fa7a0), transparent 55%), light-dark(#b9c6ee, #46558c); background-attachment: fixed; }
 a { color: var(--link); text-underline-offset: 3px; }
+/* a link that opens another page: an arrow in the color of the text */
+a[target=_blank]::after { content: ""; display: inline-block; width: .62em; height: .62em; margin-left: .28em; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 8.500l7-7M3 1.500h5.500V7'/%3E%3C/svg%3E") center / contain no-repeat; }
 :is(a, summary, button):focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 h1, h2, h3 { line-height: 1.25; margin: 0; font-weight: 600; }
 p { margin: 0; }
@@ -41,13 +43,15 @@ footer button { margin-left: 14px; padding: 0; border: 0; background: none; colo
 
 /* docs */
 .docs { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 12px; max-width: 1060px; margin: 0 auto; padding: 12px; }
-.docs nav { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow: auto; padding: 18px 14px; font-size: 14px; }
-.docs nav a { display: block; padding: 5px 10px; border-radius: 12px; color: var(--fg); text-decoration: none; }
+.docs nav { position: sticky; top: 12px; align-self: start; max-height: calc(100vh - 24px); overflow: auto; padding: 18px 14px; font-size: 14px; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
+.docs nav a { display: block; padding: 4px 10px; border-radius: 12px; color: var(--fg); text-decoration: none; }
 .docs nav a:hover { background: var(--well); }
 .docs nav a.home { display: flex; gap: 9px; align-items: center; font-weight: 600; font-size: 16px; }
+.docs nav .pages { margin-top: 12px; font-weight: 500; }
+.docs nav a[aria-current] { background: light-dark(#ffffffb0, #ffffff2e); }
 .docs nav h2 { padding: 14px 10px 4px; font-size: 12px; font-weight: 500; color: var(--dim); }
 .docs main { padding: 36px clamp(18px, 5vw, 48px) 56px; }
-.docs h1 { font-size: 30px; }
+.docs h1 { font-size: 30px; margin-bottom: 12px; }
 .docs main h2 { margin: 48px 0 10px; font-size: 22px; }
 .docs main h3 { margin: 36px 0 6px; font-size: 17px; }
 .docs main p, .docs main ul, .docs main ol { margin: 0 0 14px; max-width: 42em; }

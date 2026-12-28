@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"html/template"
 	"io/fs"
+	"slices"
 	"strings"
 )
 
@@ -64,11 +65,42 @@ func (n names) about(name string) (template.HTML, error) {
 
 type entry struct{ Name, About string }
 
+// blocks sort what no example shows. What is new and in none of them is in the
+// last, so that it is in the docs by itself.
+var blocks = []struct{ title, names string }{
+	{"A frame", "Begin End Pointer MenuOpen SwapLayer"},
+	{"Pieces of a pane", "Sheet SheetPane PagePane Under Edges Rim Frost Tint Shadow Corner Gap DropZone"},
+	{"Text", "Editor SetFonts TextCard"},
+	{"Others", ""},
+}
+
+type block struct {
+	Title   string
+	Entries []entry
+}
+
+func (n names) blocks() []block {
+	out := make([]block, len(blocks))
+	for i, b := range blocks {
+		out[i].Title = b.title
+	}
+	for _, e := range n.rest() {
+		at := len(blocks) - 1
+		for i, b := range blocks {
+			if slices.Contains(strings.Fields(b.names), e.Name) {
+				at = i
+			}
+		}
+		out[at].Entries = append(out[at].Entries, e)
+	}
+	return out
+}
+
 // rest is the methods of Theme that no example shows, so a new part is in
 // the docs by itself.
 func (n names) rest() []entry {
 	shown := map[string]bool{}
-	for _, e := range examples {
+	for _, e := range examples() {
 		for _, name := range e.Names() {
 			shown[strings.TrimPrefix(name, "Theme.")] = true
 		}

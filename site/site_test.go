@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"gioui.org/gpu/headless"
+	"gioui.org/io/event"
 	"gioui.org/io/input"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -28,10 +30,14 @@ func TestPages(t *testing.T) {
 	if err := write(out); err != nil {
 		t.Fatal(err)
 	}
-	for _, page := range []string{"index.html", "docs/index.html"} {
+	for _, p := range pages {
+		page := p.path + "index.html"
 		b, err := os.ReadFile(filepath.Join(out, page))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if m := regexp.MustCompile(`<a href="(?:https://|/gallery/)[^"]*"`).FindString(string(b)); m != "" {
+			t.Errorf("%s: %s does not say that it opens another page, with target=_blank", page, m)
 		}
 		ids := map[string]bool{}
 		for _, m := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(string(b), -1) {
@@ -59,7 +65,16 @@ func TestPages(t *testing.T) {
 			}
 		}
 	}
-	for _, e := range examples {
+	b, err := os.ReadFile(filepath.Join(out, "docs/components/index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for from, to := range moved {
+		if !strings.Contains(string(b), ` id="`+to+`"`) {
+			t.Errorf("an old link to #%s leads to #%s, which is not there", from, to)
+		}
+	}
+	for _, e := range examples() {
 		if !strings.Contains(e.Source(), "func ") {
 			t.Errorf("%s has no code", e.id)
 		}
@@ -82,7 +97,7 @@ func TestPictures(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th := rime.New(dark, shaper, rime.NewAccent(color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, dark))
 		th.SetRoom(rime.RoomSky)
-		for _, e := range examples {
+		for _, e := range examples() {
 			size := e.size.Mul(scale)
 			w, err := headless.NewWindow(size.X, size.Y)
 			if err != nil {
@@ -90,6 +105,10 @@ func TestPictures(t *testing.T) {
 			}
 			var r input.Router
 			ops := new(op.Ops)
+			var over []event.Event
+			if e.hover != (image.Point{}) {
+				over = []event.Event{pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(e.hover.Mul(scale))}}
+			}
 			for i := range 6 { // what fades in is there by then
 				ops.Reset()
 				gtx := layout.Context{Ops: ops, Now: time.Now().Add(time.Duration(i) * 200 * time.Millisecond), Source: r.Source(), Metric: unit.Metric{PxPerDp: scale, PxPerSp: scale}, Constraints: layout.Exact(size)}
@@ -111,6 +130,7 @@ func TestPictures(t *testing.T) {
 				}
 				th.End(gtx)
 				r.Frame(ops)
+				r.Queue(over...)
 			}
 			img := image.NewRGBA(image.Rectangle{Max: size})
 			if err := w.Frame(ops); err != nil {
