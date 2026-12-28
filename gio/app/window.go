@@ -986,6 +986,16 @@ func TopMost(enabled bool) Option {
 	}
 }
 
+// FirstClick lets the click that brings a window to the front also press
+// what is under it. It is off by default.
+//
+// FirstClick has an effect on macOS only.
+func FirstClick(enabled bool) Option {
+	return func(_ unit.Metric, cnf *Config) {
+		cnf.FirstClick = enabled
+	}
+}
+
 // flushEvent is sent to detect when the user program
 // has completed processing of all prior events. Its an
 // [io/event.Event] but only for internal use.

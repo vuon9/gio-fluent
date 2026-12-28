@@ -18,6 +18,7 @@ __attribute__ ((visibility ("hidden"))) CALayer *gio_layerFactory(BOOL presentWi
 @interface GioView : NSView <CALayerDelegate,NSTextInputClient>
 @property uintptr_t handle;
 @property BOOL presentWithTrans;
+@property BOOL firstClick;
 @end
 
 @implementation GioWindowDelegate
@@ -244,6 +245,9 @@ static void handleMouse(GioView *view, NSEvent *event, int typ, CGFloat dx, CGFl
 - (BOOL)mouseDownCanMoveWindow {
 	return NO;
 }
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+	return self.firstClick;
+}
 - (BOOL) resignFirstResponder {
 	gio_onFocus(self.handle, 0);
 	return [super resignFirstResponder];
@@ -433,6 +437,13 @@ CFTypeRef gio_createView(int presentWithTrans) {
 													 name:NSApplicationDidHideNotification
 												   object:nil];
 		return CFBridgingRetain(view);
+	}
+}
+
+void gio_viewSetFirstClick(CFTypeRef viewRef, int enabled) {
+	@autoreleasepool {
+		GioView *v = (__bridge GioView *)viewRef;
+		v.firstClick = enabled;
 	}
 }
 

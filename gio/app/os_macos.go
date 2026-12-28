@@ -43,6 +43,7 @@ __attribute__ ((visibility ("hidden"))) void gio_init(void);
 __attribute__ ((visibility ("hidden"))) CFTypeRef gio_createView(int presentWithTrans);
 __attribute__ ((visibility ("hidden"))) CFTypeRef gio_createWindow(CFTypeRef viewRef, CGFloat width, CGFloat height);
 __attribute__ ((visibility ("hidden"))) void gio_viewSetHandle(CFTypeRef viewRef, uintptr_t handle);
+__attribute__ ((visibility ("hidden"))) void gio_viewSetFirstClick(CFTypeRef viewRef, int enabled);
 
 static void writeClipboard(CFTypeRef str) {
 	@autoreleasepool {
@@ -444,6 +445,13 @@ func (w *window) Configure(options []Option) {
 	cnf := w.config
 	cnf.apply(cfg, options)
 	window := C.windowForView(w.view)
+
+	w.config.FirstClick = cnf.FirstClick
+	firstClick := C.int(C.NO)
+	if cnf.FirstClick {
+		firstClick = C.YES
+	}
+	C.gio_viewSetFirstClick(w.view, firstClick)
 
 	mask := C.getWindowStyleMask(window)
 	fullscreen := mask&C.NSWindowStyleMaskFullScreen != 0

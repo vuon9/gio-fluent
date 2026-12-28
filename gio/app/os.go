@@ -47,6 +47,9 @@ type Config struct {
 	Decorated bool
 	// TopMost windows render above all other non-top-most windows.
 	TopMost bool
+	// FirstClick reports whether the click that brings the window to the
+	// front also reaches its content.
+	FirstClick bool
 	// Focused reports whether the window is focused.
 	Focused bool
 	// decoHeight is the height of the fallback decoration for platforms such
