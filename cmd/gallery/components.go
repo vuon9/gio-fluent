@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -264,6 +265,34 @@ func (g *gallery) menuRows() []row {
 	}
 }
 
+// listItems is a list of rows with two lines, one with a button of its own.
+func (g *gallery) listItems(gtx layout.Context) layout.Dimensions {
+	th := g.th
+	stop := g.btn("stop branch")
+	if stop.Clicked(gtx) {
+		g.toasts.Add(rime.Toast{Text: "An app would stop the agent now.", For: 4 * time.Second})
+	}
+	items := []rime.Item{
+		{Icon: "branch_fork", Name: "main", About: "Up to date"},
+		{Icon: "branch_fork", Name: "dark-theme", About: "4 changes, from main"},
+		{Lead: func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 18) }, Name: "sign-in-fix", About: "The agent works here, 2 min",
+			Ends: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+				return th.SmallIconButton(gtx, stop, "stop", "Stop the agent", true)
+			}}},
+	}
+	p := g.picked["branch"]
+	kids := make([]layout.FlexChild, len(items))
+	for i, it := range items {
+		it.Click = g.btn("branch " + it.Name)
+		if it.Click.Clicked(gtx) {
+			p = i
+		}
+		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ListItem(gtx, it, i == p) })
+	}
+	g.picked["branch"] = p
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+}
+
 func (g *gallery) panes() []row {
 	th := g.th
 	wide := func(w unit.Dp, draw layout.Widget) layout.Widget {
@@ -287,6 +316,7 @@ func (g *gallery) panes() []row {
 			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 		})}},
+		{name: "ListItem", states: []layout.Widget{wide(340, g.listItems)}},
 		{name: "Section", states: []layout.Widget{wide(300, func(gtx layout.Context) layout.Dimensions {
 			if g.btn("section").Clicked(gtx) {
 				g.on["folded"] = !g.on["folded"]

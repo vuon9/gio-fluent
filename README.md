@@ -21,7 +21,7 @@ To see how many frames a second your computer draws, run `go run ./cmd/gallery -
 ## What is in it
 
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, segmented switches, menus, and tabs.
-- **Panes and lists:** glass panes, title bars, side column rows, cards, settings groups, and tables.
+- **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, cards, settings groups with rows that open, and tables.
 - **Feedback:** alerts, notifications, dialogs, badges, meters, and spinners.
 - **Chat:** messages, steps, code blocks, and the box to write in.
 - **Command palette:** find a command by typing a part of its name.

@@ -31,7 +31,7 @@ Pull requests have no CI. A push to `main` publishes the gallery to https://rime
 - **`theme.go`**: colors, text sizes, fonts, and the accent. Start here.
 - **`corners.go`, `shape.go`, `glass.go`**: radii, the smooth corner curve, the panes, the blur, and the shadows.
 - **`controls.go`, `choice.go`, `field.go`, `menu.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
-- **`pane.go`, `tablook.go`, `group.go`, `table.go`**: title bars, tabs, settings groups, and tables.
+- **`pane.go`, `tablook.go`, `group.go`, `item.go`, `table.go`**: title bars, tabs, settings groups and their rows, and tables.
 - **`dialog.go`, `alert.go`, `toast.go`, `palette.go`, `layer.go`**: what lies over the window.
 - **`chat.go`**: the parts of a chat.
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
@@ -73,6 +73,24 @@ Change `gio/` only when rime cannot do it from outside. Keep the change small, a
 
 ## Git
 
-- Commit and push only when asked. Commits are signed.
+- Commit, push, and open or merge a pull request only when asked. Commits are signed.
+- Every change goes to `main` through a pull request, and every pull request has an artifact (see below).
 - Do not commit plans, reports, or mockups. `design/` stays local.
 - No line in a commit or pull request says that a tool wrote it.
+
+## The artifact of a pull request
+
+A [pull request artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts) is a report in the **Artifacts** tab of the pull request. Ours is named `What changed`, and says:
+
+- what an app gets, or has to change, in a few lines
+- how it looks before and after, in dark and light, when something looks different (`TestShots` draws the pages)
+- what was checked, and what was not
+
+Write the report outside the repository, and publish it from its folder:
+
+```bash
+gh extension install github/gh-pr-artifact      # once
+gh pr-artifact publish <pull request> --name "What changed" --body-file report.md --attach after-dark.png
+```
+
+Give each picture in the report its own `--attach`. After another push, publish under the same name again: it replaces the report, and ties it to the new commit.

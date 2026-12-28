@@ -60,13 +60,15 @@ func (s *screen) press(at f32.Point) {
 // find is the place of the topmost control that says label, or of the start
 // of that text when it is on none.
 func (s *screen) find(label string) (at image.Rectangle, found bool) {
+	named := false // by its own label, not by the text on it
 	var walk func(n input.SemanticNode, on image.Rectangle)
 	walk = func(n input.SemanticNode, on image.Rectangle) {
-		if n.Desc.Gestures&input.ClickGesture != 0 {
+		own := n.Desc.Gestures&input.ClickGesture != 0
+		if own {
 			on = n.Desc.Bounds
 		}
-		if n.Desc.Label == label {
-			at, found = on, true
+		if n.Desc.Label == label && (own || !named) {
+			at, found, named = on, true, own
 			if on.Empty() {
 				at = image.Rectangle{Min: n.Desc.Bounds.Min, Max: n.Desc.Bounds.Min.Add(image.Pt(10, 10))}
 			}
@@ -307,5 +309,49 @@ func TestPalette(t *testing.T) {
 	s.click(t, "New agent session")
 	if s.g.palette.Open || len(s.g.agent.all) != 3 {
 		t.Fatal("a click did not run the command")
+	}
+}
+
+// A connection's row opens and closes with a click on it, and its button
+// works without opening it.
+func TestItemRows(t *testing.T) {
+	s := newScreen("Settings")
+	for _, open := range []bool{true, false} {
+		s.click(t, "Calendar")
+		if _, ok := s.find("Check now"); ok != open {
+			t.Fatalf("after a click on the row, open is %v", ok)
+		}
+	}
+	row, _ := s.find("Calendar")
+	for _, x := range []int{row.Min.X + 60, row.Max.X - 25} { // on its name, and on its arrow
+		s.press(f32.Pt(float32(x), float32(row.Min.Y+15)))
+		if s.g.link != "Calendar" {
+			t.Fatalf("a press %d px into the row did not reach it", x-row.Min.X)
+		}
+		s.g.link = ""
+	}
+	s.click(t, "Sign in")
+	if s.g.link != "" {
+		t.Fatal("the button opened the row")
+	}
+	if l := s.g.links[1]; l.err != "" || l.state != "Connected" {
+		t.Fatalf("the button did nothing: %+v", l)
+	}
+	s.click(t, "Add connection")
+	if len(s.g.toasts.List) != 1 {
+		t.Fatal("the heading's button did nothing")
+	}
+}
+
+// A list's row is picked by a click, but not by one on its button.
+func TestListItem(t *testing.T) {
+	s := newScreen("Controls")
+	s.click(t, "dark-theme")
+	if s.g.picked["branch"] != 1 {
+		t.Fatal("the row was not picked")
+	}
+	s.click(t, "Stop the agent")
+	if s.g.picked["branch"] != 1 || len(s.g.toasts.List) != 1 {
+		t.Fatal("the button picked its row, or did nothing", s.g.picked["branch"])
 	}
 }

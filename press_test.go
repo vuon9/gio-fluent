@@ -61,6 +61,8 @@ func TestSemantics(t *testing.T) {
 		{"checkbox", func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, c, true, "Email me") }, "CheckBox Email me selected"},
 		{"radio", func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, c, false, "My team") }, "RadioButton My team"},
 		{"stepper", func(gtx layout.Context) layout.Dimensions { return th.Stepper(gtx, c, x, "3", "text size") }, "Button Less text size, Button More text size"},
+		{"item", th.Item(Item{Name: "Calendar", About: "Signed in", Click: c}), "Button Calendar"},
+		{"item, no press", th.Item(Item{Name: "Calendar"}), ""},
 		{"icon menu", func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.IconMenu(gtx, &Menu{Title: "More"}, "more_horizontal", false, checked)
 			return d

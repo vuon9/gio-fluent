@@ -11,7 +11,8 @@ import (
 )
 
 // Group is a list of settings or facts on one surface, under its title:
-// rows, such as those of Setting, with a line between two.
+// rows, such as those of Setting and Item, with a line between two. For words
+// or actions beside the title, lay out a Heading over it instead.
 func (th *Theme) Group(gtx layout.Context, title string, rows ...layout.Widget) layout.Dimensions {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	kids := make([]layout.FlexChild, 0, 2*len(rows))
@@ -26,7 +27,7 @@ func (th *Theme) Group(gtx layout.Context, title string, rows ...layout.Widget) 
 			if title == "" {
 				return layout.Dimensions{}
 			}
-			return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, th.Strong(Body, th.Fg1, title).Layout)
+			return th.Heading(gtx, title, "")
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return Panel(gtx, th.Bg1, th.Stroke2, RadiusL, layout.Inset{}, func(gtx layout.Context) layout.Dimensions {
@@ -36,26 +37,9 @@ func (th *Theme) Group(gtx layout.Context, title string, rows ...layout.Widget) 
 }
 
 // Setting is a row of a Group: a name, what it is about, and its control at
-// the right end.
+// the right end. Item is one that can do more.
 func (th *Theme) Setting(name, about string, control layout.Widget) layout.Widget {
-	return func(gtx layout.Context) layout.Dimensions {
-		return atLeast(gtx, 50, layout.Inset{Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: 7, Bottom: 8, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(th.Text(Body, th.Fg1, name).Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								if about == "" {
-									return layout.Dimensions{}
-								}
-								return th.Text(Caption, th.Fg3, about).Layout(gtx)
-							}))
-					})
-				}),
-				layout.Rigid(control))
-		})
-	}
+	return th.Item(Item{Name: name, About: about, Ends: []layout.Widget{control}})
 }
 
 // atLeast lays out w as wide as it can be, in the middle of at least h.
