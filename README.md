@@ -22,9 +22,10 @@ go run ./cmd/gallery
 - **Panes and lists:** glass panes, title bars, side column rows, cards, settings groups, and tables.
 - **Feedback:** alerts, notifications, dialogs, badges, meters, and spinners.
 - **Chat:** messages, steps, code blocks, and the box to write in.
+- **Command palette:** find a command by typing a part of its name.
 - **Icons:** a set from Microsoft's Fluent System Icons.
 
-The gallery's code shows how to put them together: [an agent chat](cmd/gallery/agent.go), [a form](cmd/gallery/form.go), [a table](cmd/gallery/table.go), and [settings](cmd/gallery/settings.go).
+The gallery's code shows how to put them together: [an agent chat](cmd/gallery/agent.go), [a form](cmd/gallery/form.go), [a table](cmd/gallery/table.go), [a command palette](cmd/gallery/palette.go), and [settings](cmd/gallery/settings.go).
 
 ## Add it to an app
 
@@ -116,7 +117,7 @@ func run(w *app.Window) error {
 - **It is new.** Names and sizes still change, and there are no releases yet.
 - **It is tried on macOS, and in a desktop browser through the gallery.** Windows and Linux are not tried yet.
 - **Screen readers do not work with it on a desktop.** The controls have labels, but Gio does not pass them on there.
-- **It carries a changed Gio.** The [`gio`](gio) folder is Gio v0.10.3 with changes, such as the blur and text in the weight you ask for. Changes that help every Gio app are sent to Gio, starting with [variable fonts](https://github.com/gioui/gio/pull/208).
+- **It carries a changed Gio.** The [`gio`](gio) folder is Gio v0.10.3 with changes, such as the blur and text in the weight you ask for. Changes that help every Gio app are sent to Gio, starting with [variable fonts](https://github.com/gioui/gio/pull/208). [All the changes](gio/CHANGES.md) are listed.
 
 ## License
 

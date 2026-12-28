@@ -23,6 +23,14 @@
 		console.error(err);
 		status.textContent = "The gallery could not start in this browser. It needs WebAssembly and WebGL.";
 	};
+	// Gio hears the keys in its hidden textarea, which has them only while something is typed in.
+	addEventListener("keydown", (e) => {
+		if (e.key === "k" && (e.metaKey || e.ctrlKey)) e.preventDefault(); // not the browser's own search
+		const gio = document.querySelector("textarea");
+		if (e.target !== document.body || !gio) return;
+		gio.focus();
+		gio.dispatchEvent(new KeyboardEvent("keydown", e));
+	});
 	const go = new Go();
 	WebAssembly.instantiateStreaming(fetch("gallery.wasm"), go.importObject).then(({ instance }) => {
 		status.remove();

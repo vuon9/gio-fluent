@@ -1,0 +1,62 @@
+# Our changes to Gio
+
+This folder is Gio v0.10.3 with the changes below. Each change that Gio takes is one less to carry, so look here when you have time to send one, and before you update Gio.
+
+Last compared with Gio's own code on 28 December 2026, at commit `e415f05`.
+
+## Sent, waiting for an answer
+
+| Change | Where | Pull request |
+|---|---|---|
+| Variable fonts, such as the Mac's own, show the weight that is asked for | `text/gotext.go` | [gioui/gio#208](https://github.com/gioui/gio/pull/208) |
+
+When it is merged, keep two things that are only ours: text one weight step stronger, and the `opsz` size of 21.
+
+## To send, one at a time
+
+| Change | Where | Before you send it |
+|---|---|---|
+| `app.FirstClick`: the click that brings a window to the front also presses what is under it (macOS) | `app/os.go`, `app/window.go`, `app/os_macos.go`, `app/os_macos.m` | Ready to split out |
+| Up to 120 Hz on ProMotion screens | `app/metal_darwin.go`, `app/metal_macos.go`, `app/os_macos.m` | Check a live resize, on a 60 Hz screen too |
+| Tabs in a hidden title bar drag without moving the window (`mouseDownCanMoveWindow`) | `app/os_macos.m` | Ready to split out |
+| A tab character is four spaces wide | `widget/text.go` | Has a test, `widget/tab_test.go` |
+| Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
+| A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
+
+## To ask about first
+
+| Change | Where | The question |
+|---|---|---|
+| A window can be see-through | `app/window.go`, `frame` | Ours always clears to transparent. Would Gio take it as an option? |
+| Shapes stay drawn from frame to frame | `gpu/covers.go`, `gpu/gpu.go`, `internal/ops/reader.go` | It changes the core of the renderer. Bring numbers |
+
+## Ours to keep
+
+- **The blur behind glass:** `paint.BackdropOp`, in `gpu/backdrop.go`, `gpu/gpu.go`, and `op/paint/paint.go`.
+- **The editor for big files:** `Editor.Unshaped`, `Editor.ClearHistory`, and `Editor.Composition`, in `widget/editor.go` and `widget/text.go`. `Editor.Text` also keeps its string until the text changes.
+
+## Drop at the next update
+
+- **The back and forward mouse buttons** on macOS and X11. Gio has them since 22 October 2026.
+
+## Send a change
+
+1. Clone [gioui/gio](https://github.com/gioui/gio) and make a branch from its `main`.
+2. Write the smallest version of the change, with a test that fails without it. Leave out what is only our taste.
+3. Commit with `git commit -s`. Gio needs the `Signed-off-by` line, and asks that commit messages do not mention automated tools.
+4. Start the message with the package, as in `text: apply the requested weight to variable fonts`.
+5. Open a pull request, and move the change to "Sent" here.
+
+## Update Gio
+
+1. Save our changes as a patch, from the root of rime. The first command prints the folder of Gio v0.10.3:
+
+   ```bash
+   go mod download -json gioui.org@v0.10.3
+   diff -ruN <that folder> gio > gio.patch
+   ```
+
+2. Put the new version of Gio in this folder, and apply the patch. On 28 December 2026 it clashed in five places: two in `app/os_macos.go`, and one each in `app/os_macos.m`, `app/os_x11.go`, and `text/gotext.go`.
+3. Leave out what Gio has by then.
+4. Run the tests in this folder and in rime, and open the gallery.
+5. Change the version and the date at the top of this page, and the version in the README.

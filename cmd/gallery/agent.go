@@ -138,11 +138,14 @@ func (s *session) answer(gtx layout.Context, yes bool) {
 	}
 }
 
+func (g *gallery) newSession() {
+	g.agent.all, g.agent.open = append([]*session{newSession("New session")}, g.agent.all...), 0
+}
+
 func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 	th, a := g.th, &g.agent
 	if g.btn("new session").Clicked(gtx) {
-		a.all = append([]*session{newSession("New session")}, a.all...)
-		a.open = 0
+		g.newSession()
 	}
 	names := make([]string, len(a.all))
 	for i, s := range a.all {

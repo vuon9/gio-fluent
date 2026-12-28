@@ -262,3 +262,50 @@ func TestCorners(t *testing.T) {
 		t.Fatal(rime.RadiusX)
 	}
 }
+
+// The palette opens from any page, finds a command by any part of its name,
+// and runs it with Enter.
+func TestPalette(t *testing.T) {
+	press := func(s *screen, name key.Name, mod key.Modifiers) {
+		s.r.Queue(key.Event{Name: name, Modifiers: mod, State: key.Press})
+		s.frame()
+		s.frame()
+	}
+	for _, tc := range []struct {
+		name, typed string
+		down        int
+		check       func(g *gallery) bool
+	}{
+		{"goes to a page", "sett", 0, func(g *gallery) bool { return g.pages()[g.page].name == "Settings" }},
+		{"any words, any order", "runs FAILED", 0, func(g *gallery) bool { return g.runs.only == 3 && g.pages()[g.page].name == "Table" }},
+		{"down picks the next", "accent", 1, func(g *gallery) bool { return g.th.Brand == hues[1].c }},
+		{"down stops at the last", "theme", 9, func(g *gallery) bool { return !g.th.Dark }},
+		{"nothing found runs nothing", "zzz", 0, func(g *gallery) bool { return g.palette.Open && g.pages()[g.page].name == "Controls" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newScreen("Controls")
+			press(s, "K", key.ModShortcut)
+			s.typed(tc.typed)
+			for range tc.down {
+				press(s, key.NameDownArrow, 0)
+			}
+			press(s, key.NameReturn, 0)
+			if !tc.check(s.g) {
+				t.Fatalf("page %d, look %+v, open %v", s.g.page, s.g.look, s.g.palette.Open)
+			}
+		})
+	}
+
+	s := newScreen("Command palette")
+	s.click(t, "Open the palette")
+	press(s, key.NameEscape, 0)
+	if s.g.palette.Open {
+		t.Fatal("Esc left it open")
+	}
+	s.click(t, "Open the palette")
+	s.typed("new")
+	s.click(t, "New agent session")
+	if s.g.palette.Open || len(s.g.agent.all) != 3 {
+		t.Fatal("a click did not run the command")
+	}
+}

@@ -87,15 +87,16 @@ type gallery struct {
 	look   look
 	page   int
 
-	btns   map[string]*widget.Clickable
-	lists  map[string]*widget.List
-	scroll *material.Theme // for the scrollbars only
-	on     map[string]bool
-	picked map[string]int
-	menus  map[string]*rime.Menu
-	toasts rime.Toasts
-	dialog rime.Dialog
-	then   func() // what the dialog's action does
+	btns    map[string]*widget.Clickable
+	lists   map[string]*widget.List
+	scroll  *material.Theme // for the scrollbars only
+	on      map[string]bool
+	picked  map[string]int
+	menus   map[string]*rime.Menu
+	toasts  rime.Toasts
+	dialog  rime.Dialog
+	palette rime.Palette
+	then    func() // what the dialog's action does
 
 	parts    parts
 	alerts   []*rime.Alert
@@ -108,19 +109,20 @@ type gallery struct {
 
 func newGallery() *gallery {
 	g := &gallery{
-		shaper: newShaper(),
-		look:   look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
-		btns:   map[string]*widget.Clickable{},
-		lists:  map[string]*widget.List{},
-		scroll: material.NewTheme(),
-		on:     map[string]bool{"switch on": true, "toggle on": true, "check on": true, "notify": true, "thinking": true},
-		picked: map[string]int{},
-		menus:  map[string]*rime.Menu{},
-		parts:  newParts(),
-		alerts: newAlerts(),
-		agent:  newAgent(),
-		form:   newForm(),
-		runs:   newRuns(),
+		shaper:  newShaper(),
+		look:    look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
+		btns:    map[string]*widget.Clickable{},
+		lists:   map[string]*widget.List{},
+		scroll:  material.NewTheme(),
+		on:      map[string]bool{"switch on": true, "toggle on": true, "check on": true, "notify": true, "thinking": true},
+		picked:  map[string]int{},
+		menus:   map[string]*rime.Menu{},
+		parts:   newParts(),
+		alerts:  newAlerts(),
+		agent:   newAgent(),
+		form:    newForm(),
+		runs:    newRuns(),
+		palette: rime.Palette{Hint: "What do you want to do?"},
 	}
 	g.textSize = 14
 	g.retheme()
@@ -230,7 +232,7 @@ func (g *gallery) pages() []page {
 	return []page{
 		{"Controls", "wrench", g.controls}, {"Feedback", "alert", g.feedbackPage}, {"Icons", "sparkle", g.iconPage},
 		{"Agent chat", "chat", g.agentPage}, {"Form", "document_edit", g.formPage},
-		{"Table", "task_list_ltr", g.runsPage}, {"Settings", "settings", g.settingsPage},
+		{"Table", "task_list_ltr", g.runsPage}, {"Command palette", "search", g.palettePage}, {"Settings", "settings", g.settingsPage},
 	}
 }
 
@@ -270,7 +272,8 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 		g.then()
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if was != g.look { // changed on the Settings page, in this frame
+	g.paletteLayer(gtx)
+	if was != g.look { // changed on the Settings page or by the palette, in this frame
 		g.retheme()
 		gtx.Execute(op.InvalidateCmd{})
 	}

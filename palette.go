@@ -1,0 +1,210 @@
+package rime
+
+import (
+	"image"
+	"slices"
+	"strings"
+	"time"
+
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/semantic"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/widget"
+)
+
+// Palette finds a command by typing a part of its name, over the whole window.
+// Up and Down move, Enter runs, and Esc or a click beside it closes.
+type Palette struct {
+	Hint string // in the empty search box
+	Open bool
+
+	search   widget.Editor
+	list     widget.List
+	rows     []widget.Clickable
+	scrim    widget.Clickable
+	at       int // the picked one of the commands found
+	ptr      image.Point
+	shown    bool
+	since    time.Time
+	searched string
+}
+
+// Show opens it, with nothing typed.
+func (p *Palette) Show() {
+	p.Open, p.shown, p.at, p.searched = true, false, 0, ""
+	p.search.SetText("")
+	p.list.Position = layout.Position{}
+}
+
+// found is the commands that have every word of what is typed, in their name
+// or their hint. Headings are only there while nothing is typed.
+func (p *Palette) found(cmds []MenuItem) []int {
+	words := strings.Fields(strings.ToLower(p.search.Text()))
+	var out []int
+	for i, c := range cmds {
+		if len(words) > 0 && c.Heading {
+			continue
+		}
+		in := strings.ToLower(c.Label + " " + c.Hint)
+		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(in, w) }) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// Palette lays out p, last in the window. It returns the command run in this
+// frame, or -1.
+func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
+	if !p.Open {
+		return -1
+	}
+	if !p.shown {
+		p.shown, p.since, p.ptr = true, gtx.Now, th.Pointer()
+		gtx.Execute(key.FocusCmd{Tag: &p.search})
+	}
+	p.search.SingleLine = true
+	p.list.Axis = layout.Vertical
+	p.rows = grown(p.rows, len(cmds))
+	found := p.found(cmds)
+	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading })
+	run, esc := p.keys(gtx, can)
+	for _, i := range can {
+		if p.rows[i].Clicked(gtx) {
+			run = i
+		}
+	}
+	if run >= 0 || esc || p.scrim.Clicked(gtx) {
+		p.Open = false
+		gtx.Execute(key.FocusCmd{Tag: th.Back})
+		gtx.Execute(op.InvalidateCmd{})
+		return run
+	}
+	size := gtx.Constraints.Max
+	g := gtx
+	g.Constraints = layout.Exact(size)
+	p.scrim.Layout(g, func(gtx layout.Context) layout.Dimensions {
+		th.scrim(gtx)
+		return layout.Dimensions{Size: size}
+	})
+	gtx.Constraints = layout.Constraints{Max: image.Pt(min(size.X-gtx.Dp(48), gtx.Dp(560)), min(size.Y*3/4, gtx.Dp(478)))}
+	defer op.Offset(image.Pt((size.X-gtx.Constraints.Max.X)/2, size.Y/8)).Push(gtx.Ops).Pop()
+	Appear(gtx, p.since, func(gtx layout.Context) layout.Dimensions { return th.paletteCard(gtx, p, cmds, found, can) })
+	if p.search.Text() != p.searched {
+		p.searched, p.at = p.search.Text(), 0
+		p.list.Position = layout.Position{}
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	return -1
+}
+
+// keys takes the keys the search box does not need. It returns the command
+// to run, or -1, and whether to close.
+func (p *Palette) keys(gtx layout.Context, can []int) (run int, esc bool) {
+	run = -1
+	tag := &p.search
+	for {
+		ev, ok := gtx.Event(key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
+			key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter}, key.Filter{Name: key.NameEscape})
+		if !ok {
+			return run, esc
+		}
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press {
+			continue
+		}
+		switch e.Name {
+		case key.NameEscape:
+			esc = true
+		case key.NameUpArrow:
+			p.at = max(p.at-1, 0)
+		case key.NameDownArrow:
+			p.at = max(min(p.at+1, len(can)-1), 0)
+		default:
+			if p.at < len(can) {
+				run = can[p.at]
+			}
+		}
+	}
+}
+
+func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, found, can []int) layout.Dimensions {
+	m := op.Record(gtx.Ops)
+	size := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 16, Bottom: 15, Left: 20, Right: 20}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "search", 20, th.Fg3) }),
+					layout.Rigid(layout.Spacer{Width: 12}.Layout),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						e := th.Editor(&p.search, p.Hint)
+						e.TextSize = Subtitle
+						return e.Layout(gtx)
+					}))
+			})
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			return layout.Inset{Top: 8, Bottom: 8, Left: 8, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				if len(found) == 0 {
+					return th.Empty(gtx, "search", "Nothing found", "Try another word.")
+				}
+				return th.paletteList(gtx, p, cmds, found, can)
+			})
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 9, Bottom: 11, Left: 20}.Layout(gtx, th.Line(Caption, th.Fg3, "Up and Down to move, Enter to run, Esc to close").Layout)
+		})).Size
+	call := m.Stop()
+	th.Frost(gtx, size, RadiusX)
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, p) // takes the clicks beside its rows
+	call.Add(gtx.Ops)
+	return layout.Dimensions{Size: size}
+}
+
+func (th *Theme) paletteList(gtx layout.Context, p *Palette, cmds []MenuItem, found, can []int) layout.Dimensions {
+	if ptr := th.Pointer(); ptr != p.ptr { // the pointer picks when it moves, not when the list does under it
+		p.ptr = ptr
+		if i := slices.IndexFunc(can, func(i int) bool { return p.rows[i].Hovered() }); i >= 0 {
+			p.at = i
+		}
+	}
+	picked := -1
+	if p.at < len(can) {
+		picked = can[p.at]
+	}
+	if row := slices.Index(found, picked); row >= 0 {
+		pos := p.list.Position
+		switch {
+		case p.at == 0:
+			p.list.Position = layout.Position{}
+		case row < pos.First || row == pos.First && pos.Offset > 0:
+			p.list.ScrollTo(row)
+		case pos.Count > 0 && (row > pos.First+pos.Count-1 || row == pos.First+pos.Count-1 && pos.OffsetLast < 0):
+			p.list.ScrollTo(row)
+			p.list.ScrollBy(-float32(pos.Count - 2))
+		}
+	}
+	d := p.list.Layout(gtx, len(found), func(gtx layout.Context, row int) layout.Dimensions {
+		gtx.Constraints.Max.X -= gtx.Dp(4) // for the scroll thumb
+		i := found[row]
+		if cmds[i].Heading {
+			return th.menuItem(gtx, &p.rows[i], cmds[i], false)
+		}
+		return th.press(gtx, &p.rows[i], semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
+			semantic.SelectedOp(i == picked).Add(gtx.Ops)
+			return th.Row(gtx, false, i == picked, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, th.menuRow(&p.rows[i], cmds[i], th.Fg1, func(w layout.Widget) layout.FlexChild { return layout.Flexed(1, w) })...)
+			})
+		})
+	})
+	d.Size.X = gtx.Constraints.Max.X
+	th.scrollThumb(gtx, &p.list.List, len(found), d.Size)
+	return d
+}
