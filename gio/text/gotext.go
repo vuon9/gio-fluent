@@ -214,7 +214,11 @@ type shaperImpl struct {
 	faceToIndex  map[*font.Font]int
 	faceMeta     []giofont.Font
 	defaultFaces []string
-	logger       interface {
+	// weight is the one asked for, and varied the faces of variable fonts
+	// set to a weight, nil for a font that is not variable.
+	weight giofont.Weight
+	varied map[variedKey]*font.Face
+	logger interface {
 		Printf(format string, args ...any)
 	}
 	parser parser
@@ -232,6 +236,11 @@ type shaperImpl struct {
 
 	// bitmapGlyphCache caches extracted bitmap glyph images.
 	bitmapGlyphCache bitmapCache
+}
+
+type variedKey struct {
+	font   *font.Font
+	weight giofont.Weight
 }
 
 // debugLogger only logs messages if debug.Text is true.
@@ -254,6 +263,7 @@ func newShaperImpl(systemFonts bool, collection []FontFace) *shaperImpl {
 	shaper.logger = newDebugLogger()
 	shaper.fontMap = fontscan.NewFontMap(shaper.logger)
 	shaper.faceToIndex = make(map[*font.Font]int)
+	shaper.varied = make(map[variedKey]*font.Face)
 	if systemFonts {
 		str, err := os.UserCacheDir()
 		if err != nil {
@@ -304,10 +314,37 @@ func (s *shaperImpl) ResolveFace(r rune) *font.Face {
 			Family: family,
 			Aspect: aspect,
 		})
+		if v := s.vary(face); v != nil {
+			face, md.Weight = v, s.weight
+		}
 		s.addFace(face, md)
 		return face
 	}
 	return nil
+}
+
+// vary returns face set to the weight asked for, if its font is variable.
+// A variable font is one file for every weight, and shows its default one
+// until it is told. Its optical size, if it has one, is one that makes the
+// macOS system font as wide at 12 to 14 sp as native text is; its default
+// is for titles, thin and tight. Weights are one step (100) up, since the
+// GPU blends edges in linear light, which thins text next to native text.
+func (s *shaperImpl) vary(face *font.Face) *font.Face {
+	k := variedKey{face.Font, s.weight}
+	v, ok := s.varied[k]
+	if !ok {
+		f := *face.Font // the shaper caches by font, and so do the glyph IDs
+		v = font.NewFace(&f)
+		v.SetVariations([]font.Variation{
+			{Tag: gotextot.MustNewTag("wght"), Value: float32(s.weight) + 500},
+			{Tag: gotextot.MustNewTag("opsz"), Value: 21},
+		})
+		if len(v.Coords()) == 0 {
+			v = nil
+		}
+		s.varied[k] = v
+	}
+	return v
 }
 
 // shapeText invokes the text shaper and returns the raw text data in the shaper's native
@@ -397,6 +434,7 @@ func (s *shaperImpl) shapeAndWrapText(params Parameters, txt []rune) (_ []shapin
 		BreakPolicy:                   wrapPolicyToGoText(params.WrapPolicy),
 		DisableTrailingWhitespaceTrim: params.DisableSpaceTrim,
 	}
+	s.weight = params.Font.Weight
 	families := s.defaultFaces
 	if params.Font.Typeface != "" {
 		parsed, err := s.parser.parse(string(params.Font.Typeface))
