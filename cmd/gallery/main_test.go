@@ -176,6 +176,23 @@ func TestRuns(t *testing.T) {
 	if len(r.all) != all {
 		t.Fatal("not brought back")
 	}
+	s.click(t, "All rows")
+	if len(r.picked) != 2 || r.table.Picked != 2 {
+		t.Fatal("all of the 2 rows found are not picked, but", len(r.picked))
+	}
+	r.search.Editor.SetText("")
+	s.frame()
+	if r.table.Picked != 2 || len(r.shown()) != all {
+		t.Fatal("the picks were lost when all rows showed again")
+	}
+	s.click(t, "All rows")
+	if len(r.picked) != all {
+		t.Fatal("all rows are not picked, but", len(r.picked))
+	}
+	s.click(t, "All rows")
+	if len(r.picked) != 0 {
+		t.Fatal("still picked:", len(r.picked))
+	}
 }
 
 // Esc closes the dialog, and Enter does not delete.
@@ -186,7 +203,7 @@ func TestDialogKeys(t *testing.T) {
 		s.click(t, "Delete 1")
 		s.r.Queue(key.Event{Name: name, State: key.Press})
 		s.frame()
-		if open := name == key.NameReturn; s.g.dialog.Open != open || len(s.g.runs.all) != 12 {
+		if open := name == key.NameReturn; s.g.dialog.Open != open || len(s.g.runs.all) != 50_000 {
 			t.Fatalf("%s: open %v, %d runs", name, s.g.dialog.Open, len(s.g.runs.all))
 		}
 		s.g.dialog.Open = false

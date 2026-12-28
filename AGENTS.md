@@ -35,6 +35,7 @@ Pull requests have no CI. A push to `main` publishes `site/` and the gallery to 
 - **`dialog.go`, `alert.go`, `toast.go`, `palette.go`, `layer.go`**: what lies over the window.
 - **`chat.go`**: the parts of a chat. **`code.go`**: code to read, which draws its own text.
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
+- **`scroll.go`**: the bar of a long list, which drags.
 - **`ease.go`**: how things glide and fade.
 - **`cmd/gallery`**: every part on its own, and the examples made of them.
 - **`site`**: rimeui.dev, with an intro, the docs, and the gallery one click away.
