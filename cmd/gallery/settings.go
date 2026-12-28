@@ -31,6 +31,7 @@ func (g *gallery) settingsPage(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Top: 12, Bottom: 10}.Layout(gtx, g.corners)
 				}))
 		},
+		g.linkGroup,
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Group(gtx, "Window",
 				th.Setting("Background", "What shows through the glass", g.pick("set room", &g.look.room, walls)),

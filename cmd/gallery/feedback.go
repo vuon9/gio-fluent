@@ -123,6 +123,7 @@ func (g *gallery) status() []row {
 	}
 	return []row{
 		{name: "Badge", states: []layout.Widget{badge("New", th.BrandBg, th.BrandFg), badge("Waiting", th.WarnBg, th.Warning), badge("Failed", th.DangerBg, th.Danger)}},
+		{name: "Status", states: []layout.Widget{th.Status(rime.Success, "Connected"), th.Status(rime.Info, "Updating"), th.Status(rime.Warning, "Almost full"), th.Status(rime.Error, "Signed out"), th.Status(rime.Quiet, "Off")}},
 		{name: "Meter", states: []layout.Widget{meter(.4), meter(.9)}},
 		{name: "Ring", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .4) },

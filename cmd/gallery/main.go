@@ -109,6 +109,8 @@ type gallery struct {
 
 	parts    parts
 	alerts   []*rime.Alert
+	links    []*link
+	link     string // the open one
 	agent    agent
 	form     form
 	runs     runs
@@ -128,6 +130,7 @@ func newGallery() *gallery {
 		menus:   map[string]*rime.Menu{},
 		parts:   newParts(),
 		alerts:  newAlerts(),
+		links:   newLinks(),
 		agent:   newAgent(),
 		form:    newForm(),
 		runs:    newRuns(),

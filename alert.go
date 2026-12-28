@@ -8,8 +8,8 @@ import (
 	"gioui.org/widget"
 )
 
-// Tone is what kind of news an Alert or a Toast is: it picks the icon and its
-// color.
+// Tone is what kind of news an Alert, a Toast or a Status is: it picks the
+// icon and its color.
 type Tone int
 
 const (
@@ -17,6 +17,7 @@ const (
 	Success
 	Warning
 	Error
+	Quiet // no news: off, or not known yet
 )
 
 func (th *Theme) tone(t Tone) (icon string, fg, bg color.NRGBA) {
@@ -31,6 +32,8 @@ func (th *Theme) tone(t Tone) (icon string, fg, bg color.NRGBA) {
 		return "warning", th.Warning, alpha(rgb(0xf08a30), a)
 	case Error:
 		return "dismiss_circle", th.Danger, alpha(rgb(0xe0404a), a)
+	case Quiet:
+		return "info", th.Fg3, th.Hover
 	}
 	return "info", th.Info, alpha(rgb(0x2f7de0), a)
 }
