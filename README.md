@@ -1,4 +1,4 @@
-# rime
+# <img src="images/rime.svg" width="36" height="36" alt="" align="top"> rime
 
 Frosted glass controls for desktop apps written in Go with [Gio](https://gioui.org). They come in dark and light, and each app brings its own accent color.
 
