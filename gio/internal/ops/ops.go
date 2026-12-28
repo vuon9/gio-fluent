@@ -256,7 +256,7 @@ func PushOp(o *Ops, kind StackKind) (StackID, uint32) {
 }
 
 func PopOp(o *Ops, kind StackKind, sid StackID, macroID uint32) {
-	// piko: a deferred pop runs while a panic unwinds too, and its own panic
+	// rime: a deferred pop runs while a panic unwinds too, and its own panic
 	// would hide the one that matters. The frame's owner reads Unpaired.
 	switch {
 	case o.Unpaired != "":

@@ -1,0 +1,78 @@
+# AGENTS.md
+
+rime is a set of frosted glass controls for desktop apps written in Go with Gio. Several apps are built on it, so a change here changes all of them.
+
+[README.md](README.md) says what rime has and how an app adds it. [gio/CHANGES.md](gio/CHANGES.md) lists what we changed in Gio.
+
+## Build and check
+
+Run these before you finish:
+
+```bash
+gofmt -l *.go cmd                               # must print nothing
+go vet . ./cmd/...
+go test . ./cmd/...
+GOOS=js GOARCH=wasm go vet ./cmd/gallery        # the web page
+(cd gio && go test ./text ./app ./gpu/headless ./widget/material)   # after a change in gio/
+```
+
+Then look at it. Tests check behavior, not looks:
+
+```bash
+go run ./cmd/gallery                                   # the gallery
+mkdir -p /tmp/shots && SHOTS=/tmp/shots go test -run TestShots ./cmd/gallery   # every page, dark and light, as pictures
+cmd/gallery/web/build.sh /tmp/site                     # the web page, to serve from that folder
+```
+
+Pull requests have no CI. A push to `main` publishes the gallery to https://vuon9.github.io/rime/.
+
+## Where things are
+
+- **`theme.go`**: colors, text sizes, fonts, and the accent. Start here.
+- **`corners.go`, `shape.go`, `glass.go`**: radii, the smooth corner curve, the panes, the blur, and the shadows.
+- **`controls.go`, `choice.go`, `field.go`, `menu.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
+- **`pane.go`, `tablook.go`, `group.go`, `table.go`**: title bars, tabs, settings groups, and tables.
+- **`dialog.go`, `alert.go`, `toast.go`, `palette.go`, `layer.go`**: what lies over the window.
+- **`chat.go`**: the parts of a chat.
+- **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
+- **`ease.go`**: how things glide and fade.
+- **`cmd/gallery`**: every part on its own, and the examples made of them.
+- **`gio`**: our copy of Gio, a module of its own.
+
+## How it looks
+
+- **Dark and light are equal.** Check both for every change.
+- **Glass is neutral.** The app's accent is only for the main button, what is on, and small touches.
+- **Two corner rules.** What is small and pressed is a pill. Rows and surfaces are soft, and what sits in a surface takes its radius less the gap between them. Use `RadiusC`, `RadiusM`, `RadiusL`, and `RadiusX`, never a number.
+- **It is roomy.** Buttons are `ControlHeight`, rows are `RowHeight`, and title bars are `TitleBarHeight`.
+- **Nothing moves when its state changes.** Picked, hovered, and focused change color, not text weight or size.
+- **Colors come from the theme.** Use `tint` for a new see-through shade: Gio blends in linear light, so a CSS alpha comes out wrong.
+- **It behaves like macOS** where platforms differ.
+
+## Add or change a part
+
+- **It is for more than one app.** An app takes rime as it is, and proposes what it lacks: the screen, the use, and what is missing. A new combination of parts goes in the gallery's examples before it becomes a part.
+- **Look for it first.** Many needs are an option on a part there is.
+- **The app keeps the state.** A part is a struct the app holds and a method on `Theme` that lays it out, as `Dialog` and `th.Dialog`.
+- **Anything you press goes through `th.press`**, for its name to a screen reader and its focus ring. It works with the keyboard.
+- **Put it in the gallery**, in all its states, and in the README's list when it is new.
+- **A renamed or removed name breaks the apps.** Say so in the commit, with what to use instead.
+- **No app's names here.** Examples use made-up data.
+
+## Change Gio
+
+Change `gio/` only when rime cannot do it from outside. Keep the change small, add a test, and add it to [gio/CHANGES.md](gio/CHANGES.md) in the same commit. An app takes `gio/` with a `replace` line, so rime and `gio/` have to work at the same commit.
+
+## Code
+
+- The simplest thing that works. No code for a case that cannot happen, and no new dependency without a strong reason.
+- A comment says why, or what a part is for. It does not repeat the code.
+- Tests press and type as a person would, through the labels on the screen (`click`, `typed`, and `find` in `cmd/gallery/main_test.go`). Cases of one shape go in one table.
+- For a bug, write the test first and see it fail.
+- No em dashes, in code, docs, or commits.
+
+## Git
+
+- Commit and push only when asked. Commits are signed.
+- Do not commit plans, reports, or mockups. `design/` stays local.
+- No line in a commit or pull request says that a tool wrote it.

@@ -16,7 +16,7 @@ CALayer *gio_layerFactory(BOOL presentWithTrans) {
 		CAMetalLayer *l = [CAMetalLayer layer];
 		l.autoresizingMask = kCALayerHeightSizable|kCALayerWidthSizable;
 		l.needsDisplayOnBoundsChange = YES;
-		// piko: present off the transaction so frames are not held to 60 Hz
+		// rime: present off the transaction so frames are not held to 60 Hz
 		// (ProMotion screens run up to 120 Hz). GioView turns transactions on
 		// only during a live window resize, where they keep the content in
 		// step with the window frame.

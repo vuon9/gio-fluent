@@ -14,7 +14,7 @@ func TestTransformChecks(t *testing.T) {
 	trans := Offset(image.Point{}).Push(&ops)
 	Record(&ops)
 	trans.Pop()
-	if ops.Internal.Unpaired == "" { // piko: not a panic, which would hide the first one
+	if ops.Internal.Unpaired == "" { // rime: not a panic, which would hide the first one
 		t.Error("cross-macro Pop went unnoticed")
 	}
 }

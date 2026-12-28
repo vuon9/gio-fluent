@@ -208,7 +208,7 @@ func (w *Window) validateAndProcess(size image.Point, sync bool, frame *op.Ops, 
 }
 
 func (w *Window) frame(frame *op.Ops, viewport image.Point) error {
-	// piko: always clear to transparent, so a see-through window (Settings >
+	// rime: always clear to transparent, so a see-through window (Settings >
 	// Window) can show the desktop. The app paints its own background
 	// otherwise. Upstream clears to white except on js.
 	w.gpu.Clear(color.NRGBA{})

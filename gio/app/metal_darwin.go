@@ -60,7 +60,7 @@ static void presentDrawable(CFTypeRef queueRef, CFTypeRef drawableRef) {
 		id<MTLCommandQueue> queue = (__bridge id<MTLCommandQueue>)queueRef;
 		id<MTLCommandBuffer> cmdBuffer = [queue commandBuffer];
 		if (!drawable.layer.presentsWithTransaction) {
-			// piko: let Metal present at the screen's own rate (up to 120 Hz)
+			// rime: let Metal present at the screen's own rate (up to 120 Hz)
 			// without blocking the main thread until the GPU is scheduled.
 			[cmdBuffer presentDrawable:drawable];
 			[cmdBuffer commit];

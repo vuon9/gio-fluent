@@ -55,7 +55,7 @@ func TestTransformChecks(t *testing.T) {
 	st := clip.Op{}.Push(&ops)
 	op.Record(&ops)
 	st.Pop()
-	if ops.Internal.Unpaired == "" { // piko: not a panic, which would hide the first one
+	if ops.Internal.Unpaired == "" { // rime: not a panic, which would hide the first one
 		t.Error("cross-macro Pop went unnoticed")
 	}
 }
