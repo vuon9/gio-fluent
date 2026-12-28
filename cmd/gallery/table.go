@@ -31,8 +31,8 @@ type runs struct {
 	only   int
 	picked map[int]bool // by id
 
-	rows []job // what the search and the filter leave of all, sorted
-	of   view  // what rows were made for
+	rows []*job // what the search and the filter leave of all, sorted
+	of   view   // what rows were made for
 }
 
 // view is what the rows shown depend on. They are found again only when it
@@ -89,7 +89,7 @@ func older(n int) []job {
 }
 
 // shown is the rows the search and the filter leave, sorted.
-func (r *runs) shown() []job {
+func (r *runs) shown() []*job {
 	now := view{r.search.Text(), r.only, r.table.SortBy, r.table.Desc, len(r.all)}
 	if now != r.of || r.rows == nil {
 		r.of, r.rows = now, r.find()
@@ -98,20 +98,28 @@ func (r *runs) shown() []job {
 	return r.rows
 }
 
-func (r *runs) find() []job {
+func (r *runs) find() []*job {
 	q := strings.ToLower(strings.TrimSpace(r.search.Text()))
-	var out []job
-	for _, j := range r.all {
+	var out []*job
+	for i := range r.all {
+		j := &r.all[i]
 		if (r.only == 0 || j.status == filters[r.only]) && strings.Contains(strings.ToLower(j.task), q) {
 			out = append(out, j)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b job) int {
-		by := [...]int{cmp.Compare(a.task, b.task), cmp.Compare(a.status, b.status), cmp.Compare(a.order, b.order), cmp.Compare(a.secs, b.secs), cmp.Compare(a.cents, b.cents)}[r.table.SortBy]
+	by := []func(a, b *job) int{
+		func(a, b *job) int { return cmp.Compare(a.task, b.task) },
+		func(a, b *job) int { return cmp.Compare(a.status, b.status) },
+		func(a, b *job) int { return cmp.Compare(a.order, b.order) },
+		func(a, b *job) int { return cmp.Compare(a.secs, b.secs) },
+		func(a, b *job) int { return cmp.Compare(a.cents, b.cents) },
+	}[r.table.SortBy]
+	slices.SortFunc(out, func(a, b *job) int {
+		c := by(a, b)
 		if r.table.Desc {
-			return -by
+			c = -c
 		}
-		return by
+		return cmp.Or(c, a.id-b.id) // rows that are the same keep their order
 	})
 	return out
 }
@@ -172,7 +180,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-func (r *runs) pick(rows []job, on bool) {
+func (r *runs) pick(rows []*job, on bool) {
 	for _, j := range rows {
 		if on {
 			r.picked[j.id] = true
@@ -193,7 +201,7 @@ func (r *runs) count() {
 	}
 }
 
-func (g *gallery) runCell(gtx layout.Context, j job, col int) layout.Dimensions {
+func (g *gallery) runCell(gtx layout.Context, j *job, col int) layout.Dimensions {
 	th := g.th
 	switch col {
 	case 0:
