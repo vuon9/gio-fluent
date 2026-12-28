@@ -89,6 +89,17 @@ func rgb(v uint32) color.NRGBA {
 	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}
 }
 
+// NewAccent is the accent made of one color, which white text is read on.
+func NewAccent(c color.NRGBA, dark bool) Accent {
+	a := Accent{Brand: c, BrandHover: mix(c, black, 38), BrandFg: mix(c, black, 38), OnBrand: white,
+		BrandBg: alpha(c, 0x24), Select: alpha(c, 0x60), Bubble: alpha(c, 0x30)}
+	if dark {
+		a.BrandHover, a.BrandFg = mix(c, white, 31), mix(c, white, 153)
+		a.BrandBg, a.Bubble = alpha(c, 0x2c), alpha(c, 0x48)
+	}
+	return a
+}
+
 // NewShaper loads the system fonts, with the Go fonts as the fallback.
 func NewShaper() *text.Shaper { return text.NewShaper(text.WithCollection(gofont.Collection())) }
 
@@ -96,7 +107,7 @@ func NewShaper() *text.Shaper { return text.NewShaper(text.WithCollection(gofont
 // apps use; Segoe UI and Inter where it is not there.
 const (
 	SystemFace = "SF Pro Text, .AppleSystemUIFont, System Font, Segoe UI, Inter, Helvetica Neue, sans-serif"
-	SystemMono = "SF Mono, Menlo, Cascadia Mono, DejaVu Sans Mono, monospace"
+	SystemMono = "SF Mono, Menlo, Cascadia Mono, DejaVu Sans Mono, monospace, Go Mono"
 )
 
 // SetFonts sets the typeface lists of text and of code.

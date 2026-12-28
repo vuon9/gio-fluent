@@ -40,7 +40,12 @@ func run(w *app.Window) error {
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:
-			g.layout(app.NewContext(&ops, e))
+			gtx := app.NewContext(&ops, e)
+			top := image.Pt(0, gtx.Dp(header))
+			gtx.Constraints = layout.Exact(e.Size.Sub(top))
+			below := op.Offset(top).Push(&ops)
+			g.layout(gtx)
+			below.Pop()
 			e.Frame(&ops)
 		}
 	}
@@ -67,26 +72,6 @@ var hues = []struct {
 	{"Green", color.NRGBA{R: 0x18, G: 0x7a, B: 0x49, A: 0xff}},
 	{"Violet", color.NRGBA{R: 0x6b, G: 0x4f, B: 0xc8, A: 0xff}},
 	{"Rose", color.NRGBA{R: 0xb5, G: 0x37, B: 0x63, A: 0xff}},
-}
-
-func accent(c color.NRGBA, dark bool) rime.Accent {
-	white, black := color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, color.NRGBA{A: 0xff}
-	a := rime.Accent{Brand: c, BrandHover: toward(c, black, .15), BrandFg: toward(c, black, .15), OnBrand: white}
-	if dark {
-		a.BrandHover, a.BrandFg = toward(c, white, .12), toward(c, white, .6)
-	}
-	a.BrandBg, a.Select, a.Bubble = c, c, c
-	a.BrandBg.A, a.Select.A, a.Bubble.A = 0x2c, 0x60, 0x48
-	if !dark {
-		a.BrandBg.A, a.Bubble.A = 0x24, 0x30
-	}
-	return a
-}
-
-// toward is c moved by share of the way to to.
-func toward(c, to color.NRGBA, share float32) color.NRGBA {
-	f := func(a, b uint8) uint8 { return uint8(float32(a) + (float32(b)-float32(a))*share) }
-	return color.NRGBA{R: f(c.R, to.R), G: f(c.G, to.G), B: f(c.B, to.B), A: 0xff}
 }
 
 // page is one entry of the side column. Its draw gets the room beside the
@@ -123,7 +108,7 @@ type gallery struct {
 
 func newGallery() *gallery {
 	g := &gallery{
-		shaper: rime.NewShaper(),
+		shaper: newShaper(),
 		look:   look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
 		btns:   map[string]*widget.Clickable{},
 		lists:  map[string]*widget.List{},
@@ -144,7 +129,7 @@ func newGallery() *gallery {
 
 func (g *gallery) retheme() {
 	dark := g.look.dark == 0
-	g.th = rime.New(dark, g.shaper, accent(hues[g.look.hue].c, dark))
+	g.th = rime.New(dark, g.shaper, rime.NewAccent(hues[g.look.hue].c, dark))
 	g.th.SetRoom(rooms[g.look.room])
 	g.th.SetOpacity(g.look.opacity)
 	rime.SetCorners(rime.AllCorners[g.look.corner])
