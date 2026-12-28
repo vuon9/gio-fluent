@@ -26,11 +26,12 @@ To see how many frames a second your computer draws, run `go run ./cmd/gallery -
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, segmented switches, menus, and tabs.
 - **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, cards, settings groups with rows that open, and tables.
 - **Feedback:** alerts, notifications, dialogs with one to three buttons or anything else in them, badges, meters, and spinners.
-- **Chat:** messages, steps, code blocks, and the box to write in.
+- **Chat:** messages, steps, and the box to write in.
+- **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.
 - **Command palette:** find a command by typing a part of its name.
 - **Icons:** a set from Microsoft's Fluent System Icons.
 
-The gallery's code shows how to put them together: [an agent chat](cmd/gallery/agent.go), [a form](cmd/gallery/form.go), [a table](cmd/gallery/table.go), [a command palette](cmd/gallery/palette.go), and [settings](cmd/gallery/settings.go).
+The gallery's code shows how to put them together: [an agent chat](cmd/gallery/agent.go), [a form](cmd/gallery/form.go), [a table](cmd/gallery/table.go), [a code view](cmd/gallery/code.go), [a command palette](cmd/gallery/palette.go), and [settings](cmd/gallery/settings.go).
 
 ## Use it
 

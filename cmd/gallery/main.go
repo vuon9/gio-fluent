@@ -118,6 +118,8 @@ type gallery struct {
 	agent    agent
 	form     form
 	runs     runs
+	files    []*rime.Code
+	file     int
 	opacity  widget.Float
 	textSize int
 }
@@ -138,6 +140,7 @@ func newGallery() *gallery {
 		agent:      newAgent(),
 		form:       newForm(),
 		runs:       newRuns(),
+		files:      newFiles(),
 		iconSearch: rime.Field{Hint: "Search", Icon: "search", Small: true},
 		rename:     rime.Field{Label: "Name"},
 		palette:    rime.Palette{Hint: "What do you want to do?"},
@@ -253,7 +256,7 @@ func (g *gallery) pages() []page {
 	return []page{
 		{"Controls", "wrench", g.controls}, {"Feedback", "alert", g.feedbackPage}, {"Icons", "sparkle", g.iconPage},
 		{"Agent chat", "chat", g.agentPage}, {"Form", "document_edit", g.formPage},
-		{"Table", "task_list_ltr", g.runsPage}, {"Command palette", "search", g.palettePage}, {"Settings", "settings", g.settingsPage},
+		{"Table", "task_list_ltr", g.runsPage}, {"Code", "document_text", g.codePage}, {"Command palette", "search", g.palettePage}, {"Settings", "settings", g.settingsPage},
 	}
 }
 

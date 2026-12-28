@@ -1,0 +1,231 @@
+package rime
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+	"strings"
+	"testing"
+	"time"
+
+	"gioui.org/f32"
+	"gioui.org/io/input"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
+)
+
+// codeBench is a CodeView in a window of 400 by 200, and what a mouse and
+// keys do to it.
+type codeBench struct {
+	th   *Theme
+	c    *Code
+	r    input.Router
+	now  time.Time
+	at   time.Duration
+	cell float32 // the width of a character
+}
+
+func newCodeBench(text string) *codeBench {
+	b := &codeBench{th: New(true, NewShaper(), Accent{}), c: &Code{Numbers: true}, now: time.Unix(1000, 0)}
+	b.c.SetText(text)
+	l := b.th.Text(codeSize, b.th.Fg1, strings.Repeat("0", 100))
+	l.Font = b.th.Mono
+	b.cell = float32(l.Layout(layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(1e6, 100)}}).Size.X) / 100
+	b.frame()
+	return b
+}
+
+func (b *codeBench) frame() {
+	b.now = b.now.Add(20 * time.Millisecond)
+	ops := new(op.Ops)
+	b.th.CodeView(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, 200))}, b.c)
+	b.r.Frame(ops)
+}
+
+// spot is the left edge of a character: row and col from 0, on the grid of
+// a fixed-width font. A col of -1 is on the row's number.
+func (b *codeBench) spot(row, col int) f32.Point {
+	digits := len(fmt.Sprint(len(b.c.lines)))
+	left := 16 + float32(math.Ceil(float64(b.cell)*float64(digits))) + 18
+	if col < 0 {
+		return f32.Pt(18, 10+20*float32(row)+10)
+	}
+	return f32.Pt(left+b.cell*float32(col)+1, 10+20*float32(row)+10)
+}
+
+func (b *codeBench) send(k pointer.Kind, at f32.Point, mods key.Modifiers) {
+	btn := pointer.ButtonPrimary
+	if k == pointer.Release {
+		btn = 0
+	}
+	b.at += 50 * time.Millisecond
+	b.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: btn, Position: at, Modifiers: mods, Time: b.at})
+	b.frame()
+}
+
+func (b *codeBench) click(at f32.Point, times int, mods key.Modifiers) {
+	b.at += time.Second
+	for range times {
+		b.send(pointer.Press, at, mods)
+		b.send(pointer.Release, at, mods)
+	}
+}
+
+func (b *codeBench) dragTo(from, to f32.Point) {
+	b.at += time.Second
+	b.send(pointer.Press, from, 0)
+	b.send(pointer.Move, to, 0)
+	b.send(pointer.Release, to, 0)
+}
+
+func (b *codeBench) key(n key.Name, mods key.Modifiers) {
+	b.r.Queue(key.Event{Name: n, Modifiers: mods, State: key.Press})
+	b.frame()
+	b.frame()
+}
+
+func TestCodeSelect(t *testing.T) {
+	const src = "func add(a, b int) int {\n\treturn a_1 + b\n}\n\nvar last = 1"
+	long := strings.Repeat("abcdefghi ", 12) // three rows
+	for _, tc := range []struct {
+		name, text string
+		do         func(b *codeBench)
+		want       string
+	}{
+		{"drag", src, func(b *codeBench) { b.dragTo(b.spot(0, 5), b.spot(0, 8)) }, "add"},
+		{"drag over lines", src, func(b *codeBench) { b.dragTo(b.spot(0, 23), b.spot(2, 1)) }, "{\n\treturn a_1 + b\n}"},
+		{"drag back", src, func(b *codeBench) { b.dragTo(b.spot(0, 8), b.spot(0, 5)) }, "add"},
+		{"past the end of a line", src, func(b *codeBench) { b.dragTo(b.spot(2, 0), b.spot(2, 30)) }, "}"},
+		{"under the last line", src, func(b *codeBench) { b.dragTo(b.spot(4, 11), b.spot(8, 30)) }, "1"},
+		{"a click selects nothing", src, func(b *codeBench) { b.dragTo(b.spot(0, 0), b.spot(1, 9)); b.click(b.spot(0, 3), 1, 0) }, ""},
+		{"a tab is four wide", src, func(b *codeBench) { b.dragTo(b.spot(1, 4), b.spot(1, 10)) }, "return"},
+		{"double-click", src, func(b *codeBench) { b.click(b.spot(1, 12), 2, 0) }, "a_1"},
+		{"double-click on a sign", src, func(b *codeBench) { b.click(b.spot(0, 8), 2, 0) }, "("},
+		{"double-click on an empty line", src, func(b *codeBench) { b.click(b.spot(3, 4), 2, 0) }, ""},
+		{"double-click on a tab", src, func(b *codeBench) { b.click(b.spot(1, 2), 2, 0) }, "\t"},
+		{"double-click and drag", src, func(b *codeBench) {
+			b.click(b.spot(0, 6), 1, 0)
+			b.send(pointer.Press, b.spot(0, 6), 0)
+			b.send(pointer.Move, b.spot(0, 15), 0)
+		}, "add(a, b int"},
+		{"triple-click", src, func(b *codeBench) { b.click(b.spot(2, 0), 3, 0) }, "}\n"},
+		{"triple-click on the last line", src, func(b *codeBench) { b.click(b.spot(4, 2), 3, 0) }, "var last = 1"},
+		{"shift-click", src, func(b *codeBench) { b.click(b.spot(0, 0), 1, 0); b.click(b.spot(0, 4), 1, key.ModShift) }, "func"},
+		{"a number", src, func(b *codeBench) { b.click(b.spot(1, -1), 1, 0) }, "\treturn a_1 + b\n"},
+		{"numbers", src, func(b *codeBench) { b.dragTo(b.spot(1, -1), b.spot(2, -1)) }, "\treturn a_1 + b\n}\n"},
+		{"all", src, func(b *codeBench) { b.click(b.spot(0, 0), 1, 0); b.key("A", key.ModShortcut) }, src},
+		{"no keys without a click", src, func(b *codeBench) { b.key("A", key.ModShortcut) }, ""},
+		{"a wrapped line is one line", long + "\nz", func(b *codeBench) { b.click(b.spot(1, 3), 3, 0) }, long + "\n"},
+		{"Windows line ends", "a\r\nbc\r\n", func(b *codeBench) { b.dragTo(b.spot(0, 0), b.spot(1, 1)) }, "a\r\nb"},
+		{"other scripts", "日本 = 1\nñandú 🙂", func(b *codeBench) { b.click(b.spot(0, 0), 2, 0) }, "日本"},
+		{"broken text", "a\xff\xfeb", func(b *codeBench) { b.click(b.spot(0, 0), 3, 0) }, "a\xff\xfeb"},
+		{"no text", "", func(b *codeBench) { b.dragTo(b.spot(0, 0), b.spot(3, 9)) }, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newCodeBench(tc.text)
+			tc.do(b)
+			if got := b.c.Selected(); got != tc.want {
+				t.Fatalf("selected %q, not %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCodeCopy(t *testing.T) {
+	b := newCodeBench("one two\nthree")
+	b.click(b.spot(0, 5), 2, 0)
+	b.key("C", key.ModShortcut)
+	mime, got, ok := b.r.WriteClipboard()
+	if !ok || mime != "application/text" || string(got) != "two" {
+		t.Fatalf("copied %q as %q, %v", got, mime, ok)
+	}
+}
+
+// A long file lays out what is in view, and scrolls by keys and by a drag
+// held past the edge.
+func TestCodeLong(t *testing.T) {
+	b := newCodeBench(strings.Repeat("some code here\n", 20000))
+	if n := len(b.c.laid); n > 15 {
+		t.Fatalf("laid out %d lines", n)
+	}
+	b.click(b.spot(0, 0), 1, 0)
+	for _, tc := range []struct {
+		key   key.Name
+		first int
+	}{{key.NameDownArrow, 0}, {key.NamePageDown, 9}, {key.NamePageUp, 0}, {key.NameEnd, 19991}, {key.NameHome, 0}} {
+		b.key(tc.key, 0)
+		if got := b.c.list.Position.First; got < tc.first || got > tc.first+1 {
+			t.Fatalf("%s: the first line in view is %d, not %d", tc.key, got, tc.first)
+		}
+	}
+	b.at += time.Second
+	b.send(pointer.Press, b.spot(0, 0), 0)
+	b.send(pointer.Move, f32.Pt(60, 300), 0)
+	for range 50 { // a second
+		b.frame()
+	}
+	lines := strings.Count(b.c.Selected(), "\n")
+	if lines < 30 || lines > 80 {
+		t.Fatalf("a drag held under the view for a second selected %d lines", lines)
+	}
+}
+
+// Of a line too long to show, the rest is still copied.
+func TestCodeLongLine(t *testing.T) {
+	text := strings.Repeat("é", codeMost) + "\nnext"
+	b := newCodeBench(text)
+	b.click(b.spot(0, 0), 3, 0)
+	if got := b.c.Selected(); got != text[:len(text)-4] {
+		t.Fatalf("selected %d bytes of %d", len(got), len(text)-4)
+	}
+	rows := b.c.rows(0)
+	if last := rows[len(rows)-1]; last.to != len(text)-5 || last.start() > codeMost {
+		t.Fatalf("the last row is %d to %d", last.start(), last.to)
+	}
+}
+
+// Colors of another text, or too few, change nothing but the colors.
+func TestCodeColors(t *testing.T) {
+	for _, colors := range [][][]CodeToken{nil, {{}}, {{{Len: 400, Kind: CodeString}}}, {{{Len: 1, Kind: 200}}, {{Len: 0}, {Len: 1, Kind: CodeType}}, nil, nil, nil}} {
+		b := newCodeBench("héllo\nyou")
+		b.c.Colors = colors
+		b.frame()
+		b.click(b.spot(0, 0), 3, 0)
+		if got := b.c.Selected(); got != "héllo\n" {
+			t.Errorf("%v: selected %q", colors, got)
+		}
+	}
+}
+
+func TestCodeContrast(t *testing.T) {
+	light := func(c color.NRGBA) float64 {
+		f := func(v uint8) float64 {
+			if x := float64(v) / 255; x > .04045 {
+				return math.Pow((x+.055)/1.055, 2.4)
+			} else {
+				return x / 12.92
+			}
+		}
+		return .2126*f(c.R) + .7152*f(c.G) + .0722*f(c.B)
+	}
+	for _, dark := range []bool{true, false} {
+		th := New(dark, NewShaper(), Accent{})
+		for k := range codeKinds {
+			a, b := light(th.codeColor(k)), light(th.Nav)
+			if r := (max(a, b) + .05) / (min(a, b) + .05); r < 5 {
+				t.Errorf("dark %v: kind %d has a contrast of %.1f", dark, k, r)
+			}
+		}
+	}
+}
+
+func BenchmarkCodeView(b *testing.B) {
+	c := newCodeBench(strings.Repeat("\tif x := find(name); x != nil { return x }\n", 20000))
+	for b.Loop() {
+		c.frame()
+	}
+}

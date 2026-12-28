@@ -10,6 +10,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/vuon9/rime"
+	"github.com/vuon9/rime/internal/gocode"
 )
 
 // The agent chat: sessions beside a conversation of messages, steps, code, a
@@ -32,6 +33,7 @@ type turn struct {
 	icon       string
 	open       bool
 	c          widget.Clickable
+	code       *rime.Code
 }
 
 type session struct {
@@ -65,7 +67,7 @@ func newAgent() agent {
 			&turn{kind: step, icon: "lightbulb", text: "Thought", more: "The form posts without the next address, so the handler falls back to the home page."},
 			&turn{kind: step, icon: "document_text", text: "Read 2 files", more: "signin.go, signin.html"},
 			&turn{kind: says, text: "The sign-in form drops the next address when it is sent. I now keep it in the form, and check that it stays on your site:"},
-			&turn{kind: code, more: "signin.go", text: "func safeNext(next string) string {\n    if !strings.HasPrefix(next, \"/\") {\n        return \"/\"\n    }\n    return next\n}"},
+			&turn{kind: code, more: "signin.go", code: gocode.Of("func safeNext(next string) string {\n\tif !strings.HasPrefix(next, \"/\") {\n\t\treturn \"/\"\n\t}\n\treturn next\n}")},
 			&turn{kind: asks, text: "go test ./signin"}),
 		newSession("Speed up the search page",
 			&turn{kind: you, text: "Search takes 3 seconds. Can you find out why?"},
@@ -296,9 +298,9 @@ func (g *gallery) turn(gtx layout.Context, s *session, t *turn, busy bool) layou
 			}))
 	case code:
 		if t.c.Clicked(gtx) {
-			g.toasts.Add(rime.Toast{Text: "Copied " + strings.TrimSpace(t.more), For: 3 * time.Second})
+			g.copyCode(gtx, t.code, t.more)
 		}
-		return th.Code(gtx, t.more, t.text, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return th.Code(gtx, t.more, t.code, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.SmallIconButton(gtx, &t.c, "copy", "Copy", true)
 		}))
 	case asks:

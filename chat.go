@@ -6,7 +6,6 @@ import (
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
-	"gioui.org/text"
 	"gioui.org/widget"
 )
 
@@ -55,24 +54,6 @@ func (th *Theme) Step(gtx layout.Context, c *widget.Clickable, icon, label strin
 		return line(gtx)
 	}
 	return th.press(gtx, c, semantic.Button, "", RadiusC, line)
-}
-
-// Code is a block of code, with what it is and acts over it.
-func (th *Theme) Code(gtx layout.Context, title, code string, acts ...layout.FlexChild) layout.Dimensions {
-	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-	return Panel(gtx, th.Bg3, transparent, RadiusL, layout.Inset{Top: 8, Bottom: 14, Left: 16, Right: 8}, func(gtx layout.Context) layout.Dimensions {
-		head := append([]layout.FlexChild{layout.Flexed(1, th.Line(Caption, th.Fg3, title).Layout)}, acts...)
-		l := th.Text(13, th.Fg1, code)
-		l.Font, l.WrapPolicy = th.Mono, text.WrapGraphemes
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return atLeast(gtx, SmallHeight, layout.Inset{}, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, head...)
-				})
-			}),
-			layout.Rigid(layout.Spacer{Height: 4}.Layout),
-			layout.Rigid(l.Layout))
-	})
 }
 
 // Composer is the box a message is written in: it grows with the text. Enter

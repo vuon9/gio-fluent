@@ -32,7 +32,8 @@ var examples = []example{
 	{"alerts", "Alerts", "Alert", image.Pt(640, 198), alerts, false},
 	{"toasts", "Notifications", "Toast Theme.ToastStack", image.Pt(640, 210), toasts, true},
 	{"dialog", "Dialogs", "Dialog", image.Pt(640, 240), dialog, true},
-	{"chat", "Chat", "Theme.Message Theme.Step Theme.Code Composer", image.Pt(640, 350), chat, false},
+	{"chat", "Chat", "Theme.Message Theme.Step Composer", image.Pt(640, 350), chat, false},
+	{"code", "Code", "Code Theme.Code Theme.CodeView", image.Pt(640, 212), codeBlock, false},
 	{"palette", "Command palette", "Palette", image.Pt(640, 400), palette, true},
 }
 
@@ -230,6 +231,7 @@ func dialog(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:chat
 var step widget.Clickable
 var box = rime.Composer{Hint: "Ask anything"}
+var sleep rime.Code
 
 func chat(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if sent, _ := box.Update(gtx); sent != "" {
@@ -244,9 +246,36 @@ func chat(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 			return th.Step(gtx, &step, "document_text", "Read 2 files", false, false)
 		}), gap,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Code(gtx, "store_test.go", "time.Sleep(3 * time.Second)")
+			sleep.SetText("time.Sleep(3 * time.Second)")
+			return th.Code(gtx, "store_test.go", &sleep)
 		}), gap,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Composer(gtx, &box) }))
+}
+
+//doc:end
+
+//doc:code
+var greet = &rime.Code{Numbers: true}
+var copyIt widget.Clickable
+
+func init() {
+	greet.SetText("func greet() string {\n\treturn \"Hello\"\n}")
+	// The colors come from your highlighter: the length and kind of each token.
+	// What has no token stays plain.
+	greet.Colors = [][]rime.CodeToken{
+		{{Len: 4, Kind: rime.CodeKeyword}, {Len: 1}, {Len: 5, Kind: rime.CodeFunction}, {Len: 3}, {Len: 6, Kind: rime.CodeType}},
+		{{Len: 1}, {Len: 6, Kind: rime.CodeKeyword}, {Len: 1}, {Len: 7, Kind: rime.CodeString}},
+	}
+}
+
+func codeBlock(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if copyIt.Clicked(gtx) {
+		greet.Copy(gtx) // the selected text, or all of it
+	}
+	// th.CodeView shows a whole file instead, over all the room there is.
+	return th.Code(gtx, "greet.go", greet, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		return th.SmallIconButton(gtx, &copyIt, "copy", "Copy", true)
+	}))
 }
 
 //doc:end
