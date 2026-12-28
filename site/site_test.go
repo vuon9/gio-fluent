@@ -98,10 +98,15 @@ func TestPictures(t *testing.T) {
 				if e.window {
 					e.draw(gtx, th)
 				} else {
-					th.PagePane(gtx)
-					layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						gtx.Constraints.Min = image.Point{}
-						return e.draw(gtx, th)
+					layout.UniformInset(20).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						th.Under(gtx)
+						th.PagePane(gtx)
+						layout.UniformInset(24).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							gtx.Constraints.Min = image.Point{}
+							return e.draw(gtx, th)
+						})
+						th.Edges(gtx, gtx.Constraints.Max)
+						return layout.Dimensions{Size: gtx.Constraints.Max}
 					})
 				}
 				th.End(gtx)

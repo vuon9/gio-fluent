@@ -22,17 +22,17 @@ type example struct {
 }
 
 var examples = []example{
-	{"buttons", "Buttons", "Theme.Button Kind", image.Pt(560, 80), buttons, false},
-	{"fields", "Text fields", "Field", image.Pt(560, 212), fields, false},
-	{"choices", "Choices", "Theme.Checkbox Theme.Switch", image.Pt(560, 116), choices, false},
-	{"menu", "Menus", "Menu Theme.Menu", image.Pt(560, 190), menu, false},
-	{"settings", "Settings", "Theme.Group Theme.Setting Theme.Item Theme.Status Theme.Heading", image.Pt(600, 238), settings, false},
-	{"list", "Lists", "Item Theme.ListItem", image.Pt(560, 148), list, false},
-	{"table", "Tables", "Table Theme.Table", image.Pt(600, 206), table, false},
-	{"alerts", "Alerts", "Alert", image.Pt(600, 158), alerts, false},
-	{"toasts", "Notifications", "Toast Theme.ToastStack", image.Pt(600, 210), toasts, true},
-	{"dialog", "Dialogs", "Dialog", image.Pt(600, 240), dialog, true},
-	{"chat", "Chat", "Theme.Message Theme.Step Theme.Code Composer", image.Pt(600, 330), chat, false},
+	{"buttons", "Buttons", "Theme.Button Kind", image.Pt(640, 120), buttons, false},
+	{"fields", "Text fields", "Field", image.Pt(640, 236), fields, false},
+	{"choices", "Choices", "Theme.Checkbox Theme.Switch", image.Pt(640, 152), choices, false},
+	{"menu", "Menus", "Menu Theme.Menu", image.Pt(640, 230), menu, false},
+	{"settings", "Settings", "Theme.Group Theme.Setting Theme.Item Theme.Status Theme.Heading", image.Pt(640, 278), settings, false},
+	{"list", "Lists", "Item Theme.ListItem", image.Pt(640, 188), list, false},
+	{"table", "Tables", "Table Theme.Table", image.Pt(640, 262), table, false},
+	{"alerts", "Alerts", "Alert", image.Pt(640, 198), alerts, false},
+	{"toasts", "Notifications", "Toast Theme.ToastStack", image.Pt(640, 210), toasts, true},
+	{"dialog", "Dialogs", "Dialog", image.Pt(640, 240), dialog, true},
+	{"chat", "Chat", "Theme.Message Theme.Step Theme.Code Composer", image.Pt(640, 350), chat, false},
 	{"palette", "Command palette", "Palette", image.Pt(640, 400), palette, true},
 }
 
