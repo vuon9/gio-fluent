@@ -24,7 +24,7 @@ mkdir -p /tmp/shots && SHOTS=/tmp/shots go test -run TestShots ./cmd/gallery   #
 cmd/gallery/web/build.sh /tmp/site                     # the web page, to serve from that folder
 ```
 
-Pull requests have no CI. A push to `main` publishes the gallery to https://vuon9.github.io/rime/.
+Pull requests have no CI. A push to `main` publishes the gallery to https://rimeui.dev/.
 
 ## Where things are
 
