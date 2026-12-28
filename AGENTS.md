@@ -9,9 +9,9 @@ rime is a set of frosted glass controls for desktop apps written in Go with Gio.
 Run these before you finish:
 
 ```bash
-gofmt -l *.go cmd site                          # must print nothing
-go vet . ./cmd/... ./site/...
-go test . ./cmd/... ./site
+gofmt -l *.go cmd site internal                 # must print nothing
+go vet . ./cmd/... ./site/... ./internal/...
+go test . ./cmd/... ./site ./internal/...
 GOOS=js GOARCH=wasm go vet ./cmd/gallery        # the web page
 (cd gio && go test ./text ./app ./gpu/headless ./widget/material)   # after a change in gio/
 ```
@@ -33,11 +33,12 @@ Pull requests have no CI. A push to `main` publishes `site/` and the gallery to 
 - **`controls.go`, `choice.go`, `field.go`, `menu.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
 - **`pane.go`, `tablook.go`, `group.go`, `item.go`, `table.go`**: title bars, tabs, settings groups and their rows, and tables.
 - **`dialog.go`, `alert.go`, `toast.go`, `palette.go`, `layer.go`**: what lies over the window.
-- **`chat.go`**: the parts of a chat.
+- **`chat.go`**: the parts of a chat. **`code.go`**: code to read, which draws its own text.
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
 - **`ease.go`**: how things glide and fade.
 - **`cmd/gallery`**: every part on its own, and the examples made of them.
 - **`site`**: rimeui.dev, with an intro, the docs, and the gallery one click away.
+- **`internal/gocode`**: colors for Go code, for the gallery only.
 - **`gio`**: our copy of Gio, a module of its own.
 
 ## How it looks

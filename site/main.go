@@ -78,6 +78,7 @@ func write(out string) error {
 var slides = []slide{
 	{"Agent chat", "agent-chat", "A chat with steps, code, and a question that waits for an answer"},
 	{"Table", "table", "A table with search, a filter, and rows to pick"},
+	{"Code", "code", "A file to read, in colors, with line numbers"},
 	{"Form", "form", "A form with fields, choices, and a menu"},
 	{"Settings", "settings", "Settings in groups, with switches, menus, and the status of each connection"},
 	{"Command palette", "command-palette", "A palette that finds a command by a part of its name"},

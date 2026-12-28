@@ -435,3 +435,23 @@ func TestIconSearch(t *testing.T) {
 		t.Fatal("chat is still there")
 	}
 }
+
+// A copy button takes all of the code, or what is selected in it.
+func TestCopyCode(t *testing.T) {
+	s := newScreen("Agent chat")
+	s.click(t, "Copy")
+	if _, got, _ := s.r.WriteClipboard(); !strings.HasPrefix(string(got), "func safeNext(") || !strings.HasSuffix(string(got), "}") {
+		t.Fatalf("copied %q", got)
+	}
+	s = newScreen("Code")
+	s.click(t, "table.go")
+	s.click(t, "package main")
+	for range 2 { // a double-click
+		s.click(t, "package main")
+	}
+	word := s.g.files[1].Selected()
+	s.click(t, "Copy")
+	if _, got, _ := s.r.WriteClipboard(); word == "" || string(got) != word {
+		t.Fatalf("copied %q, with %q selected", got, word)
+	}
+}
