@@ -24,6 +24,7 @@ type tableBench struct {
 	n       int
 	on      map[int]bool
 	clicked []int
+	asked   int // cells
 	r       input.Router
 	now     time.Time
 }
@@ -50,6 +51,7 @@ func (b *tableBench) frame() {
 	}
 	b.t.Picked = len(b.on)
 	b.th.Table(gtx, &b.t, []Column{{Title: "Name"}}, b.n, picked, func(gtx layout.Context, row, _ int) layout.Dimensions {
+		b.asked++
 		return b.th.Line(Body, b.th.Fg1, fmt.Sprint("name ", row)).Layout(gtx)
 	})
 	b.r.Frame(ops)
@@ -152,6 +154,22 @@ func TestTableBar(t *testing.T) {
 	at("the wheel over the bar", first+10, first+10)
 	if len(b.clicked) != 0 || len(b.on) != 0 {
 		t.Error("the bar pressed what is under it", b.clicked, b.on)
+	}
+}
+
+// A fling asks for the cells it stops at, not for those it passes.
+func TestTableFling(t *testing.T) {
+	b := newTableBench(50_000)
+	for _, tc := range []struct {
+		by    float32
+		first int // the row at the top after it
+	}{{420, 10}, {42_000, 1010}, {420_000, 11_010}, {-42_000, 10_010}, {-21, 10_009}, {1e6, 33_819}, {1e6, 49_990}, {-420, 49_980}, {-1e6, 26_170}, {-1e6, 2_360}, {-1e6, 0}} {
+		b.asked = 0
+		b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(200, 200), Scroll: f32.Pt(0, tc.by)})
+		b.frame()
+		if got := b.t.list.Position.First; got != tc.first || b.asked > 40 {
+			t.Errorf("scrolled by %.0f: row %d is at the top, not %d, and %d cells were asked for", tc.by, got, tc.first, b.asked)
+		}
 	}
 }
 

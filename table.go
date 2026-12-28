@@ -108,7 +108,7 @@ func (t *Table) Sorted(gtx layout.Context, cols []Column) bool {
 // picked says which rows are, and cell draws one.
 func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picked func(row int) bool, cell func(gtx layout.Context, row, col int) layout.Dimensions) layout.Dimensions {
 	t.heads = grown(t.heads, len(cols))
-	t.list.Axis = layout.Vertical
+	t.list.Axis, t.list.Even = layout.Vertical, true
 	left := 0
 	if t.Boxes {
 		left = gtx.Dp(boxWidth)

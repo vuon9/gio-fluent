@@ -694,7 +694,7 @@ func (q *pointerQueue) Deliver(handlers map[event.Tag]*handler, areaIdx int, e p
 	for idx != -1 {
 		n := &q.hitTree[idx]
 		idx = n.next
-		h, ok := handlers[n.tag]
+		h, ok := handlerFor(handlers, n.tag)
 		if !ok || !h.filter.pointer.Matches(e) {
 			continue
 		}
@@ -787,7 +787,7 @@ func (q *pointerQueue) Push(handlers map[event.Tag]*handler, state pointerState,
 func (q *pointerQueue) deliverScrollEvent(handlers map[event.Tag]*handler, evts []taggedEvent, e pointer.Event) []taggedEvent {
 	var hits []event.Tag
 	q.hitTest(e.Position, func(n *hitNode) bool {
-		if _, ok := handlers[n.tag]; ok {
+		if _, ok := handlerFor(handlers, n.tag); ok {
 			hits = addHandler(hits, n.tag)
 		}
 		return true
@@ -833,7 +833,7 @@ func (q *pointerQueue) deliverEnterLeaveEvents(handlers map[event.Tag]*handler, 
 			transSrc = &handlers[p.dataSource].filter.pointer
 		}
 		cursor = q.hitTest(e.Position, func(n *hitNode) bool {
-			h, ok := handlers[n.tag]
+			h, ok := handlerFor(handlers, n.tag)
 			if !ok {
 				return true
 			}

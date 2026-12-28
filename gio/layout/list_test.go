@@ -288,3 +288,34 @@ func TestExtraChildren(t *testing.T) {
 		t.Errorf("laid out %d of %d children", count, all)
 	}
 }
+
+// An even list that is scrolled far lays out what it stops at, not every
+// child on the way.
+func TestListEven(t *testing.T) {
+	const n, size, view = 10000, 10, 100
+	for _, even := range []bool{false, true} {
+		l := List{Axis: Vertical, Even: even}
+		laid := 0
+		var r input.Router
+		frame := func() {
+			ops := new(op.Ops)
+			l.Layout(Context{Ops: ops, Source: r.Source(), Constraints: Exact(image.Pt(20, view))}, n, func(Context, int) Dimensions {
+				laid++
+				return Dimensions{Size: image.Pt(20, size)}
+			})
+			r.Frame(ops)
+		}
+		frame()
+		for _, tc := range []struct{ by, first, offset int }{{55, 5, 5}, {50000, 5005, 5}, {-20003, 3005, 2}, {1000000, n - 10, 0}, {-1000000, 0, 0}} {
+			laid = 0
+			r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(5, 5), Scroll: f32.Pt(0, float32(tc.by))})
+			frame()
+			if p := l.Position; p.First != tc.first || p.Offset != tc.offset {
+				t.Errorf("even %v, scrolled by %d: at %d + %d, not %d + %d", even, tc.by, p.First, p.Offset, tc.first, tc.offset)
+			}
+			if even && laid > 30 {
+				t.Errorf("scrolled by %d: %d children were laid out", tc.by, laid)
+			}
+		}
+	}
+}
