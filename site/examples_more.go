@@ -401,3 +401,50 @@ func ranges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:bars
+var spending = rime.Chart{Title: "Spending by month",
+	Labels: []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun"},
+	Series: []rime.Series{{Values: []float64{820, 640, 910, 1120, 760, 980}}},
+	Format: func(v float64) string { return fmt.Sprintf("$%.0f", v) }}
+
+func bars(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return th.BarChart(gtx, &spending)
+}
+
+//doc:end
+
+//doc:lines
+var visits = rime.Chart{Title: "Visits by day",
+	Labels: []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+	Series: []rime.Series{
+		{Name: "This week", Values: []float64{210, 260, 240, 330, 410, 380, 450}},
+		{Name: "Last week", Values: []float64{180, 220, 250, 240, 290, 310, 300}},
+	}}
+
+func lines(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return th.LineChart(gtx, &visits)
+}
+
+//doc:end
+
+//doc:tree
+var folders = rime.Tree{Picked: "site/main.go", Open: map[string]bool{"site": true}, Items: []rime.TreeItem{
+	{ID: "pictures", Name: "pictures", Icon: "folder", Folder: true},
+	{ID: "site", Name: "site", Icon: "folder", End: "2", Items: []rime.TreeItem{
+		{ID: "site/main.go", Name: "main.go", Icon: "document_text"},
+		{ID: "site/style.css", Name: "style.css", Icon: "document_text"},
+	}},
+	{ID: "README.md", Name: "README.md", Icon: "document_text"},
+}}
+
+func tree(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	gtx.Constraints.Max.X = gtx.Dp(260)
+	d, changed := th.Tree(gtx, &folders)
+	if changed {
+		// show the file folders.Picked
+	}
+	return d
+}
+
+//doc:end

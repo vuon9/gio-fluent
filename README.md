@@ -12,7 +12,7 @@
 
 </div>
 
-rime is a set of UI components for desktop apps written in Go with [Gio](https://gioui.org): buttons, forms, menus, tables, dialogs, a chat, a code view, and more, in dark and light. The GPU draws it, and it stays fast with 500,000 rows in a table.
+rime is a set of UI components for desktop apps written in Go with [Gio](https://gioui.org): buttons, forms, menus, tables, charts, dialogs, a chat, a code view, and more, in dark and light. The GPU draws it, and it stays fast with 500,000 rows in a table.
 
 > [!NOTE]
 > rime is new, and tested on macOS only. Its gallery also runs in a desktop browser. It has not been tried on Windows or Linux yet.
@@ -62,7 +62,8 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 [The components page](https://rimeui.dev/docs/components/) has a picture and the code of each one.
 
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, pickers for a date, a range of dates, a time and a color, segmented switches, menus, and tabs.
-- **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, lists that scroll with a bar to drag, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick.
+- **Panes and lists:** glass panes, title bars, side column rows, trees that open, list rows with an icon and a status, lists that scroll with a bar to drag, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick, with columns to drag wider.
+- **Charts:** bars and lines, with the values under the pointer. They can move when a filter changes them.
 - **Feedback:** alerts, notifications, dialogs with one to three buttons or anything else in them, badges, meters, rings, and spinners.
 - **Chat:** messages, steps, and the box to write in.
 - **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.

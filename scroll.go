@@ -107,6 +107,15 @@ func (s *scroller) high(i int, row float64) float64 {
 	return row
 }
 
+// reveal scrolls a list whose rows are all row high, in a view high, no
+// further than it takes to show the row at.
+func reveal(p *layout.Position, at, row, high int) {
+	top := p.First*row + p.Offset
+	if y := min(max(top, (at+1)*row-high), at*row); y != top {
+		p.First, p.Offset, p.BeforeEnd = y/row, y%row, true
+	}
+}
+
 // layout draws the thumb over l, after it.
 func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, size image.Point) {
 	p := l.Position

@@ -23,6 +23,7 @@ type tableBench struct {
 	t       Table
 	n       int
 	on      map[int]bool
+	cols    []Column
 	clicked []int
 	asked   int // cells
 	r       input.Router
@@ -30,7 +31,7 @@ type tableBench struct {
 }
 
 func newTableBench(n int) *tableBench {
-	b := &tableBench{th: New(true, NewShaper(), Accent{}), t: Table{Boxes: true}, n: n, on: map[int]bool{}, now: time.Unix(1000, 0)}
+	b := &tableBench{th: New(true, NewShaper(), Accent{}), t: Table{Boxes: true}, n: n, cols: []Column{{Title: "Name"}}, on: map[int]bool{}, now: time.Unix(1000, 0)}
 	b.frame()
 	return b
 }
@@ -50,7 +51,7 @@ func (b *tableBench) frame() {
 		}
 	}
 	b.t.Picked = len(b.on)
-	b.th.Table(gtx, &b.t, []Column{{Title: "Name"}}, b.n, picked, func(gtx layout.Context, row, _ int) layout.Dimensions {
+	b.th.Table(gtx, &b.t, b.cols, b.n, picked, func(gtx layout.Context, row, _ int) layout.Dimensions {
 		b.asked++
 		return b.th.Line(Body, b.th.Fg1, fmt.Sprint("name ", row)).Layout(gtx)
 	})
@@ -170,6 +171,104 @@ func TestTableFling(t *testing.T) {
 		if got := b.t.list.Position.First; got != tc.first || b.asked > 40 {
 			t.Errorf("scrolled by %.0f: row %d is at the top, not %d, and %d cells were asked for", tc.by, got, tc.first, b.asked)
 		}
+	}
+}
+
+// The arrows go from the row that was clicked to others, and scroll to them.
+func TestTableKeys(t *testing.T) {
+	const up, down, pageUp, pageDown, home, end = key.NameUpArrow, key.NameDownArrow, key.NamePageUp, key.NamePageDown, key.NameHome, key.NameEnd
+	for _, tc := range []struct {
+		name  string
+		click float32 // where on row 2: 20 is its box
+		keys  []key.Name
+		on    int // the row with the keys at the end
+		first int // the row at the top
+	}{
+		{"down", 200, []key.Name{down}, 3, 0},
+		{"up", 200, []key.Name{up}, 1, 0},
+		{"up past the first", 200, []key.Name{up, up, up, up}, 0, 0},
+		{"down to the last in view", 200, []key.Name{down, down, down, down, down, down, down}, 9, 0},
+		{"down past the view", 200, []key.Name{down, down, down, down, down, down, down, down, down}, 11, 2},
+		{"a page", 200, []key.Name{pageDown}, 12, 3},
+		{"a page and back", 200, []key.Name{pageDown, pageDown, pageUp}, 12, 12},
+		{"the end", 200, []key.Name{end}, 49_999, 49_990},
+		{"the end and up", 200, []key.Name{end, up, down, down}, 49_999, 49_990},
+		{"the end and home", 200, []key.Name{end, home}, 0, 0},
+		{"boxes", 20, []key.Name{down, down}, 4, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newTableBench(50_000)
+			b.click(tc.click, 2, 0)
+			b.clicked, b.on = nil, map[int]bool{}
+			press := func(names ...key.Name) {
+				for _, k := range names {
+					b.r.Queue(key.Event{Name: k, State: key.Press}, key.Event{Name: k, State: key.Release})
+					b.frame()
+				}
+			}
+			press(key.NameSpace) // still the app's
+			if len(b.clicked)+len(b.on) > 0 {
+				t.Fatal("Space after a click clicked again:", b.clicked, b.on)
+			}
+			press(tc.keys...)
+			if got := b.t.list.Position.First; got != tc.first {
+				t.Errorf("row %d is at the top, not %d", got, tc.first)
+			}
+			press(key.NameSpace)
+			got := b.clicked
+			if tc.click < 42 {
+				for row := range b.on {
+					got = append(got, row)
+				}
+			}
+			if fmt.Sprint(got) != fmt.Sprint([]int{tc.on}) {
+				t.Errorf("the keys are on %v, not %d", got, tc.on)
+			}
+		})
+	}
+}
+
+// A line between two titles drags. The columns beside them stay, and those
+// with no width still grow with the window.
+func TestTableResize(t *testing.T) {
+	cols := []Column{{Title: "Name", Sort: true}, {Title: "Kind"}, {Title: "Size", Width: 80, Sort: true}, {Title: "Date", Width: 60}}
+	for _, tc := range []struct {
+		name     string
+		from, to float32
+		want     string // the widths, 400 in all
+		wider    string // in 500
+	}{
+		{"nothing", 300, 300, "130 130 80 60", "180 180 80 60"},
+		{"two that share", 130, 160, "160 100 80 60", "221 138 80 60"},
+		{"one that shares and one that does not", 260, 240, "130 110 100 60", "184 155 100 60"},
+		{"two that do not", 340, 350, "130 130 90 50", "180 180 90 50"},
+		{"held beside the line", 134, 164, "160 100 80 60", "221 138 80 60"},
+		{"too far to the right", 130, 390, "212 48 80 60", "293 66 80 60"},
+		{"too far to the left", 340, 0, "130 130 48 92", "180 180 48 92"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := newTableBench(20)
+			b.t.Boxes, b.t.Resize, b.cols = false, true, cols
+			b.frame()
+			b.send(pointer.Press, tc.from, 17, 0)
+			b.send(pointer.Move, (tc.from+tc.to)/2, 17, 0)
+			b.send(pointer.Move, tc.to, 100, 0)
+			b.send(pointer.Release, tc.to, 100, 0)
+			b.send(pointer.Move, 200, 17, 0) // no longer held
+			widths := func(w int) string {
+				gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(w, 455))}
+				return strings.Trim(fmt.Sprint(columnWidths(gtx, cols, b.t.Widths)), "[]")
+			}
+			if got := widths(400); got != tc.want {
+				t.Errorf("widths %s, not %s", got, tc.want)
+			}
+			if got := widths(500); got != tc.wider {
+				t.Errorf("in a wider window %s, not %s", got, tc.wider)
+			}
+			if b.t.Sorted(layout.Context{}, cols) {
+				t.Error("a drag sorted")
+			}
+		})
 	}
 }
 

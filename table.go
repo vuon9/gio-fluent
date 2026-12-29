@@ -4,11 +4,14 @@ import (
 	"fmt"
 	"image"
 
+	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
@@ -24,24 +27,40 @@ type Column struct {
 
 // Table keeps a table's clicks, its scroll and how it is sorted. Its rows are
 // the app's: it asks for each cell in view, so there can be many thousands.
+// The arrows, Page Up, Page Down, Home and End go to another row from the one
+// that has the keys or was clicked.
 type Table struct {
 	SortBy int
 	Desc   bool
-	Boxes  bool // a box before each row, to pick it, and one over them for all
-	Picked int  // how many of the rows are picked, for the box over them
+	Boxes  bool      // a box before each row, to pick it, and one over them for all
+	Picked int       // how many of the rows are picked, for the box over them
+	Resize bool      // the lines between the titles drag, to make a column wider and the next one narrower
+	Widths []unit.Dp // of the columns once a line was dragged, for the app to keep; nil for those of the Columns
 
 	list  widget.List
 	bar   scroller
+	high  int // of the rows in view
 	heads []widget.Clickable
+	grips []grip
 	rows  map[int]*tableRow // those in view
 	all   widget.Clickable
 	last  int // the row whose box was clicked last, from 1, for a range; 0 for none
 	n     int
+
+	at    int  // the row clicked last while the arrows start there, from 1; 0 for none
+	atBox bool // the click was on its box
 }
 
 type tableRow struct{ click, box widget.Clickable }
 
+// grip is the line at the end of a column, which drags.
+type grip struct {
+	hover, held bool
+	by          float32 // from the line to where the pointer holds it
+}
+
 const (
+	narrowest unit.Dp = 48 // a column can be dragged to
 	cellPad   unit.Dp = 12
 	rowHeight unit.Dp = 42
 	boxWidth  unit.Dp = 42
@@ -56,6 +75,7 @@ func grown(cs []widget.Clickable, n int) []widget.Clickable {
 func (t *Table) Clicked(gtx layout.Context, n int) int {
 	for i, r := range t.rows {
 		if r.click.Clicked(gtx) && i < n {
+			t.from(gtx, i, false)
 			return i
 		}
 	}
@@ -80,6 +100,7 @@ func (t *Table) Picks(gtx layout.Context, n int, picked func(row int) bool) (fro
 		if !ok || i >= n {
 			continue
 		}
+		t.from(gtx, i, true)
 		from, to, on = i, i+1, !picked(i)
 		if c.Modifiers.Contain(key.ModShift) && t.last > 0 {
 			from, to = min(i, t.last-1), max(i, t.last-1)+1
@@ -115,8 +136,9 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 	}
 	room := gtx
 	room.Constraints.Max.X -= left
-	ws := columnWidths(room, cols)
+	ws := t.widths(room, cols)
 	was := t.rows
+	t.keys(gtx, n)
 	t.rows = make(map[int]*tableRow, len(was))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -125,6 +147,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 			}
 			defer op.Offset(image.Pt(left, 0)).Push(gtx.Ops).Pop()
 			d := cells(gtx, cols, ws, 34, func(gtx layout.Context, i int) layout.Dimensions { return th.tableHead(gtx, t, cols[i], i) })
+			th.tableGrips(gtx, t, ws, d.Size.Y)
 			d.Size.X += left
 			return d
 		}),
@@ -137,6 +160,11 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 					r = new(tableRow)
 				}
 				t.rows[row] = r
+				if row == t.at-1 {
+					none := clip.Rect{}.Push(gtx.Ops) // so that it takes no clicks from the rows
+					event.Op(gtx.Ops, t)
+					none.Pop()
+				}
 				on := picked(row)
 				d := th.press(gtx, &r.click, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 					semantic.SelectedOp(on).Add(gtx.Ops)
@@ -157,8 +185,148 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 				return d
 			})
 			t.bar.layout(gtx, th, &t.list.List, n, d.Size)
+			t.high = d.Size.Y
 			return d
 		}))
+}
+
+// from lets the arrows start at a row that was clicked. The row itself does
+// not get the keys, so it shows no ring, and Space and Enter stay the app's.
+func (t *Table) from(gtx layout.Context, row int, box bool) {
+	if r := t.rows[row]; !gtx.Focused(&r.click) && !gtx.Focused(&r.box) { // a click with the keys
+		t.at, t.atBox = row+1, box
+		gtx.Execute(key.FocusCmd{Tag: t})
+	}
+}
+
+// keys moves the keys from a row to another, or from its box to another box,
+// and scrolls there.
+func (t *Table) keys(gtx layout.Context, n int) {
+	for t.at > 0 {
+		if _, ok := gtx.Event(key.FocusFilter{Target: t}); ok {
+			continue
+		}
+		if !gtx.Focused(t) {
+			t.at = 0
+		}
+		break
+	}
+	at, box, on := t.at-1, t.atBox, event.Tag(t)
+	for i, r := range t.rows {
+		if gtx.Focused(&r.click) {
+			at, box, on = i, false, &r.click
+		} else if gtx.Focused(&r.box) {
+			at, box, on = i, true, &r.box
+		}
+	}
+	if at < 0 || at >= n {
+		return
+	}
+	was, row := at, gtx.Dp(rowHeight)
+	for {
+		ev, ok := gtx.Event(rowKeys(on)...)
+		if !ok {
+			break
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+			at += map[key.Name]int{key.NameUpArrow: -1, key.NameDownArrow: 1, key.NamePageUp: -t.high / row, key.NamePageDown: t.high / row,
+				key.NameHome: -n, key.NameEnd: n}[e.Name]
+			at = min(max(at, 0), n-1)
+		}
+	}
+	if at == was {
+		return
+	}
+	reveal(&t.list.Position, at, row, t.high)
+	r := t.rows[at]
+	if r == nil { // it comes into view now
+		r = new(tableRow)
+		t.rows[at] = r
+	}
+	if on = &r.click; box {
+		on = &r.box
+	}
+	gtx.Execute(key.FocusCmd{Tag: on})
+	gtx.Event(rowKeys(on)...) // or it would miss a key pressed before the next frame
+}
+
+func rowKeys(on event.Tag) []event.Filter {
+	var fs []event.Filter
+	for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NamePageUp, key.NamePageDown, key.NameHome, key.NameEnd} {
+		fs = append(fs, key.Filter{Focus: on, Name: name})
+	}
+	return fs
+}
+
+// widths is how wide each column is, after what was dragged.
+func (t *Table) widths(gtx layout.Context, cols []Column) []int {
+	ws := columnWidths(gtx, cols, t.Widths)
+	if !t.Resize {
+		return ws
+	}
+	if len(t.grips) != len(cols)-1 {
+		t.grips = make([]grip, max(len(cols)-1, 0))
+	}
+	least, end, dragged := gtx.Dp(narrowest), 0, false
+	for i := range t.grips {
+		g := &t.grips[i]
+		end += ws[i]
+		for {
+			ev, ok := gtx.Event(pointer.Filter{Target: g, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel | pointer.Enter | pointer.Leave})
+			if !ok {
+				break
+			}
+			e, ok := ev.(pointer.Event)
+			if !ok {
+				continue
+			}
+			switch e.Kind {
+			case pointer.Enter:
+				g.hover = true
+			case pointer.Leave:
+				g.hover = false
+			case pointer.Press:
+				g.held, g.by = true, e.Position.X-float32(end)
+			case pointer.Release, pointer.Cancel:
+				g.held = false
+			case pointer.Drag:
+				if !g.held {
+					continue
+				}
+				by := int(e.Position.X-g.by) - end
+				by = min(max(by, min(least-ws[i], 0)), max(ws[i+1]-least, 0))
+				ws[i], ws[i+1], end, dragged = ws[i]+by, ws[i+1]-by, end+by, true
+			}
+		}
+	}
+	if dragged {
+		t.Widths = make([]unit.Dp, len(ws))
+		for i, w := range ws {
+			t.Widths[i] = gtx.Metric.PxToDp(w)
+		}
+	}
+	return ws
+}
+
+// tableGrips draws the lines between the titles, over them.
+func (th *Theme) tableGrips(gtx layout.Context, t *Table, ws []int, h int) {
+	if !t.Resize {
+		return
+	}
+	x, near, long, thin := 0, gtx.Dp(5), gtx.Dp(14), gtx.Dp(1)
+	for i := range t.grips {
+		g := &t.grips[i]
+		x += ws[i]
+		c := th.Stroke1
+		if g.hover || g.held {
+			c = th.Fg3
+		}
+		paint.FillShape(gtx.Ops, c, clip.Rect{Min: image.Pt(x-thin, (h-long)/2), Max: image.Pt(x, (h+long)/2)}.Op())
+		in := clip.Rect{Min: image.Pt(x-near, 0), Max: image.Pt(x+near, h)}.Push(gtx.Ops)
+		pointer.CursorColResize.Add(gtx.Ops)
+		event.Op(gtx.Ops, g)
+		in.Pop()
+	}
 }
 
 // tableBox is a box to pick with, in the middle of all the room a click on it
@@ -202,18 +370,28 @@ func (th *Theme) tableHead(gtx layout.Context, t *Table, col Column, i int) layo
 	})
 }
 
-func columnWidths(gtx layout.Context, cols []Column) []int {
-	ws, left, share := make([]int, len(cols)), gtx.Constraints.Max.X, 0
-	for i, c := range cols {
-		ws[i] = gtx.Dp(c.Width)
-		left -= ws[i]
-		if c.Width == 0 {
-			share++
-		}
+// columnWidths is how wide each column is. dragged are the widths a person
+// gave them, or nil: columns with no Width of their own then share what is
+// left as they did, so they still grow with the window.
+func columnWidths(gtx layout.Context, cols []Column, dragged []unit.Dp) []int {
+	ws, left, share := make([]int, len(cols)), gtx.Constraints.Max.X, float64(0)
+	part := func(i int) float64 { return 1 }
+	if len(dragged) == len(cols) {
+		part = func(i int) float64 { return max(float64(dragged[i]), 1) }
 	}
 	for i, c := range cols {
 		if c.Width == 0 {
-			ws[i] = max(left/share, 0)
+			share += part(i)
+			continue
+		}
+		if ws[i] = gtx.Dp(c.Width); len(dragged) == len(cols) {
+			ws[i] = gtx.Dp(dragged[i])
+		}
+		left -= ws[i]
+	}
+	for i, c := range cols {
+		if c.Width == 0 {
+			ws[i] = max(int(float64(left)*part(i)/share+.01), 0) // .01: a drag moves no other line by rounding
 		}
 	}
 	return ws

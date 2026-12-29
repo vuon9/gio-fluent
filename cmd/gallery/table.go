@@ -62,7 +62,7 @@ const manyRuns = 500_000
 
 func newRuns() runs {
 	r := runs{picked: make([]bool, manyRuns), search: rime.Field{Hint: "Search tasks", Icon: "search"}}
-	r.table.SortBy, r.table.Desc, r.table.Boxes = 2, true, true
+	r.table.SortBy, r.table.Desc, r.table.Boxes, r.table.Resize = 2, true, true, true
 	r.all = append(make([]job, 0, manyRuns), []job{
 		{task: "Fix the sign-in redirect", status: "Running", day: "Today, 09:41", secs: 252, cents: 41},
 		{task: "Speed up the search page", status: "Done", day: "Today, 09:12", secs: 734, cents: 128},

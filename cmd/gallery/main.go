@@ -108,6 +108,8 @@ type gallery struct {
 	body       layout.Widget // what is in it
 	iconSearch rime.Field
 	rename     rime.Field
+	charts     []*rime.Chart
+	filters    [2]int // what is picked over the first two charts
 
 	parts    parts
 	alerts   []*rime.Alert
@@ -133,6 +135,7 @@ func newGallery() *gallery {
 		menus:      map[string]*rime.Menu{},
 		parts:      newParts(),
 		alerts:     newAlerts(),
+		charts:     newCharts(),
 		links:      newLinks(),
 		agent:      newAgent(),
 		form:       newForm(),
@@ -248,7 +251,7 @@ func (g *gallery) askWith(d rime.Dialog, body layout.Widget, then, other func())
 
 func (g *gallery) pages() []page {
 	return []page{
-		{"Controls", "wrench", g.controls}, {"Feedback", "alert", g.feedbackPage}, {"Icons", "sparkle", g.iconPage},
+		{"Controls", "wrench", g.controls}, {"Feedback", "alert", g.feedbackPage}, {"Charts", "data_bar_vertical", g.chartPage}, {"Icons", "sparkle", g.iconPage},
 		{"Agent chat", "chat", g.agentPage}, {"Form", "document_edit", g.formPage},
 		{"Table", "task_list_ltr", g.runsPage}, {"Code", "document_text", g.codePage}, {"Command palette", "search", g.palettePage}, {"Settings", "settings", g.settingsPage},
 	}
