@@ -51,6 +51,8 @@ var groups = []group{
 		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
 		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row Scroll", size: image.Pt(640, 224), draw: list},
 		{id: "table", title: "Tables", names: "Table Table.Picks Theme.Table", size: image.Pt(640, 262), draw: table},
+		{id: "bars", title: "Charts", names: "Chart Series Theme.BarChart", size: image.Pt(640, 270), draw: bars, hover: image.Pt(300, 120)},
+		{id: "lines", names: "Theme.LineChart", size: image.Pt(640, 270), draw: lines, hover: image.Pt(420, 120)},
 	}},
 	{"feedback", "Feedback", []example{
 		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},

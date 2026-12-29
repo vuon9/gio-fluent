@@ -401,3 +401,29 @@ func ranges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:bars
+var spending = rime.Chart{Title: "Spending by month",
+	Labels: []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun"},
+	Series: []rime.Series{{Values: []float64{820, 640, 910, 1120, 760, 980}}},
+	Format: func(v float64) string { return fmt.Sprintf("$%.0f", v) }}
+
+func bars(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return th.BarChart(gtx, &spending)
+}
+
+//doc:end
+
+//doc:lines
+var visits = rime.Chart{Title: "Visits by day",
+	Labels: []string{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"},
+	Series: []rime.Series{
+		{Name: "This week", Values: []float64{210, 260, 240, 330, 410, 380, 450}},
+		{Name: "Last week", Values: []float64{180, 220, 250, 240, 290, 310, 300}},
+	}}
+
+func lines(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return th.LineChart(gtx, &visits)
+}
+
+//doc:end
