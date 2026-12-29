@@ -26,6 +26,7 @@ type Field struct {
 	Lines            int    // the height of a field for more than one line of text, 0 for one line
 	MaxLines         int    // it grows with the text from Lines to this
 	Small            bool   // SmallHeight high, for slim bars and rows; only without Lines
+	Mono             bool   // what is typed is in the theme's font for code: JSON, a key, a path
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
 }
 
@@ -107,7 +108,11 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 						line := gtx.Sp(Body) * 5 / 4
 						gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = line*f.Lines, line*max(f.Lines, f.MaxLines)
 					}
-					return th.Editor(&f.Editor, f.Hint).Layout(gtx)
+					e := th.Editor(&f.Editor, f.Hint)
+					if f.Mono {
+						e.Font = th.Mono
+					}
+					return e.Layout(gtx)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if f.Note == "" {

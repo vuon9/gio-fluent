@@ -43,7 +43,7 @@ type session struct {
 	at    time.Time // when its next part does
 	yes   widget.Clickable
 	no    widget.Clickable
-	list  widget.List
+	list  rime.Scroll
 	copy  widget.Clickable
 }
 
@@ -56,7 +56,7 @@ type agent struct {
 
 func newSession(name string, turns ...*turn) *session {
 	s := &session{name: name, turns: turns}
-	s.list.Axis, s.list.ScrollToEnd = layout.Vertical, true
+	s.list.ScrollToEnd = true
 	return s
 }
 

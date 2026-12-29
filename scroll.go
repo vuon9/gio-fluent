@@ -19,6 +19,7 @@ type scroller struct {
 	grab  float32     // where in the thumb the pointer holds it
 	held  bool
 	hover bool
+	tall  []int // 1 more than how high each row is, 0 for one not seen yet; nil when all are alike
 }
 
 const scrollerWidth unit.Dp = 12 // what takes the pointer; the thumb is thinner
@@ -43,6 +44,7 @@ func (s *scroller) update(gtx layout.Context, l *layout.List, n int) {
 			s.hover = false
 		case pointer.Scroll:
 			l.Position.Offset += int(e.Scroll.Y)
+			l.Position.BeforeEnd = true
 		case pointer.Release, pointer.Cancel:
 			s.held = false
 		case pointer.Press:
@@ -67,32 +69,101 @@ func (s *scroller) to(l *layout.List, n int, y float32) {
 		l.Position = layout.Position{First: n, Length: l.Position.Length}
 		return
 	}
-	row := float64(l.Position.Length) / float64(n)
-	at := float64(s.y) / float64(free) * float64(l.Position.Length-s.size.Y)
-	first := int(at / row)
-	l.Position = layout.Position{First: first, Offset: int(at - float64(first)*row), Length: l.Position.Length}
+	long, row := s.length(l, n)
+	at := float64(s.y) / float64(free) * (long - float64(s.size.Y))
+	first := 0
+	if s.tall == nil {
+		first = int(at / row)
+		at -= float64(first) * row
+	} else {
+		for ; first < n-1 && at >= s.high(first, row); first++ {
+			at -= s.high(first, row)
+		}
+	}
+	l.Position = layout.Position{BeforeEnd: true, First: first, Offset: int(at), Length: l.Position.Length}
+}
+
+// length is how long all n rows are, and how high one is that was not seen
+// yet: as high as the others on average.
+func (s *scroller) length(l *layout.List, n int) (long, row float64) {
+	if s.tall == nil {
+		return float64(l.Position.Length), float64(l.Position.Length) / float64(n)
+	}
+	seen := 0
+	for _, h := range s.tall {
+		if h > 0 {
+			long += float64(h - 1)
+			seen++
+		}
+	}
+	row = long / float64(max(seen, 1))
+	return long + row*float64(n-seen), row
+}
+
+func (s *scroller) high(i int, row float64) float64 {
+	if s.tall[i] > 0 {
+		return float64(s.tall[i] - 1)
+	}
+	return row
 }
 
 // layout draws the thumb over l, after it.
 func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, size image.Point) {
 	p := l.Position
-	if n == 0 || p.Length <= size.Y {
+	long, row := s.length(l, n)
+	if n == 0 || long <= float64(size.Y) {
 		s.held = false
 		return
 	}
 	s.size = size
-	s.h = min(max(size.Y*size.Y/p.Length, gtx.Dp(28)), size.Y)
+	s.h = min(max(int(float64(size.Y*size.Y)/long), gtx.Dp(28)), size.Y)
 	if !s.held { // a held one stays at the pointer: the length of a list is a guess that changes
-		at := float64(p.First)*float64(p.Length)/float64(n) + float64(p.Offset)
-		s.y = min(max(int(at/float64(p.Length-size.Y)*float64(size.Y-s.h)), 0), size.Y-s.h)
+		at := float64(p.Offset)
+		if s.tall == nil {
+			at += float64(p.First) * row
+		} else {
+			for i := range p.First {
+				at += s.high(i, row)
+			}
+		}
+		s.y = min(max(int(at/(long-float64(size.Y))*float64(size.Y-s.h)), 0), size.Y-s.h)
 	}
 	c := th.Stroke1
 	if s.hover || s.held {
 		c = th.Fg3
 	}
-	w, r := gtx.Dp(5), size.X-gtx.Dp(1)
-	paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(r-w, s.y, r, s.y+s.h), w/2))
+	w, gap := gtx.Dp(5), gtx.Dp(2) // off the edges of the pane it is in
+	paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(size.X-gap-w, s.y+gap, size.X-gap, s.y+s.h-gap), w/2))
 	defer clip.Rect{Min: image.Pt(size.X-gtx.Dp(scrollerWidth), 0), Max: size}.Push(gtx.Ops).Pop()
 	pointer.CursorDefault.Add(gtx.Ops)
 	event.Op(gtx.Ops, s)
+}
+
+// Scroll is a list of rows of any height that scrolls, with a bar at its right
+// edge to drag. The app keeps one for each list or page. Position is where it
+// is scrolled to, and ScrollToEnd keeps it at its end, as in a chat. With very
+// many rows of one height, set Even.
+type Scroll struct {
+	layout.List
+	bar scroller
+}
+
+// Scroll lays out n rows, and asks row only for those in view.
+func (th *Theme) Scroll(gtx layout.Context, s *Scroll, n int, row layout.ListElement) layout.Dimensions {
+	s.Axis = layout.Vertical
+	if s.Even {
+		s.bar.tall = nil
+	} else {
+		s.bar.tall = append(s.bar.tall, make([]int, max(n-len(s.bar.tall), 0))...)[:n]
+	}
+	s.bar.update(gtx, &s.List, n)
+	d := s.List.Layout(gtx, n, func(gtx layout.Context, i int) layout.Dimensions {
+		d := row(gtx, i)
+		if !s.Even {
+			s.bar.tall[i] = 1 + d.Size.Y + s.Gap
+		}
+		return d
+	})
+	s.bar.layout(gtx, th, &s.List, n, d.Size)
+	return d
 }

@@ -16,7 +16,6 @@ import (
 	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	"gioui.org/widget/material"
 
 	"github.com/vuon9/rime"
 )
@@ -97,8 +96,7 @@ type gallery struct {
 	page   int
 
 	btns       map[string]*widget.Clickable
-	lists      map[string]*widget.List
-	scroll     *material.Theme // for the scrollbars only
+	lists      map[string]*rime.Scroll
 	on         map[string]bool
 	picked     map[string]int
 	menus      map[string]*rime.Menu
@@ -129,8 +127,7 @@ func newGallery() *gallery {
 		shaper:     newShaper(),
 		look:       look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
 		btns:       map[string]*widget.Clickable{},
-		lists:      map[string]*widget.List{},
-		scroll:     material.NewTheme(),
+		lists:      map[string]*rime.Scroll{},
 		on:         map[string]bool{"switch on": true, "toggle on": true, "check on": true, "notify": true, "thinking": true},
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
@@ -172,20 +169,17 @@ func (g *gallery) menu(key string) *rime.Menu {
 	return g.menus[key]
 }
 
-func (g *gallery) list(key string) *widget.List {
+func (g *gallery) list(key string) *rime.Scroll {
 	if g.lists[key] == nil {
-		g.lists[key] = &widget.List{List: layout.List{Axis: layout.Vertical}}
+		g.lists[key] = new(rime.Scroll)
 	}
 	return g.lists[key]
 }
 
 // scrolled lays out a page that scrolls, its rows no wider than wide and in
 // the middle of the pane.
-func (g *gallery) scrolled(gtx layout.Context, l *widget.List, wide unit.Dp, n int, row layout.ListElement) layout.Dimensions {
-	list := material.List(g.scroll, l)
-	list.AnchorStrategy = material.Overlay
-	list.Indicator.Color, list.Indicator.HoverColor = g.th.Pressed, g.th.Fg3
-	return list.Layout(gtx, n, func(gtx layout.Context, i int) layout.Dimensions {
+func (g *gallery) scrolled(gtx layout.Context, l *rime.Scroll, wide unit.Dp, n int, row layout.ListElement) layout.Dimensions {
+	return g.th.Scroll(gtx, l, n, func(gtx layout.Context, i int) layout.Dimensions {
 		side := max((gtx.Constraints.Max.X-gtx.Dp(wide))/2, gtx.Dp(24))
 		at := op.Offset(image.Pt(side, 0)).Push(gtx.Ops)
 		full := gtx.Constraints.Max.X
