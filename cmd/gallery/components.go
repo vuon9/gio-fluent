@@ -23,7 +23,7 @@ type parts struct {
 	names       []string // the tabs
 	slider      widget.Float
 	field, bad  rime.Field
-	many        rime.Field
+	many, mono  rime.Field
 	grow, small rime.Field
 	steps       int
 	radio       int
@@ -44,9 +44,10 @@ var swatches = []color.NRGBA{
 }
 
 func newParts() parts {
-	return parts{names: []string{"Files", "Changes", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
+	p := parts{names: []string{"Files", "Changes", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:  rime.Field{Hint: "A few lines", Lines: 2},
+		mono:  rime.Field{Lines: 3, Mono: true},
 		grow:  rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
 		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
 		clock: rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
@@ -59,6 +60,8 @@ func newParts() parts {
 		accent: rime.ColorPicker{Title: "Accent", Value: swatches[5]},
 		marker: rime.ColorPicker{Title: "Marker", Value: color.NRGBA{R: 0xe8, G: 0xc2, B: 0x2c, A: 0x80}, Mode: rime.ColorRGB, Opacity: true, Swatches: swatches, Saves: true},
 		label:  rime.ColorPicker{Title: "Label", Value: swatches[3], Swatches: swatches, Basic: true}}
+	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
+	return p
 }
 
 // row is one line of the page: a control's name, as in the code, and the
@@ -160,6 +163,7 @@ func (g *gallery) fields() []row {
 	return []row{
 		{name: "Field", states: []layout.Widget{field(&p.field), field(&p.bad)}, line: layout.Baseline},
 		{name: "Field, Lines", states: []layout.Widget{field(&p.many)}},
+		{name: "Field, Mono", states: []layout.Widget{field(&p.mono)}},
 		{name: "Field, MaxLines", states: []layout.Widget{field(&p.grow)}},
 		{name: "Field, Small", states: []layout.Widget{field(&p.small)}},
 		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
