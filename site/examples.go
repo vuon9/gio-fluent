@@ -58,7 +58,7 @@ var groups = []group{
 		{id: "dialog", title: "Dialogs", names: "Dialog", size: image.Pt(640, 240), draw: dialog, window: true},
 		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
 		{id: "tips", title: "Tooltips", names: "Theme.Tip Theme.TipAbove Theme.Popup", size: image.Pt(640, 190), draw: tips, hover: image.Pt(270, 60)},
-		{id: "progress", title: "Progress", names: "Theme.Meter Theme.Ring Theme.Spinner", size: image.Pt(640, 158), draw: progress},
+		{id: "progress", title: "Progress", names: "Theme.Meter Theme.Ring Theme.RingIn Theme.Spinner", size: image.Pt(640, 158), draw: progress},
 		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Status", size: image.Pt(640, 146), draw: badges},
 	}},
 	{"content", "Content", []example{

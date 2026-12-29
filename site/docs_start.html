@@ -1,13 +1,17 @@
 {{define "start"}}	<h2 id="add">Add it to an app</h2>
 	<p>rime is new, and tested on macOS only: see <a target="_blank" href="https://github.com/vuon9/rime#what-to-know-before-you-use-it">what to know before you use it</a>. You need Go 1.26 or later, and what <a target="_blank" href="https://gioui.org/doc/install">Gio needs on your system</a>.</p>
 	<ol>
+		<li>In a new, empty folder, make a module first. An app that has a <code>go.mod</code> skips this.
+<pre><code>go mod init myapp</code></pre></li>
 		<li>Point your module at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
 <pre><code>go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main</code></pre></li>
 		<li>Add rime.
-<pre><code>go get github.com/vuon9/rime@main
-go mod tidy</code></pre></li>
+<pre><code>go get github.com/vuon9/rime@main</code></pre></li>
+		<li>Write code that uses rime, such as <a href="#first">a first window</a> saved as <code>main.go</code>, and only then tidy and run. Before any code uses rime, <code>go mod tidy</code> takes it out of <code>go.mod</code> again.
+<pre><code>go mod tidy
+go run .</code></pre></li>
 	</ol>
-	<p><code>go mod tidy</code> replaces <code>main</code> with a fixed version. Your app stays on it until you run both steps again.</p>
+	<p>Go replaces <code>main</code> with a fixed version. To move to a newer one, run steps 2 and 3 again, then <code>go mod tidy</code>.</p>
 
 	<h2 id="agent">Let your agent do it</h2>
 	<p>Feeling lazy? Give this to your coding agent, in the folder of your app.</p>
@@ -25,7 +29,7 @@ When you are done, build the app, run it, and tell me what you changed.</code></
 	</div>
 
 	<h2 id="first">A first window</h2>
-	<p>A field and a button on a glass pane. Save it as <code>main.go</code>, and start it with <code>go run .</code></p>
+	<p>A field and a button on a glass pane. Save it as <code>main.go</code>, then run <code>go mod tidy</code> and <code>go run .</code></p>
 	<pre><code>{{code .First}}</code></pre>
 
 	<h2 id="how">How it works</h2>

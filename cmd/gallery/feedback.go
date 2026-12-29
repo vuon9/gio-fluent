@@ -129,6 +129,8 @@ func (g *gallery) status() []row {
 		{name: "Ring", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .4) },
 			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .9) },
+			func(gtx layout.Context) layout.Dimensions { return th.RingIn(gtx, 20, .9, th.BrandFg) },
+			func(gtx layout.Context) layout.Dimensions { return th.RingIn(gtx, 96, .9, th.BrandFg) },
 		}},
 		{name: "Spinner", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }}},
 	}
