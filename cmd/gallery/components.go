@@ -34,6 +34,7 @@ type parts struct {
 	accent      rime.ColorPicker   // opened by a button, as the two after it
 	marker      rime.ColorPicker
 	label       rime.ColorPicker
+	tree        rime.Tree
 }
 
 // swatches are the colors to pick with a click.
@@ -60,6 +61,14 @@ func newParts() parts {
 		accent: rime.ColorPicker{Title: "Accent", Value: swatches[5]},
 		marker: rime.ColorPicker{Title: "Marker", Value: color.NRGBA{R: 0xe8, G: 0xc2, B: 0x2c, A: 0x80}, Mode: rime.ColorRGB, Opacity: true, Swatches: swatches, Saves: true},
 		label:  rime.ColorPicker{Title: "Label", Value: swatches[3], Swatches: swatches, Basic: true}}
+	p.tree = rime.Tree{Picked: "site/main.go", Open: map[string]bool{"site": true}, Items: []rime.TreeItem{
+		{ID: "site", Name: "site", Icon: "folder", End: "4", Items: []rime.TreeItem{
+			{ID: "site/pages", Name: "pages", Icon: "folder", End: "2", Items: []rime.TreeItem{
+				{ID: "site/pages/home.html", Name: "home.html", Icon: "document"}, {ID: "site/pages/about.html", Name: "about.html", Icon: "document"}}},
+			{ID: "site/drafts", Name: "drafts", Icon: "folder", Folder: true},
+			{ID: "site/main.go", Name: "main.go", Icon: "document_text"},
+			{ID: "site/a-file-with-a-very-long-name-that-does-not-fit.txt", Name: "a-file-with-a-very-long-name-that-does-not-fit.txt", Icon: "document"}}},
+		{ID: "README.md", Name: "README.md", Icon: "document_text"}}}
 	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
 	return p
 }
@@ -393,6 +402,10 @@ func (g *gallery) panes() []row {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 		})}},
 		{name: "ListItem", states: []layout.Widget{wide(340, g.listItems)}},
+		{name: "Tree", states: []layout.Widget{wide(340, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.Tree(gtx, &g.parts.tree)
+			return d
+		})}},
 		{name: "Section", states: []layout.Widget{wide(300, func(gtx layout.Context) layout.Dimensions {
 			if g.btn("section").Clicked(gtx) {
 				g.on["folded"] = !g.on["folded"]

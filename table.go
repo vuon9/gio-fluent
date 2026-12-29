@@ -237,11 +237,7 @@ func (t *Table) keys(gtx layout.Context, n int) {
 	if at == was {
 		return
 	}
-	p := &t.list.Position
-	top := p.First*row + p.Offset
-	if y := min(max(top, (at+1)*row-t.high), at*row); y != top {
-		p.First, p.Offset, p.BeforeEnd = y/row, y%row, true
-	}
+	reveal(&t.list.Position, at, row, t.high)
 	r := t.rows[at]
 	if r == nil { // it comes into view now
 		r = new(tableRow)

@@ -62,7 +62,7 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 [The components page](https://rimeui.dev/docs/components/) has a picture and the code of each one.
 
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, pickers for a date, a range of dates, a time and a color, segmented switches, menus, and tabs.
-- **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, lists that scroll with a bar to drag, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick, with columns to drag wider.
+- **Panes and lists:** glass panes, title bars, side column rows, trees that open, list rows with an icon and a status, lists that scroll with a bar to drag, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick, with columns to drag wider.
 - **Charts:** bars and lines, with the values under the pointer.
 - **Feedback:** alerts, notifications, dialogs with one to three buttons or anything else in them, badges, meters, rings, and spinners.
 - **Chat:** messages, steps, and the box to write in.
