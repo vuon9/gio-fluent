@@ -271,7 +271,7 @@ func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:table
-var runs = rime.Table{Boxes: true, Picked: 1}
+var runs = rime.Table{Boxes: true, Picked: 1, Resize: true}
 var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Width: 90, End: true, Sort: true}}
 var tasks = [][]string{{"Fix the sign-in", "4:12"}, {"Write the notes", "1:35"}, {"Sort the list", "2:22"}}
 var pickedTasks = map[string]bool{"Write the notes": true}
