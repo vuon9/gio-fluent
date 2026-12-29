@@ -17,6 +17,7 @@ import (
 	"gioui.org/gpu/headless"
 	"gioui.org/io/event"
 	"gioui.org/io/input"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -241,6 +242,11 @@ func TestPictures(t *testing.T) {
 				th.End(gtx)
 				r.Frame(ops)
 				r.Queue(over...)
+				if e.click && i == 0 {
+					for _, k := range []pointer.Kind{pointer.Press, pointer.Release} {
+						r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: layout.FPt(e.hover.Mul(scale))})
+					}
+				}
 			}
 			img := image.NewRGBA(image.Rectangle{Max: size})
 			if err := w.Frame(ops); err != nil {
@@ -250,6 +256,10 @@ func TestPictures(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.Release()
+			if e.click { // closed again for the next picture
+				r.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+				e.draw(layout.Context{Ops: new(op.Ops), Source: r.Source()}, th)
+			}
 			name := e.id + "-light.png"
 			if dark {
 				name = e.id + "-dark.png"
