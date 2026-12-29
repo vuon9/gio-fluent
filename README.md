@@ -22,15 +22,15 @@ rime is a set of UI components for desktop apps written in Go with [Gio](https:/
 All of these are pages of [the gallery](https://rimeui.dev/gallery/). Click a picture to see its code.
 
 <table>
-<tr>
+<tr valign="top">
 <td width="50%"><a href="cmd/gallery/agent.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-agent-chat-light.webp"><img src="site/pictures/page-agent-chat-dark.webp" alt="A chat with steps, code, and a question that waits for an answer"></picture></a><br><b>Agent chat</b><br>Sessions beside a conversation, and a question before a command runs.</td>
 <td width="50%"><a href="cmd/gallery/table.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-table-light.webp"><img src="site/pictures/page-table-dark.webp" alt="A table of 50,000 rows with search, a filter, and a box to pick each row"></picture></a><br><b>Table</b><br>50,000 rows to search, filter, sort, and pick.</td>
 </tr>
-<tr>
+<tr valign="top">
 <td><a href="cmd/gallery/code.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-code-light.webp"><img src="site/pictures/page-code-dark.webp" alt="A file to read, in colors, with line numbers"></picture></a><br><b>Code viewer</b><br>A file in colors, to select and copy.</td>
 <td><a href="cmd/gallery/form.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-form-light.webp"><img src="site/pictures/page-form-dark.webp" alt="A form with fields, choices, and a menu"></picture></a><br><b>Form</b><br>Fields that say what is wrong with them.</td>
 </tr>
-<tr>
+<tr valign="top">
 <td><a href="cmd/gallery/settings.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-settings-light.webp"><img src="site/pictures/page-settings-dark.webp" alt="Settings in groups, with switches, menus, and the status of each connection"></picture></a><br><b>Settings</b><br>Groups of rows, with connections that open.</td>
 <td><a href="cmd/gallery/palette.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-command-palette-light.webp"><img src="site/pictures/page-command-palette-dark.webp" alt="A palette that finds a command by a part of its name"></picture></a><br><b>Command palette</b><br>Every command of an app, one shortcut away.</td>
 </tr>
