@@ -41,14 +41,21 @@ All of these are pages of [the gallery](https://rimeui.dev/gallery/). Click a pi
 You need Go 1.26 or later, and what [Gio needs on your system](https://gioui.org/doc/install).
 
 ```bash
+go mod init myapp   # only in a new, empty folder
 go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main
 go get github.com/vuon9/rime@main
-go mod tidy
 ```
 
-The first line points your app at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
+The `replace` points your app at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
 
-Next, show [a first window](https://rimeui.dev/docs/#first), or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a prompt that is ready to copy.
+Next, save [a first window](https://rimeui.dev/docs/#first) as `main.go`, and only then tidy and run. Before any code uses rime, `go mod tidy` takes it out of `go.mod` again.
+
+```bash
+go mod tidy
+go run .
+```
+
+Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a prompt that is ready to copy.
 
 ## What is in it
 
@@ -56,7 +63,7 @@ Next, show [a first window](https://rimeui.dev/docs/#first), or [give the work t
 
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, pickers for a date, a range of dates, a time and a color, segmented switches, menus, and tabs.
 - **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick.
-- **Feedback:** alerts, notifications, dialogs with one to three buttons or anything else in them, badges, meters, and spinners.
+- **Feedback:** alerts, notifications, dialogs with one to three buttons or anything else in them, badges, meters, rings, and spinners.
 - **Chat:** messages, steps, and the box to write in.
 - **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.
 - **Command palette:** find a command by typing a part of its name.
