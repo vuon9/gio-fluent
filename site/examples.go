@@ -36,6 +36,7 @@ var groups = []group{
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.Radio Theme.Switch Theme.Check", size: image.Pt(640, 244), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider Theme.Stepper", size: image.Pt(640, 168), draw: values},
+		{id: "colors", title: "Colors", names: "ColorPicker Theme.ColorPicker Theme.ColorButton ColorMode", size: image.Pt(640, 472), draw: colors},
 		{id: "menu", title: "Menus", names: "Menu Theme.Menu Theme.IconMenu ContextMenu Theme.Context Theme.BarMenu Theme.BarItem", size: image.Pt(640, 230), draw: menu},
 		{id: "palette", title: "Command palette", names: "Palette", size: image.Pt(640, 400), draw: palette, window: true},
 	}},

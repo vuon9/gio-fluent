@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -131,6 +132,20 @@ func values(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Stepper(gtx, &less, &plus, fmt.Sprint(copies), "copies")
 		})
+}
+
+//doc:end
+
+//doc:colors
+var brand = rime.ColorPicker{Title: "Brand", Value: color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 255}}
+var note = rime.ColorPicker{Value: color.NRGBA{R: 0x2a, G: 0x9d, B: 0xa8, A: 204}, Mode: rime.ColorRGB,
+	Opacity: true, Saves: true, Saved: []color.NRGBA{{R: 0xd1, G: 0x34, B: 0x38, A: 255}, {R: 0xe8, G: 0xc2, B: 0x2c, A: 255}}}
+
+func colors(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	// brand.Value and note.Value are the colors, and note.Saved is for the app to keep.
+	return layout.Flex{Gap: gtx.Dp(40)}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ColorPicker(gtx, &note) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &brand) }))
 }
 
 //doc:end

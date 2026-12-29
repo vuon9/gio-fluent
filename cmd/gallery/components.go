@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"time"
@@ -26,6 +27,17 @@ type parts struct {
 	grow, small rime.Field
 	steps       int
 	radio       int
+	color       rime.ColorPicker // in the page
+	accent      rime.ColorPicker // opened by a button, as the two after it
+	marker      rime.ColorPicker
+	label       rime.ColorPicker
+}
+
+// swatches are the colors to pick with a click.
+var swatches = []color.NRGBA{
+	{R: 0xd1, G: 0x34, B: 0x38, A: 0xff}, {R: 0xe0, G: 0x7b, B: 0x1a, A: 0xff}, {R: 0xe8, G: 0xc2, B: 0x2c, A: 0xff},
+	{R: 0x18, G: 0x7a, B: 0x49, A: 0xff}, {R: 0x2a, G: 0x9d, B: 0xa8, A: 0xff}, {R: 0x3a, G: 0x63, B: 0xd8, A: 0xff},
+	{R: 0x6b, G: 0x4f, B: 0xc8, A: 0xff}, {R: 0xb5, G: 0x37, B: 0x63, A: 0xff}, {R: 0x6e, G: 0x6e, B: 0x78, A: 0xff},
 }
 
 func newParts() parts {
@@ -33,7 +45,12 @@ func newParts() parts {
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:  rime.Field{Hint: "A few lines", Lines: 2},
 		grow:  rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
-		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true}}
+		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
+		color: rime.ColorPicker{Value: swatches[4], Mode: rime.ColorHSL, Opacity: true, Swatches: swatches, Saves: true,
+			Saved: []color.NRGBA{{R: 0xf4, G: 0xb8, B: 0xa0, A: 0xff}, {R: 0x3a, G: 0x63, B: 0xd8, A: 0x66}}},
+		accent: rime.ColorPicker{Title: "Accent", Value: swatches[5]},
+		marker: rime.ColorPicker{Title: "Marker", Value: color.NRGBA{R: 0xe8, G: 0xc2, B: 0x2c, A: 0x80}, Mode: rime.ColorRGB, Opacity: true, Swatches: swatches, Saves: true},
+		label:  rime.ColorPicker{Title: "Label", Value: swatches[3], Swatches: swatches, Basic: true}}
 }
 
 // row is one line of the page: a control's name, as in the code, and the
@@ -133,6 +150,14 @@ func (g *gallery) fields() []row {
 				p.steps++
 			}
 			return th.Stepper(gtx, g.btn("step less"), g.btn("step more"), fmt.Sprint(p.steps), "steps")
+		}}},
+		{name: "ColorButton", states: []layout.Widget{
+			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.accent) },
+			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.marker) },
+			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.label) },
+		}},
+		{name: "ColorPicker", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			return th.Card(gtx, func(gtx layout.Context) layout.Dimensions { return th.ColorPicker(gtx, &p.color) })
 		}}},
 	}
 }
