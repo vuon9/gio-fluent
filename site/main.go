@@ -56,6 +56,12 @@ func write(out string) error {
 	if err := put(out, "rime.svg", logo); err != nil {
 		return err
 	}
+	if err := put(out, "robots.txt", []byte("User-agent: *\nAllow: /\n\nSitemap: "+address+"sitemap.xml\n")); err != nil {
+		return err
+	}
+	if err := put(out, "sitemap.xml", []byte(sitemap())); err != nil {
+		return err
+	}
 	for _, dir := range []string{"style.css", "analytics.js", "pictures"} {
 		err := fs.WalkDir(root, "site/"+dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
@@ -72,6 +78,19 @@ func write(out string) error {
 		}
 	}
 	return nil
+}
+
+const address = "https://rimeui.dev/"
+
+// sitemap lists the pages and the gallery for search engines.
+func sitemap() string {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
+	for _, p := range pages {
+		b.WriteString("\t<url><loc>" + address + p.path + "</loc></url>\n")
+	}
+	b.WriteString("\t<url><loc>" + address + "gallery/</loc></url>\n</urlset>\n")
+	return b.String()
 }
 
 var pages = []struct{ path, file, name, title, about string }{
