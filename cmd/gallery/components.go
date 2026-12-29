@@ -26,6 +26,9 @@ type parts struct {
 	grow, small rime.Field
 	steps       int
 	radio       int
+	clock       rime.TimePicker
+	days        [2]rime.DatePicker // a day alone, and with a time
+	ranges      [2]rime.DateRange  // the same
 }
 
 func newParts() parts {
@@ -33,7 +36,12 @@ func newParts() parts {
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:  rime.Field{Hint: "A few lines", Lines: 2},
 		grow:  rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
-		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true}}
+		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
+		clock: rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
+		days: [2]rime.DatePicker{{Title: "Due date"},
+			{Title: "Reminder", WithTime: true, Value: time.Date(2027, 3, 12, 14, 0, 0, 0, time.Local)}},
+		ranges: [2]rime.DateRange{{Title: "Holiday", Hint: "Any time"},
+			{Title: "Booking", WithTime: true, From: time.Date(2027, 3, 9, 9, 0, 0, 0, time.Local), To: time.Date(2027, 3, 18, 17, 30, 0, 0, time.Local)}}}
 }
 
 // row is one line of the page: a control's name, as in the code, and the
@@ -120,6 +128,18 @@ func (g *gallery) fields() []row {
 			return th.Field(gtx, f)
 		}
 	}
+	day := func(p *rime.DatePicker) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.DatePicker(gtx, p)
+			return d
+		}
+	}
+	span := func(r *rime.DateRange) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.DateRange(gtx, r)
+			return d
+		}
+	}
 	return []row{
 		{name: "Field", states: []layout.Widget{field(&p.field), field(&p.bad)}, line: layout.Baseline},
 		{name: "Field, Lines", states: []layout.Widget{field(&p.many)}},
@@ -134,6 +154,18 @@ func (g *gallery) fields() []row {
 			}
 			return th.Stepper(gtx, g.btn("step less"), g.btn("step more"), fmt.Sprint(p.steps), "steps")
 		}}},
+		{name: "TimePicker", states: []layout.Widget{
+			func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.TimePicker(gtx, &p.clock)
+				return d
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.TimePicker(gtx.Disabled(), &p.clock)
+				return d
+			},
+		}},
+		{name: "DatePicker", states: []layout.Widget{day(&p.days[0]), day(&p.days[1])}},
+		{name: "DateRange", states: []layout.Widget{span(&p.ranges[0]), span(&p.ranges[1])}},
 	}
 }
 

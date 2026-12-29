@@ -54,7 +54,7 @@ Next, show [a first window](https://rimeui.dev/docs/#first), or [give the work t
 
 [The components page](https://rimeui.dev/docs/components/) has a picture and the code of each one.
 
-- **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, segmented switches, menus, and tabs.
+- **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, pickers for a date, a range of dates and a time, segmented switches, menus, and tabs.
 - **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick.
 - **Feedback:** alerts, notifications, dialogs with one to three buttons or anything else in them, badges, meters, and spinners.
 - **Chat:** messages, steps, and the box to write in.

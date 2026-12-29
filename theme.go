@@ -6,6 +6,7 @@ package rime
 import (
 	"image/color"
 	"math"
+	"time"
 
 	"gioui.org/font"
 	"gioui.org/font/gofont"
@@ -44,6 +45,9 @@ type Theme struct {
 	Veil          color.NRGBA // over a pane not in use
 	Edge          color.NRGBA // around a pane
 	tints         [4]uint8    // how solid Haze, Pane, Frosted and Page are at DefaultOpacity
+
+	FirstDay time.Weekday // of a week in a calendar, Monday unless set
+	AmPm     bool         // times are in 12 hours with AM and PM, not in 24
 
 	// Back is the tag the keys go back to when a popup closes, such as
 	// the chat box.
@@ -120,6 +124,8 @@ func New(dark bool, shaper *text.Shaper, accent Accent) *Theme {
 	th := &Theme{Dark: dark, Shaper: shaper, Accent: accent,
 		Face: font.Font{Typeface: SystemFace},
 		Mono: font.Font{Typeface: SystemMono},
+
+		FirstDay: time.Monday,
 	}
 	if dark {
 		th.Bg1, th.Bg2, th.Bg3, th.Bg4 = alpha(black, 105), tint(white, 4), alpha(black, 130), tint(white, 9)

@@ -35,7 +35,7 @@ func newScreen(page string) *screen {
 func (s *screen) frame() {
 	s.now = s.now.Add(time.Second)
 	ops := new(op.Ops)
-	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, 2400))})
+	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, 3200))})
 	s.r.Frame(ops)
 }
 

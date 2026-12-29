@@ -20,6 +20,7 @@ type example struct {
 	draw      func(gtx layout.Context, th *rime.Theme) layout.Dimensions
 	window    bool        // it lies over the whole window; the others are put on a pane
 	hover     image.Point // where the pointer is, in dp
+	click     bool        // it presses there, to open what opens
 }
 
 // group is the examples about one kind of thing.
@@ -36,6 +37,8 @@ var groups = []group{
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.Radio Theme.Switch Theme.Check", size: image.Pt(640, 244), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider Theme.Stepper", size: image.Pt(640, 168), draw: values},
+		{id: "dates", title: "Dates and times", names: "DatePicker TimePicker Theme.DatePicker Theme.TimePicker", size: image.Pt(640, 470), draw: dates, hover: image.Pt(120, 60), click: true},
+		{id: "ranges", names: "DateRange Theme.DateRange", size: image.Pt(640, 420), draw: ranges, hover: image.Pt(120, 60), click: true},
 		{id: "menu", title: "Menus", names: "Menu Theme.Menu Theme.IconMenu ContextMenu Theme.Context Theme.BarMenu Theme.BarItem", size: image.Pt(640, 230), draw: menu},
 		{id: "palette", title: "Command palette", names: "Palette", size: image.Pt(640, 400), draw: palette, window: true},
 	}},
