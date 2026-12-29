@@ -11,15 +11,16 @@
   function start() {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { dataLayer.push(arguments); };
-    gtag('js', new Date());
-    // Addresses go without their query.
-    gtag('config', id, {
+    // Addresses go without their query. Google ignores these settings after 'js', or in 'config'.
+    gtag('set', {
       page_location: location.origin + location.pathname,
       page_title: title || document.title,
       page_referrer: document.referrer.split(/[?#]/)[0],
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
     });
+    gtag('js', new Date());
+    gtag('config', id);
     const script = document.createElement('script');
     script.async = true;
     script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
