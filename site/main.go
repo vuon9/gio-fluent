@@ -52,6 +52,13 @@ func write(out string) error {
 		if err := put(out, p.path+"index.html", []byte(b.String())); err != nil {
 			return err
 		}
+		md, err := markdown(b.String(), address+p.path)
+		if err != nil {
+			return err
+		}
+		if err := put(out, p.path+"index.md", []byte(md)); err != nil {
+			return err
+		}
 	}
 	if err := put(out, "rime.svg", logo); err != nil {
 		return err
