@@ -42,8 +42,8 @@ You need Go 1.26 or later, and what [Gio needs on your system](https://gioui.org
 
 ```bash
 go mod init myapp   # only in a new, empty folder
-go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main
-go get github.com/vuon9/rime@main
+go mod edit -replace gioui.org=github.com/vuon9/rime/gio@latest
+go get github.com/vuon9/rime@latest
 ```
 
 The `replace` points your app at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
