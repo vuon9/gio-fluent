@@ -12,7 +12,7 @@
 
 </div>
 
-rime is a set of UI components for desktop apps written in Go with [Gio](https://gioui.org): buttons, forms, menus, tables, dialogs, a chat, a code view, and more, in dark and light. The GPU draws it, and it stays fast with 50,000 rows in a table.
+rime is a set of UI components for desktop apps written in Go with [Gio](https://gioui.org): buttons, forms, menus, tables, dialogs, a chat, a code view, and more, in dark and light. The GPU draws it, and it stays fast with 500,000 rows in a table.
 
 > [!NOTE]
 > rime is new, and tested on macOS only. Its gallery also runs in a desktop browser. It has not been tried on Windows or Linux yet.
@@ -24,7 +24,7 @@ All of these are pages of [the gallery](https://rimeui.dev/gallery/). Click a pi
 <table>
 <tr valign="top">
 <td width="50%"><a href="cmd/gallery/agent.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-agent-chat-light.webp"><img src="site/pictures/page-agent-chat-dark.webp" alt="A chat with steps, code, and a question that waits for an answer"></picture></a><br><b>Agent chat</b><br>Sessions beside a conversation, and a question before a command runs.</td>
-<td width="50%"><a href="cmd/gallery/table.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-table-light.webp"><img src="site/pictures/page-table-dark.webp" alt="A table of 50,000 rows with search, a filter, and a box to pick each row"></picture></a><br><b>Table</b><br>50,000 rows to search, filter, sort, and pick.</td>
+<td width="50%"><a href="cmd/gallery/table.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-table-light.webp"><img src="site/pictures/page-table-dark.webp" alt="A table of 500,000 rows with search, a filter, and a box to pick each row"></picture></a><br><b>Table</b><br>500,000 rows to search, filter, sort, and pick.</td>
 </tr>
 <tr valign="top">
 <td><a href="cmd/gallery/code.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-code-light.webp"><img src="site/pictures/page-code-dark.webp" alt="A file to read, in colors, with line numbers"></picture></a><br><b>Code viewer</b><br>A file in colors, to select and copy.</td>

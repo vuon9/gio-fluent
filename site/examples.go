@@ -287,7 +287,7 @@ func table(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		}
 	}
 	runs.Picked = len(pickedTasks)
-	// Only the cells in view are asked for, so there can be 50,000 rows.
+	// Only the cells in view are asked for, so there can be 500,000 rows.
 	return th.Table(gtx, &runs, columns, len(tasks), picked, func(gtx layout.Context, row, col int) layout.Dimensions {
 		return th.Line(rime.Body, th.Fg1, tasks[row][col]).Layout(gtx)
 	})

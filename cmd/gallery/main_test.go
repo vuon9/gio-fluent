@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"image"
 	"slices"
 	"strings"
@@ -164,8 +165,8 @@ func TestRuns(t *testing.T) {
 	row, _ := s.find("Move the images to storage")
 	s.click(t, "Delete 1")
 	s.press(f32.Pt(float32(row.Min.X+5), float32(row.Min.Y+5))) // beside the dialog: cancels, and does not pick the row
-	if s.g.dialog.Open || len(r.picked) != 1 || len(r.all) != all {
-		t.Fatal("a click beside the dialog did more than close it", r.picked)
+	if s.g.dialog.Open || r.picks != 1 || len(r.all) != all {
+		t.Fatal("a click beside the dialog did more than close it", r.picks)
 	}
 	s.click(t, "Delete 1")
 	s.click(t, "Delete 1 run")
@@ -177,8 +178,8 @@ func TestRuns(t *testing.T) {
 		t.Fatal("not brought back")
 	}
 	s.click(t, "All rows")
-	if len(r.picked) != 2 || r.table.Picked != 2 {
-		t.Fatal("all of the 2 rows found are not picked, but", len(r.picked))
+	if r.picks != 2 || r.table.Picked != 2 {
+		t.Fatal("all of the 2 rows found are not picked, but", r.picks)
 	}
 	r.search.Editor.SetText("")
 	s.frame()
@@ -186,12 +187,66 @@ func TestRuns(t *testing.T) {
 		t.Fatal("the picks were lost when all rows showed again")
 	}
 	s.click(t, "All rows")
-	if len(r.picked) != all {
-		t.Fatal("all rows are not picked, but", len(r.picked))
+	if r.picks != all {
+		t.Fatal("all rows are not picked, but", r.picks)
 	}
 	s.click(t, "All rows")
-	if len(r.picked) != 0 {
-		t.Fatal("still picked:", len(r.picked))
+	if r.picks != 0 {
+		t.Fatal("still picked:", r.picks)
+	}
+}
+
+// Each column sorts both ways, and rows that are the same go from the newest
+// to the oldest.
+func TestRunsSorted(t *testing.T) {
+	r := newRuns()
+	r.all = r.all[:5000]
+	for col, by := range []func(a, b *job) int{
+		func(a, b *job) int { return cmp.Compare(a.task, b.task) },
+		func(a, b *job) int { return cmp.Compare(a.status, b.status) },
+		func(a, b *job) int { return cmp.Compare(b.id, a.id) },
+		func(a, b *job) int { return cmp.Compare(a.secs, b.secs) },
+		func(a, b *job) int { return cmp.Compare(a.cents, b.cents) },
+	} {
+		for _, desc := range []bool{false, true} {
+			r.table.SortBy, r.table.Desc = col, desc
+			rows := r.shown()
+			if len(rows) != len(r.all) || !slices.IsSortedFunc(rows, func(a, b *job) int {
+				c := by(a, b)
+				if desc {
+					c = -c
+				}
+				return cmp.Or(c, a.id-b.id)
+			}) {
+				t.Errorf("%d rows by %s, desc %v, are not in order", len(rows), columns[col].Title, desc)
+			}
+		}
+	}
+}
+
+// Frames are counted while the rows scroll, and for half a second after.
+func TestPace(t *testing.T) {
+	var p pace
+	r, ops := new(input.Router), new(op.Ops)
+	frame := func(at, row int) bool {
+		ops.Reset()
+		p.frame(layout.Context{Ops: ops, Source: r.Source(), Now: time.Unix(1000, 0).Add(time.Duration(at) * 10 * time.Millisecond)}, row, 2*time.Millisecond)
+		r.Frame(ops)
+		_, more := r.WakeupTime()
+		return more
+	}
+	for i := range 100 {
+		if !frame(i, i) {
+			t.Fatal("no next frame while the rows scroll")
+		}
+	}
+	if p.fps != 100 || p.layout != 2*time.Millisecond {
+		t.Fatal(p.fps, "frames a second, each in", p.layout)
+	}
+	for i := range 100 {
+		if more := frame(100+i, 99); more != (i < 49) {
+			t.Fatalf("%d frames after the last row moved, another one: %v", i+1, more)
+		}
 	}
 }
 
@@ -203,7 +258,7 @@ func TestDialogKeys(t *testing.T) {
 		s.click(t, "Delete 1")
 		s.r.Queue(key.Event{Name: name, State: key.Press})
 		s.frame()
-		if open := name == key.NameReturn; s.g.dialog.Open != open || len(s.g.runs.all) != 50_000 {
+		if open := name == key.NameReturn; s.g.dialog.Open != open || len(s.g.runs.all) != manyRuns {
 			t.Fatalf("%s: open %v, %d runs", name, s.g.dialog.Open, len(s.g.runs.all))
 		}
 		s.g.dialog.Open = false
