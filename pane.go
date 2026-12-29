@@ -403,7 +403,8 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 }
 
 // Chips is one look for filters: a row of outlines, the picked one filled.
-// off[i] dims a chip that has nothing to show (it still takes clicks).
+// off[i] dims a chip that has nothing to show (it still takes clicks); off is
+// nil when all have something.
 func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []string, picked int, off []bool) layout.Dimensions {
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {
@@ -415,7 +416,7 @@ func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []stri
 					switch {
 					case i == picked:
 						bg, border, fg = th.Picked, th.Stroke1, th.Fg1
-					case off != nil && off[i]:
+					case i < len(off) && off[i]:
 						fg = th.Disabled
 					case b.Hovered():
 						bg = th.Hover
@@ -489,7 +490,7 @@ func mix(a, b color.NRGBA, alpha uint8) color.NRGBA {
 }
 
 // SegmentedFill is a Segmented whose choices share the width given, for a
-// switch that fills its place. tips are the hover titles.
+// switch that fills its place. tips are the hover titles, nil for none.
 func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
 	kids := make([]layout.FlexChild, 0, 2*len(bs))
 	for i, b := range bs {
@@ -498,7 +499,7 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 		}
 		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			d := th.segment(gtx, b, labels[i], i == picked, true)
-			if b.Hovered() && tips != nil {
+			if b.Hovered() && i < len(tips) {
 				th.Tip(gtx, d, tips[i], false)
 			}
 			return d

@@ -49,7 +49,7 @@ var groups = []group{
 		{id: "side", title: "Side column", names: "Theme.NavItem Theme.Section", size: image.Pt(640, 242), draw: side},
 		{id: "cards", title: "Cards", names: "Theme.Card Theme.CardButton Theme.Divider Theme.Empty", size: image.Pt(640, 384), draw: cards},
 		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
-		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row", size: image.Pt(640, 224), draw: list},
+		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row Scroll", size: image.Pt(640, 224), draw: list},
 		{id: "table", title: "Tables", names: "Table Table.Picks Theme.Table", size: image.Pt(640, 262), draw: table},
 	}},
 	{"feedback", "Feedback", []example{

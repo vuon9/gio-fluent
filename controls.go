@@ -509,14 +509,14 @@ const segmentGap unit.Dp = 3
 
 // Segmented is a small switch between a few views, ControlHeight high: a
 // tinted track around its choices, the picked one a raised card. tips
-// are the hover titles.
+// are the hover titles, nil for none.
 func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
 	gtx.Constraints.Min = image.Point{}
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {
 		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			d := th.segment(gtx, b, labels[i], i == picked, false)
-			if b.Hovered() {
+			if b.Hovered() && i < len(tips) {
 				th.Tip(gtx, d, tips[i], false)
 			}
 			return d
