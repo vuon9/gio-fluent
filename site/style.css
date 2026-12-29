@@ -47,6 +47,8 @@ footer button { margin-left: 14px; padding: 0; border: 0; background: none; colo
 .docs nav a { display: block; padding: 4px 10px; border-radius: 12px; color: var(--fg); text-decoration: none; }
 .docs nav a:hover { background: var(--well); }
 .docs nav a.home { display: flex; gap: 9px; align-items: center; font-weight: 600; font-size: 16px; }
+.docs nav a.button { display: flex; justify-content: center; margin-top: 14px; padding: 7px 10px; border-radius: 99px; background: light-dark(#0000000f, #ffffff20); }
+.docs nav a.button:hover { background: light-dark(#0000001a, #ffffff30); }
 .docs nav .pages { margin-top: 12px; font-weight: 500; }
 .docs nav a[aria-current] { background: light-dark(#ffffffb0, #ffffff2e); }
 .docs nav h2 { padding: 14px 10px 4px; font-size: 12px; font-weight: 500; color: var(--dim); }

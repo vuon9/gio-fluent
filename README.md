@@ -1,27 +1,58 @@
-# <img src="images/rime.svg" width="36" height="36" alt="" align="top"> rime
+<div align="center">
 
-Frosted glass controls for desktop apps written in Go with [Gio](https://gioui.org). They come in dark and light, and each app brings its own accent color.
+<img src="images/rime.svg" width="72" height="72" alt="">
 
-*Rime* is the frost that forms from freezing fog.
+# rime
+
+**Frosted glass for Go desktop apps.**
+
+**[Get started](https://rimeui.dev/docs/)** · **[Try it in your browser](https://rimeui.dev/gallery/)** · **[Components](https://rimeui.dev/docs/components/)** · **[Examples](https://rimeui.dev/docs/examples/)**
+
+<a href="https://www.youtube.com/watch?v=XQQz9Mxgqe4"><img src="images/video.webp" alt="Play the video, half a minute, with music"></a>
+
+</div>
+
+rime is a set of UI components for desktop apps written in Go with [Gio](https://gioui.org): buttons, forms, menus, tables, dialogs, a chat, a code view, and more, in dark and light. The GPU draws it, and it stays fast with 50,000 rows in a table.
 
 > [!NOTE]
-> rime is tested on macOS only, and its gallery in a desktop browser. It has not been tried on Windows or Linux yet.
+> rime is new, and tested on macOS only. Its gallery also runs in a desktop browser. It has not been tried on Windows or Linux yet.
 
-![An agent chat in dark glass: a list of sessions beside a conversation with steps, a block of code, a question with two buttons, and the box to write in.](images/agent-dark.png)
+## What you can build
 
-![A table of runs in light glass, with a search field, a filter, sortable columns and a status on each row.](images/table-light.png)
+All of these are pages of [the gallery](https://rimeui.dev/gallery/). Click a picture to see its code.
 
-**[Try the gallery in your browser](https://rimeui.dev/gallery/)**, or run it as an app:
+<table>
+<tr>
+<td width="50%"><a href="cmd/gallery/agent.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-agent-chat-light.webp"><img src="site/pictures/page-agent-chat-dark.webp" alt="A chat with steps, code, and a question that waits for an answer"></picture></a><br><b>Agent chat</b><br>Sessions beside a conversation, and a question before a command runs.</td>
+<td width="50%"><a href="cmd/gallery/table.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-table-light.webp"><img src="site/pictures/page-table-dark.webp" alt="A table of 50,000 rows with search, a filter, and a box to pick each row"></picture></a><br><b>Table</b><br>50,000 rows to search, filter, sort, and pick.</td>
+</tr>
+<tr>
+<td><a href="cmd/gallery/code.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-code-light.webp"><img src="site/pictures/page-code-dark.webp" alt="A file to read, in colors, with line numbers"></picture></a><br><b>Code viewer</b><br>A file in colors, to select and copy.</td>
+<td><a href="cmd/gallery/form.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-form-light.webp"><img src="site/pictures/page-form-dark.webp" alt="A form with fields, choices, and a menu"></picture></a><br><b>Form</b><br>Fields that say what is wrong with them.</td>
+</tr>
+<tr>
+<td><a href="cmd/gallery/settings.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-settings-light.webp"><img src="site/pictures/page-settings-dark.webp" alt="Settings in groups, with switches, menus, and the status of each connection"></picture></a><br><b>Settings</b><br>Groups of rows, with connections that open.</td>
+<td><a href="cmd/gallery/palette.go"><picture><source media="(prefers-color-scheme: light)" srcset="site/pictures/page-command-palette-light.webp"><img src="site/pictures/page-command-palette-dark.webp" alt="A palette that finds a command by a part of its name"></picture></a><br><b>Command palette</b><br>Every command of an app, one shortcut away.</td>
+</tr>
+</table>
+
+## Add it to your app
+
+You need Go 1.26 or later, and what [Gio needs on your system](https://gioui.org/doc/install).
 
 ```bash
-git clone https://github.com/vuon9/rime
-cd rime
-go run ./cmd/gallery
+go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main
+go get github.com/vuon9/rime@main
+go mod tidy
 ```
 
-To see how many frames a second your computer draws, run `go run ./cmd/gallery -speed` and keep its window in view. `-width` and `-height` set the window size.
+The first line points your app at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
+
+Next, show [a first window](https://rimeui.dev/docs/#first), or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a prompt that is ready to copy.
 
 ## What is in it
+
+[The components page](https://rimeui.dev/docs/components/) has a picture and the code of each one.
 
 - **Controls:** buttons, text fields, checkboxes, radio buttons, switches, sliders, steppers, segmented switches, menus, and tabs.
 - **Panes and lists:** glass panes, title bars, side column rows, list rows with an icon and a status, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick.
@@ -31,11 +62,15 @@ To see how many frames a second your computer draws, run `go run ./cmd/gallery -
 - **Command palette:** find a command by typing a part of its name.
 - **Icons:** a set from Microsoft's Fluent System Icons.
 
-The gallery's code shows how to put them together: [an agent chat](cmd/gallery/agent.go), [a form](cmd/gallery/form.go), [a table](cmd/gallery/table.go), [a code view](cmd/gallery/code.go), [a command palette](cmd/gallery/palette.go), and [settings](cmd/gallery/settings.go).
+## Run the gallery as an app
 
-## Use it
+```bash
+git clone https://github.com/vuon9/rime
+cd rime
+go run ./cmd/gallery
+```
 
-**[The docs](https://rimeui.dev/docs/)** say how to add rime to an app and show a first window. They have a picture and the code of [each component](https://rimeui.dev/docs/components/), and [examples](https://rimeui.dev/docs/examples/) of whole pages.
+To see how many frames a second your computer draws, add `-speed` and keep its window in view. `-width` and `-height` set the window size.
 
 ## What to know before you use it
 
@@ -46,6 +81,8 @@ The gallery's code shows how to put them together: [an agent chat](cmd/gallery/a
 ## Contributing
 
 Bugs and ideas are welcome as [issues](https://github.com/vuon9/rime/issues). Pull requests are closed for now: [why, and what helps the most](https://rimeui.dev/docs/#contribute).
+
+*Rime* is the frost that forms from freezing fog. If you like it, a star helps others find it.
 
 ## License
 

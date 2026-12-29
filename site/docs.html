@@ -13,6 +13,7 @@
 <div class="docs">
 <nav class="pane">
 	<a class="home" href="/"><img src="/rime.svg" width="22" height="22" alt="">rime</a>
+	{{template "star"}}
 	<div class="links pages"><a href="/docs/"{{if eq .Page "start"}} aria-current="page"{{end}}>Start</a><a href="/docs/components/"{{if eq .Page "components"}} aria-current="page"{{end}}>Components</a><a href="/docs/examples/"{{if eq .Page "examples"}} aria-current="page"{{end}}>Examples</a></div>
 {{if eq .Page "start"}}	<h2>On this page</h2>
 	<div class="links"><a href="#add">Add it to an app</a><a href="#agent">Let your agent do it</a><a href="#first">A first window</a><a href="#how">How it works</a><a href="#contribute">Contribute</a></div>
