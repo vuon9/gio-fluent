@@ -1,8 +1,8 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -13,14 +13,17 @@ import (
 	"github.com/vuon9/rime"
 )
 
-// The table: search, a filter and sorting over 50,000 rows to pick, and a
-// delete that asks first and can be undone.
+// The table: search, a filter and sorting over 500,000 rows to pick, and a
+// delete that asks first and can be undone. Its title bar says how fast that
+// is, measured as it runs.
 
+// job is one run. The ids go up from the newest to the oldest.
 type job struct {
 	id           int
 	task, status string
-	day          string
-	order        int // of the start
+	lower        string // task as the search looks for it
+	day          string // of the start, or empty for at
+	at           int64
 	secs, cents  int
 }
 
@@ -29,10 +32,12 @@ type runs struct {
 	table  rime.Table
 	search rime.Field
 	only   int
-	picked map[int]bool // by id
+	picked []bool // by id
+	picks  int    // how many of them are
 
 	rows []*job // what the search and the filter leave of all, sorted
 	of   view   // what rows were made for
+	pace pace
 }
 
 // view is what the rows shown depend on. They are found again only when it
@@ -53,46 +58,62 @@ var (
 	}
 )
 
+const manyRuns = 500_000
+
 func newRuns() runs {
-	r := runs{picked: map[int]bool{}, search: rime.Field{Hint: "Search tasks", Icon: "search"}}
+	r := runs{picked: make([]bool, manyRuns), search: rime.Field{Hint: "Search tasks", Icon: "search"}}
 	r.table.SortBy, r.table.Desc, r.table.Boxes = 2, true, true
-	r.all = []job{
-		{0, "Fix the sign-in redirect", "Running", "Today, 09:41", 14, 252, 41}, {0, "Speed up the search page", "Done", "Today, 09:12", 13, 734, 128},
-		{0, "Write the release notes", "Done", "Today, 08:30", 12, 95, 12}, {0, "Update the payment library", "Failed", "Yesterday, 17:05", 11, 1260, 236},
-		{0, "Add a dark theme", "Done", "Yesterday, 15:20", 10, 2100, 390}, {0, "Translate the emails", "Done", "Yesterday, 11:48", 9, 310, 55},
-		{0, "Remove unused images", "Done", "Yesterday, 10:02", 8, 64, 8}, {0, "Test the checkout", "Failed", "Monday, 16:40", 7, 880, 149},
-		{0, "Sort the product list", "Done", "Monday, 14:15", 6, 142, 23}, {0, "Explain the cache", "Done", "Monday, 13:30", 5, 38, 5},
-		{0, "Move the images to storage", "Done", "Monday, 11:22", 4, 1515, 270}, {0, "Check the links", "Done", "Monday, 09:10", 3, 77, 9},
-	}
-	r.all = append(r.all, older(50_000-len(r.all))...)
+	r.all = append(make([]job, 0, manyRuns), []job{
+		{task: "Fix the sign-in redirect", status: "Running", day: "Today, 09:41", secs: 252, cents: 41},
+		{task: "Speed up the search page", status: "Done", day: "Today, 09:12", secs: 734, cents: 128},
+		{task: "Write the release notes", status: "Done", day: "Today, 08:30", secs: 95, cents: 12},
+		{task: "Update the payment library", status: "Failed", day: "Yesterday, 17:05", secs: 1260, cents: 236},
+		{task: "Add a dark theme", status: "Done", day: "Yesterday, 15:20", secs: 2100, cents: 390},
+		{task: "Translate the emails", status: "Done", day: "Yesterday, 11:48", secs: 310, cents: 55},
+		{task: "Remove unused images", status: "Done", day: "Yesterday, 10:02", secs: 64, cents: 8},
+		{task: "Test the checkout", status: "Failed", day: "Monday, 16:40", secs: 880, cents: 149},
+		{task: "Sort the product list", status: "Done", day: "Monday, 14:15", secs: 142, cents: 23},
+		{task: "Explain the cache", status: "Done", day: "Monday, 13:30", secs: 38, cents: 5},
+		{task: "Move the images to storage", status: "Done", day: "Monday, 11:22", secs: 1515, cents: 270},
+		{task: "Check the links", status: "Done", day: "Monday, 09:10", secs: 77, cents: 9},
+	}...)
 	for i := range r.all {
-		r.all[i].id = i
+		r.all[i].id, r.all[i].lower = i, strings.ToLower(r.all[i].task)
 	}
+	r.all = older(r.all)
 	return r
 }
 
-// older is n more runs, one every 20 minutes or so back from last week.
-func older(n int) []job {
+// older fills all with more runs, one every 20 minutes or so back from last
+// week.
+func older(all []job) []job {
 	do := []string{"Test", "Translate", "Tidy", "Explain", "Check", "Speed up", "Update", "Document"}
 	what := []string{"the login page", "the invoices", "the search index", "the price list", "the mail templates", "the import", "the reports", "the photo upload", "the map", "the calendar", "the backups"}
-	at := time.Date(2026, time.December, 20, 18, 0, 0, 0, time.UTC)
-	out := make([]job, n)
-	for i := range out {
-		at = at.Add(-time.Duration(5+i*7%31) * time.Minute)
-		secs, status := 30+i*37%1500, "Done"
-		if i%17 == 3 {
-			status = "Failed"
-		}
-		out[i] = job{task: do[i%len(do)] + " " + what[i%len(what)], status: status, day: at.Format("Jan 2 2006, 15:04"), order: -i, secs: secs, cents: secs * 18 / 100}
+	tasks := make([]job, len(do)*len(what)) // the rows share their texts
+	for i := range tasks {
+		task := do[i%len(do)] + " " + what[i%len(what)]
+		tasks[i] = job{task: task, lower: strings.ToLower(task), status: "Done"}
 	}
-	return out
+	at := time.Date(2026, time.December, 20, 18, 0, 0, 0, time.UTC).Unix()
+	for i := range cap(all) - len(all) {
+		at -= int64(5+i*7%31) * 60
+		j := tasks[i%len(tasks)]
+		j.id, j.at, j.secs = len(all), at, 30+i*37%1500
+		if j.cents = j.secs * 18 / 100; i%17 == 3 {
+			j.status = "Failed"
+		}
+		all = append(all, j)
+	}
+	return all
 }
 
 // shown is the rows the search and the filter leave, sorted.
 func (r *runs) shown() []*job {
 	now := view{r.search.Text(), r.only, r.table.SortBy, r.table.Desc, len(r.all)}
 	if now != r.of || r.rows == nil {
+		start := time.Now()
 		r.of, r.rows = now, r.find()
+		r.pace.find, r.pace.from = time.Since(start), time.Time{}
 		r.count()
 	}
 	return r.rows
@@ -103,25 +124,126 @@ func (r *runs) find() []*job {
 	var out []*job
 	for i := range r.all {
 		j := &r.all[i]
-		if (r.only == 0 || j.status == filters[r.only]) && strings.Contains(strings.ToLower(j.task), q) {
+		if (r.only == 0 || j.status == filters[r.only]) && strings.Contains(j.lower, q) {
 			out = append(out, j)
 		}
 	}
-	by := []func(a, b *job) int{
-		func(a, b *job) int { return cmp.Compare(a.task, b.task) },
-		func(a, b *job) int { return cmp.Compare(a.status, b.status) },
-		func(a, b *job) int { return cmp.Compare(a.order, b.order) },
-		func(a, b *job) int { return cmp.Compare(a.secs, b.secs) },
-		func(a, b *job) int { return cmp.Compare(a.cents, b.cents) },
-	}[r.table.SortBy]
-	slices.SortFunc(out, func(a, b *job) int {
-		c := by(a, b)
-		if r.table.Desc {
-			c = -c
-		}
-		return cmp.Or(c, a.id-b.id) // rows that are the same keep their order
-	})
+	by := func(j *job) int { return -j.id }
+	switch r.table.SortBy {
+	case 0:
+		by = ranks(out, func(j *job) string { return j.task })
+	case 1:
+		by = ranks(out, func(j *job) string { return j.status })
+	case 3:
+		by = func(j *job) int { return j.secs }
+	case 4:
+		by = func(j *job) int { return j.cents }
+	}
+	if up := by; r.table.Desc {
+		by = func(j *job) int { return -up(j) }
+	}
+	return sorted(out, by)
+}
+
+// ranks is the place of each row's text among all of them, for sorted.
+func ranks(rows []*job, text func(*job) string) func(*job) int {
+	at := map[string]int{}
+	for _, j := range rows {
+		at[text(j)] = 0
+	}
+	for i, s := range slices.Sorted(maps.Keys(at)) {
+		at[s] = i
+	}
+	return func(j *job) int { return at[text(j)] }
+}
+
+// sorted is rows from the lowest number to the highest. Those with the same
+// one keep their order. It counts the numbers and compares no rows, as so many
+// would take a browser a second or two with slices.SortFunc.
+func sorted(rows []*job, by func(*job) int) []*job {
+	if len(rows) == 0 {
+		return nil
+	}
+	nums := make([]int, len(rows))
+	for i, j := range rows {
+		nums[i] = by(j)
+	}
+	low := slices.Min(nums)
+	at := make([]int, slices.Max(nums)-low+2) // where the next row with each number goes
+	for _, n := range nums {
+		at[n-low+1]++
+	}
+	for i := range at[1:] {
+		at[i+1] += at[i]
+	}
+	out := make([]*job, len(rows))
+	for i, n := range nums {
+		out[at[n-low]] = rows[i]
+		at[n-low]++
+	}
 	return out
+}
+
+// pace is how fast the table is. The frames are counted while its rows scroll,
+// as no others are drawn when nothing changes.
+type pace struct {
+	find   time.Duration // the last search and sort
+	layout time.Duration // of the page in a frame, without what the GPU does
+	fps    int
+
+	row         int       // the first in view
+	moved, from time.Time // when row changed, and when the counting began
+	frames      int
+	spent       time.Duration
+}
+
+// frame counts a frame with that row first in view, laid out in took. It asks
+// for the next one until the rows have been still for half a second.
+func (p *pace) frame(gtx layout.Context, row int, took time.Duration) {
+	const span = time.Second / 2
+	if row != p.row || p.moved.IsZero() {
+		p.row, p.moved = row, gtx.Now
+	}
+	if gtx.Now.Sub(p.moved) >= span {
+		p.from = time.Time{}
+		return
+	}
+	gtx.Execute(op.InvalidateCmd{})
+	if p.from.IsZero() {
+		p.from, p.frames, p.spent = gtx.Now, 0, 0
+		return
+	}
+	p.frames++
+	p.spent += took
+	if d := gtx.Now.Sub(p.from); d >= span/2 {
+		p.fps, p.layout = int(float64(p.frames)/d.Seconds()+.5), p.spent/time.Duration(p.frames)
+		p.from, p.frames, p.spent = gtx.Now, 0, 0
+	}
+}
+
+func (g *gallery) pace(gtx layout.Context) layout.Dimensions {
+	th, p := g.th, &g.runs.pace
+	ms := func(d time.Duration) string {
+		if d < 10*time.Millisecond {
+			return fmt.Sprintf("%.1f ms", d.Seconds()*1000)
+		}
+		return fmt.Sprintf("%.0f ms", d.Seconds()*1000)
+	}
+	figure := func(what, n string) layout.FlexChild {
+		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
+				layout.Rigid(layout.Spacer{Width: 20}.Layout),
+				layout.Rigid(th.Line(rime.Caption, th.Fg3, what).Layout),
+				layout.Rigid(layout.Spacer{Width: 6}.Layout),
+				layout.Rigid(th.Strong(rime.Body, th.Fg1, n).Layout))
+		})
+	}
+	gtx.Constraints.Min.Y = 0 // the bar puts it in its middle
+	var kids []layout.FlexChild
+	if p.fps > 0 {
+		kids = append(kids, figure("Frames a second", fmt.Sprint(p.fps)), figure("Frame layout", ms(p.layout)))
+	}
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, append(kids, figure("Search and sort", ms(p.find)))...)
 }
 
 func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
@@ -129,6 +251,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 	bs := g.choice(gtx, "filter", &r.only, filters)
 	r.table.Sorted(gtx, columns)
 	rows := r.shown()
+	start, first := time.Now(), len(rows)
 	picked := func(i int) bool { return r.picked[rows[i].id] }
 	if i := r.table.Clicked(gtx, len(rows)); i >= 0 {
 		r.pick(rows[i:i+1], !picked(i))
@@ -137,16 +260,16 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 		r.pick(rows[from:to], on)
 	}
 	if g.btn("delete runs").Clicked(gtx) {
-		what := count(len(r.picked), "run")
+		what := count(r.picks, "run")
 		g.ask(rime.Dialog{Title: "Delete " + what + "?", Text: "Their messages and logs go too.", Action: "Delete " + what, Danger: true}, func() {
 			was := r.all
 			r.all = slices.DeleteFunc(slices.Clone(was), func(j job) bool { return r.picked[j.id] })
-			r.picked = map[int]bool{}
+			r.picked, r.picks = make([]bool, manyRuns), 0
 			g.toasts.Add(rime.Toast{Text: "Deleted " + what + ".", Action: "Undo", For: 8 * time.Second, Do: func() { r.all = was }})
 		})
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	return g.pane(gtx, "Runs", func(gtx layout.Context) layout.Dimensions {
+	d := g.pane(gtx, "Runs", func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 14, Left: 16, Right: 16, Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -161,7 +284,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 						}),
 						layout.Flexed(1, layout.Spacer{}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if n := len(r.picked); n > 0 {
+							if n := r.picks; n > 0 {
 								return th.Button(gtx, g.btn("delete runs"), rime.Standard, "delete", "Delete "+number(n))
 							}
 							return th.Text(rime.Body, th.Fg3, count(len(rows), "run")).Layout(gtx)
@@ -173,19 +296,25 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 						return th.Empty(gtx, "search", "No runs found", "Try another word, or show all of them.")
 					}
 					return th.Table(gtx, &r.table, columns, len(rows), picked, func(gtx layout.Context, i, col int) layout.Dimensions {
+						first = min(first, i)
 						return g.runCell(gtx, rows[i], col)
 					})
 				}))
 		})
-	})
+	}, layout.Rigid(g.pace))
+	r.pace.frame(gtx, first, time.Since(start))
+	return d
 }
 
 func (r *runs) pick(rows []*job, on bool) {
+	by := -1
+	if on {
+		by = 1
+	}
 	for _, j := range rows {
-		if on {
-			r.picked[j.id] = true
-		} else {
-			delete(r.picked, j.id)
+		if r.picked[j.id] != on {
+			r.picked[j.id] = on
+			r.picks += by
 		}
 	}
 	r.count()
@@ -215,7 +344,11 @@ func (g *gallery) runCell(gtx layout.Context, j *job, col int) layout.Dimensions
 		}
 		return th.Badge(gtx, j.status, th.Hover, th.Fg2)
 	case 2:
-		return th.Line(rime.Body, th.Fg2, j.day).Layout(gtx)
+		day := j.day
+		if day == "" {
+			day = time.Unix(j.at, 0).UTC().Format("Jan 2 2006, 15:04")
+		}
+		return th.Line(rime.Body, th.Fg2, day).Layout(gtx)
 	case 3:
 		return th.Line(rime.Body, th.Fg2, fmt.Sprintf("%d:%02d", j.secs/60, j.secs%60)).Layout(gtx)
 	}

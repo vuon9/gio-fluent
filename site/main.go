@@ -157,8 +157,8 @@ var moved = map[string]string{
 var slides = []slide{
 	{"Agent chat", "agent-chat", "A chat with steps, code, and a question that waits for an answer", "agent.go",
 		"Sessions beside a conversation. The agent asks before it runs a command, and the box to write in stays at the bottom."},
-	{"Table", "table", "A table of 50,000 rows with search, a filter, and a box to pick each row", "table.go",
-		"50,000 rows, with search, a filter, and columns to sort by. Pick rows with their boxes: Shift-click for a range, or the box over them for all."},
+	{"Table", "table", "A table of 500,000 rows with search, a filter, and a box to pick each row", "table.go",
+		"500,000 rows, with search, a filter, and columns to sort by. Pick rows with their boxes: Shift-click for a range, or the box over them for all."},
 	{"Code viewer", "code", "A file to read, in colors, with line numbers", "code.go",
 		"A file to read, with a switch between files and a button to copy."},
 	{"Form", "form", "A form with fields, choices, and a menu", "form.go",
