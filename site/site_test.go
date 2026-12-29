@@ -81,6 +81,41 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// Search engines find every page, and the gallery.
+func TestSearchFiles(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	for file, want := range map[string]string{
+		"robots.txt": `User-agent: *
+Allow: /
+
+Sitemap: https://rimeui.dev/sitemap.xml
+`,
+		"sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url><loc>https://rimeui.dev/</loc></url>
+	<url><loc>https://rimeui.dev/docs/</loc></url>
+	<url><loc>https://rimeui.dev/docs/components/</loc></url>
+	<url><loc>https://rimeui.dev/docs/examples/</loc></url>
+	<url><loc>https://rimeui.dev/gallery/</loc></url>
+</urlset>
+`,
+	} {
+		t.Run(file, func(t *testing.T) {
+			got, err := os.ReadFile(filepath.Join(out, file))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
 // TestPictures draws the examples to the folder PICTURES names, for
 // pictures.sh.
 func TestPictures(t *testing.T) {
