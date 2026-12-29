@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -113,6 +116,78 @@ Sitemap: https://rimeui.dev/sitemap.xml
 				t.Errorf("got:\n%s\nwant:\n%s", got, want)
 			}
 		})
+	}
+}
+
+// The catalog names the search, which Cloudflare answers, and a description of
+// it that is there and is about the same address.
+func TestCatalog(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	read := func(file string, v any) {
+		b, err := os.ReadFile(filepath.Join(out, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, v); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+	}
+	var catalog struct {
+		Linkset []struct {
+			Anchor string
+			Desc   []struct{ Href string } `json:"service-desc"`
+		}
+	}
+	read(".well-known/api-catalog", &catalog)
+	if len(catalog.Linkset) == 0 {
+		t.Fatal("the catalog is empty")
+	}
+	for _, api := range catalog.Linkset {
+		for _, d := range api.Desc {
+			var spec struct{ Paths map[string]any }
+			read(strings.TrimPrefix(d.Href, address), &spec)
+			if path := "/" + strings.TrimPrefix(api.Anchor, address); spec.Paths[path] == nil {
+				t.Errorf("%s does not describe %s", d.Href, path)
+			}
+		}
+	}
+}
+
+// An agent takes a skill only if its checksum is that of the file.
+func TestSkills(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, ".well-known/agent-skills/index.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var index struct {
+		Skills []struct{ Name, Description, URL, Digest string }
+	}
+	if err := json.Unmarshal(b, &index); err != nil {
+		t.Fatal(err)
+	}
+	if len(index.Skills) == 0 {
+		t.Fatal("no skills")
+	}
+	for _, s := range index.Skills {
+		b, err := os.ReadFile(filepath.Join(out, s.URL))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprintf("sha256:%x", sha256.Sum256(b)); got != s.Digest {
+			t.Errorf("%s: the checksum is %s, not %s", s.Name, got, s.Digest)
+		}
+		if s.Description == "" || !strings.HasPrefix(string(b), "---\nname: "+s.Name+"\ndescription: "+s.Description+"\n---\n") {
+			t.Errorf("%s: its name or description is not that of the file", s.Name)
+		}
 	}
 }
 

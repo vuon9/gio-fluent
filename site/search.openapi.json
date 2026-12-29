@@ -1,0 +1,33 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Search rimeui.dev",
+    "version": "1",
+    "description": "Finds passages in the docs of rime, UI components for Go desktop apps. It needs no key. Cloudflare's Search for Agents answers it."
+  },
+  "servers": [{ "url": "https://rimeui.dev" }],
+  "paths": {
+    "/.well-known/search": {
+      "get": {
+        "operationId": "search",
+        "summary": "Find passages by keywords",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "One or two keywords. A whole question finds nothing. Without q, the answer says how to use the search.",
+            "schema": { "type": "string", "maxLength": 8000 },
+            "example": "sort table"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A part for each passage, with its page and score, or \"No results found.\"",
+            "content": { "text/markdown": { "schema": { "type": "string" } } }
+          },
+          "503": { "description": "The search is not there now. Try again after the time in Retry-After." }
+        }
+      }
+    }
+  }
+}
