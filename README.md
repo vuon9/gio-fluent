@@ -82,7 +82,7 @@ To see how many frames a second your computer draws, add `-speed` and keep its w
 
 ## What to know before you use it
 
-- **It is new.** Names and sizes still change, and there are no releases yet.
+- **It is new.** Names and sizes still change from one [release](https://github.com/vuon9/rime/releases) to the next.
 - **Screen readers do not work with it on a desktop.** The controls have labels, but Gio does not pass them on there.
 - **It carries a changed Gio.** The [`gio`](gio) folder is Gio v0.10.3 with changes, such as the blur and text in the weight you ask for. Changes that help every Gio app are sent to Gio, starting with [variable fonts](https://github.com/gioui/gio/pull/208). [All the changes](gio/CHANGES.md) are listed.
 

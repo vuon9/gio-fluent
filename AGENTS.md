@@ -24,7 +24,7 @@ mkdir -p /tmp/shots && SHOTS=/tmp/shots go test -run TestShots ./cmd/gallery   #
 site/build.sh /tmp/site                                # all of rimeui.dev, to serve from that folder
 ```
 
-Pull requests have no CI. A push to `main` publishes `site/` and the gallery to https://rimeui.dev/.
+Pull requests have no CI. A release publishes `site/` and the gallery to https://rimeui.dev/, and a push to `main` does not.
 
 ## Where things are
 
@@ -85,6 +85,16 @@ Change `gio/` only when rime cannot do it from outside. Keep the change small, a
 - Every change goes to `main` through a pull request, and every pull request has an artifact (see below).
 - Do not commit plans, reports, or mockups. `design/` stays local.
 - No line in a commit or pull request says that a tool wrote it.
+
+## Release
+
+rime and `gio/` are two modules, so a version is two tags on one commit: `v0.3.0` and `gio/v0.3.0`. The Release workflow makes both, and the release on GitHub with the titles of the pull requests as its notes. Then it publishes rimeui.dev. A version is permanent, so run it only when asked:
+
+```bash
+gh workflow run release.yml -f version=v0.3.0
+```
+
+If it fails on the way, run its failed jobs again, not a new run: the tags that are there stay.
 
 ## The artifact of a pull request
 
