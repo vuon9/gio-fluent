@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"strings"
@@ -162,6 +163,43 @@ func TestSliderEnds(t *testing.T) {
 		frame()
 		if f.Value != tt.want {
 			t.Errorf("a press at %v: %v, want %v", tt.x, f.Value, tt.want)
+		}
+	}
+}
+
+// Hover titles are for some choices, or none: the pointer goes over each all
+// the same.
+func TestNoTips(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	bs, labels := []*widget.Clickable{new(widget.Clickable), new(widget.Clickable)}, []string{"List", "Board"}
+	for _, tips := range [][]string{nil, {}, {"As a list"}} {
+		for name, w := range map[string]layout.Widget{
+			"Segmented":     func(gtx layout.Context) layout.Dimensions { return th.Segmented(gtx, bs, labels, tips, 0) },
+			"SegmentedFill": func(gtx layout.Context) layout.Dimensions { return th.SegmentedFill(gtx, bs, labels, tips, 0) },
+			"Chips": func(gtx layout.Context) layout.Dimensions {
+				return th.Chips(gtx, bs, labels, 0, make([]bool, len(tips)))
+			},
+		} {
+			t.Run(fmt.Sprint(name, len(tips)), func(t *testing.T) {
+				defer func() {
+					if err := recover(); err != nil {
+						t.Error(tips, err)
+					}
+				}()
+				r := new(input.Router)
+				routed(r, w)
+				over := 0
+				for x := float32(5); x < 400; x += 10 {
+					r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(x, 15)})
+					routed(r, w)
+					if bs[1].Hovered() {
+						over++
+					}
+				}
+				if over == 0 {
+					t.Error("the pointer was never over the second choice")
+				}
+			})
 		}
 	}
 }
