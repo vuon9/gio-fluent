@@ -230,13 +230,20 @@ func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, 
 }
 
 // Meter is a 6 dp bar filled to frac (0 to 1), in the warning color from
-// 0.8 on.
+// 0.8 on. For a bar where full is not a warning, such as a share of a total,
+// use MeterIn.
 func (th *Theme) Meter(gtx layout.Context, frac float32) layout.Dimensions {
+	return th.MeterIn(gtx, frac, th.meterFill(frac))
+}
+
+// MeterIn is a Meter in a color of your own at any frac, such as Fg2 for a
+// share of a total or BrandFg for a download.
+func (th *Theme) MeterIn(gtx layout.Context, frac float32, c color.NRGBA) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(6))
 	r := gtx.Dp(3)
 	paint.FillShape(gtx.Ops, th.Pressed, shape(gtx, image.Rectangle{Max: size}, r))
 	if w := int(float32(size.X) * min(max(frac, 0), 1)); w > 0 {
-		paint.FillShape(gtx.Ops, th.meterFill(frac), shape(gtx, image.Rect(0, 0, w, size.Y), r))
+		paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(0, 0, w, size.Y), r))
 	}
 	return layout.Dimensions{Size: size}
 }
@@ -465,12 +472,20 @@ func (th *Theme) Spinner(gtx layout.Context, size unit.Dp) layout.Dimensions {
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
 
-// Ring is a Meter bent round: it fills clockwise from the top.
+// Ring is a Meter bent round: it fills clockwise from the top, in the warning
+// color from 0.8 on. For a ring where full is not a warning, such as a
+// countdown, use RingIn.
 func (th *Theme) Ring(gtx layout.Context, size unit.Dp, frac float32) layout.Dimensions {
+	return th.RingIn(gtx, size, frac, th.meterFill(frac))
+}
+
+// RingIn is a Ring in a color of your own at any frac, such as BrandFg for a
+// countdown.
+func (th *Theme) RingIn(gtx layout.Context, size unit.Dp, frac float32, c color.NRGBA) layout.Dimensions {
 	px := gtx.Dp(size)
 	strokeArc(gtx, px, 0, 2*math.Pi, th.Stroke1)
 	if frac > 0 {
-		strokeArc(gtx, px, -math.Pi/2, 2*math.Pi*float64(min(frac, 1)), th.meterFill(frac))
+		strokeArc(gtx, px, -math.Pi/2, 2*math.Pi*float64(min(frac, 1)), c)
 	}
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
@@ -480,17 +495,12 @@ func strokeArc(gtx layout.Context, px int, from, span float64, c color.NRGBA) {
 	d := float32(px)
 	w := d / 8
 	r := d/2 - w/2
+	mid := f32.Pt(d/2, d/2)
+	sin, cos := math.Sincos(from)
 	var p clip.Path
 	p.Begin(gtx.Ops)
-	for i := 0; i <= 24; i++ {
-		a := from + span*float64(i)/24
-		pt := f32.Pt(d/2+r*float32(math.Cos(a)), d/2+r*float32(math.Sin(a)))
-		if i == 0 {
-			p.MoveTo(pt)
-		} else {
-			p.LineTo(pt)
-		}
-	}
+	p.MoveTo(mid.Add(f32.Pt(r*float32(cos), r*float32(sin))))
+	p.ArcTo(mid, mid, float32(span))
 	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: w}.Op())
 }
 
