@@ -4,8 +4,10 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"gioui.org/f32"
@@ -20,7 +22,10 @@ import (
 )
 
 // Chart is numbers to compare: bars for a few things, or lines for how
-// something changes over time. The pointer over it shows the values there.
+// something changes over time. The pointer over it shows the values there. With
+// Animate it grows when it is first shown, and moves to new values when the app
+// gives it others, as a filter over it does; it grows again when there are more
+// or fewer of them.
 type Chart struct {
 	Title  string   // what it shows, to a screen reader: "Spending by month"
 	Labels []string // under it, one for each value; those there is no room for are left out
@@ -28,8 +33,11 @@ type Chart struct {
 	Format func(v float64) string // writes a value: "$1,200"; the plain number unless set
 	Height unit.Dp                // 200 unless set; it is as wide as it can be
 
-	on int         // the values under the pointer, from 1; 0 for none
-	at image.Point // the pointer
+	Animate bool
+
+	on   int         // the values under the pointer, from 1; 0 for none
+	at   image.Point // the pointer
+	move chartMove
 }
 
 // Series is one set of the values in a Chart, a line or the bars of one color.
@@ -54,23 +62,23 @@ func (th *Theme) BarChart(gtx layout.Context, c *Chart) layout.Dimensions {
 		gap := gtx.Dp(2)
 		w := min(max((p.slot*.7-float32(gap*(m-1)))/float32(m), 1), float32(gtx.Dp(24)))
 		all := w*float32(m) + float32(gap*(m-1))
-		zero := int(p.y(0))
+		zero := int(p.y(p.zero))
 		for s := range c.Series {
 			col := th.seriesColor(c, s)
 			for i := range p.n {
 				v, ok := c.value(s, i)
-				if !ok || v == 0 {
+				if high := p.at[s*p.n+i]; !ok || v == 0 && high == p.zero {
 					continue
 				}
-				x := p.x(i) - all/2 + float32(s)*(w+float32(gap))
-				r := image.Rect(int(x), int(p.y(v)), int(x)+int(w), zero)
+				x, y := p.x(i)-all/2+float32(s)*(w+float32(gap)), int(p.y(p.at[s*p.n+i]))
+				r := image.Rect(int(x), y, int(x)+int(w), zero)
 				if r.Dy() == 0 { // too little to see is not nothing
 					r.Min.Y--
 				}
 				in := clip.Rect(r).Push(gtx.Ops)
 				// Round where it ends and square at zero, where the rest is cut off.
 				radius := min(gtx.Dp(min(RadiusM, 4)), r.Dx()/2)
-				if v > 0 {
+				if y <= zero {
 					r.Max.Y += radius * 2
 				} else {
 					r.Min.Y -= radius * 2
@@ -88,33 +96,33 @@ func (th *Theme) LineChart(gtx layout.Context, c *Chart) layout.Dimensions {
 	return th.chart(gtx, c, false, func(gtx layout.Context, p plot) {
 		for s := range c.Series {
 			col := th.seriesColor(c, s)
-			dot := func(i int, v float64) {
+			y := func(i int) float32 { return p.y(p.at[s*p.n+i]) }
+			dot := func(i int) {
 				r := gtx.Dp(4)
-				at := image.Pt(int(p.x(i)), int(p.y(v)))
+				at := image.Pt(int(p.x(i)), int(y(i)))
 				paint.FillShape(gtx.Ops, col, clip.Ellipse{Min: at.Sub(image.Pt(r, r)), Max: at.Add(image.Pt(r, r))}.Op(gtx.Ops))
 			}
 			var line clip.Path
 			line.Begin(gtx.Ops)
 			long := 0 // points in the line so far
 			for i := range p.n {
-				v, ok := c.value(s, i)
-				if !ok {
+				if _, ok := c.value(s, i); !ok {
 					long = 0
 					continue
 				}
 				if long++; long == 1 {
-					line.MoveTo(f32.Pt(p.x(i), p.y(v)))
+					line.MoveTo(f32.Pt(p.x(i), y(i)))
 				} else {
-					line.LineTo(f32.Pt(p.x(i), p.y(v)))
+					line.LineTo(f32.Pt(p.x(i), y(i)))
 				}
 			}
 			paint.FillShape(gtx.Ops, col, clip.Stroke{Path: line.End(), Width: float32(gtx.Dp(2))}.Op())
 			for i := range p.n {
-				v, ok := c.value(s, i)
+				_, ok := c.value(s, i)
 				_, before := c.value(s, i-1)
 				_, after := c.value(s, i+1)
 				if ok && (i == c.on-1 || !before && !after) { // one on its own has no line
-					dot(i, v)
+					dot(i)
 				}
 			}
 		}
@@ -167,13 +175,52 @@ type plot struct {
 	in       image.Rectangle
 	n        int
 	slot     float32
-	from, to float64 // at the bottom and the top
+	from, to float64   // at the bottom and the top
+	zero     float64   // how high zero is, 0 at the bottom and 1 at the top
+	at       []float64 // how high each value is, those of a series after those of the one before
 }
 
 func (p plot) x(i int) float32 { return float32(p.in.Min.X) + (float32(i)+.5)*p.slot }
 
-func (p plot) y(v float64) float32 {
-	return float32(p.in.Max.Y) - float32((v-p.from)/(p.to-p.from))*float32(p.in.Dy())
+func (p plot) high(v float64) float64 { return (v - p.from) / (p.to - p.from) }
+
+func (p plot) y(high float64) float32 { return float32(p.in.Max.Y) - float32(high)*float32(p.in.Dy()) }
+
+// chartMove is a chart on its way to other values. It keeps how high they are,
+// not the values, so nothing jumps when the scale changes too.
+type chartMove struct {
+	n            int
+	was, now, to []float64
+	zero         [3]float64 // how high zero was, is and will be
+	since        time.Time
+}
+
+const moveFor = 400 * time.Millisecond
+
+// step moves p a frame on.
+func (m *chartMove) step(gtx layout.Context, p *plot) {
+	if m.n != p.n || !slices.Equal(m.to, p.at) || m.zero[2] != p.zero {
+		if m.n != p.n || len(m.to) != len(p.at) { // more or fewer: it grows anew
+			m.now = make([]float64, len(p.at))
+			for i := range m.now {
+				m.now[i] = min(max(p.zero, 0), 1)
+			}
+			m.zero[1] = p.zero
+		}
+		m.n, m.was, m.to, m.since = p.n, slices.Clone(m.now), p.at, gtx.Now
+		m.zero[0], m.zero[2] = m.zero[1], p.zero
+	}
+	left := 1 - float64(gtx.Now.Sub(m.since))/float64(moveFor)
+	if left > 0 {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	left = min(max(left, 0), 1)
+	left *= left * left // quick at first, then slow
+	for i, to := range m.to {
+		m.now[i] = to + (m.was[i]-to)*left
+	}
+	m.zero[1] = m.zero[2] + (m.zero[0]-m.zero[2])*left
+	p.at, p.zero = m.now, m.zero[1]
 }
 
 // scale is a range around lo to hi and a step in it, all of them round
@@ -219,6 +266,16 @@ func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx la
 	}
 	var step float64
 	p.from, p.to, step = scale(lo, hi)
+	p.zero, p.at = p.high(0), make([]float64, p.n*len(c.Series))
+	for i := range p.at {
+		p.at[i] = p.zero
+		if v, ok := c.value(i/p.n, i%p.n); ok {
+			p.at[i] = p.high(v)
+		}
+	}
+	if c.Animate {
+		c.move.step(gtx, &p)
+	}
 
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	if c.Title != "" {
@@ -265,7 +322,7 @@ func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx la
 	p.in = image.Rect(left, top, max(size.X, left), max(size.Y-bottom, top))
 	p.slot = float32(p.in.Dx()) / float32(max(p.n, 1))
 	for _, t := range ticks {
-		y := int(p.y(t.v))
+		y := int(p.y(p.high(t.v)))
 		t.draw(left-gtx.Dp(10)-t.wide, y-high.Y/2)
 		col := th.Stroke2
 		if t.v == 0 {

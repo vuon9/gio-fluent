@@ -126,6 +126,51 @@ func TestChartEdges(t *testing.T) {
 	}
 }
 
+// A chart that moves starts at zero, goes to its values, goes on from where it
+// is when they change on the way, and asks for no frame once it is there.
+func TestChartAnimate(t *testing.T) {
+	th, r := New(true, NewShaper(), Accent{}), new(input.Router)
+	c := &Chart{Animate: true, Series: []Series{{Values: []float64{50, 100}}}}
+	draw := func(ms int) (float64, bool) {
+		ops := new(op.Ops)
+		th.BarChart(layout.Context{Ops: ops, Now: time.Unix(1000, 0).Add(time.Duration(ms) * time.Millisecond), Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(430, 300))}, c)
+		r.Frame(ops)
+		_, more := r.WakeupTime()
+		return c.move.now[0], more
+	}
+	near := func(what string, got, want float64) {
+		if math.Abs(got-want) > 1e-9 {
+			t.Errorf("%s: %v high, not %v", what, got, want)
+		}
+	}
+	at, more := draw(0)
+	near("first shown", at, 0)
+	if !more {
+		t.Error("it asks for no frame when first shown")
+	}
+	mid, _ := draw(100)
+	if mid <= 0 || mid >= .5 {
+		t.Errorf("on the way: %v high", mid)
+	}
+	c.Series[0].Values = []float64{100, 50}
+	at, _ = draw(100)
+	near("changed on the way", at, mid)
+	at, more = draw(500)
+	near("there", at, 1)
+	if more {
+		t.Error("it asks for frames when it is there")
+	}
+	c.Series[0].Values = []float64{100, 50, 10}
+	at, _ = draw(600)
+	near("one more value", at, 0)
+
+	c.Animate = false
+	draw(700)
+	if r.WakeupTime(); c.move.n != 3 || !slices.Equal(c.move.now, []float64{0, 0, 0}) {
+		t.Error("it moves without Animate")
+	}
+}
+
 func BenchmarkLineChart(b *testing.B) {
 	th, c := New(true, NewShaper(), Accent{}), &Chart{Series: []Series{{Values: make([]float64, 1000)}}}
 	for i := range c.Series[0].Values {

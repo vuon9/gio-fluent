@@ -109,6 +109,7 @@ type gallery struct {
 	iconSearch rime.Field
 	rename     rime.Field
 	charts     []*rime.Chart
+	filters    [2]int // what is picked over the first two charts
 
 	parts    parts
 	alerts   []*rime.Alert
