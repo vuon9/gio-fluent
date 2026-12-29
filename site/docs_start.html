@@ -4,14 +4,14 @@
 		<li>In a new, empty folder, make a module first. An app that has a <code>go.mod</code> skips this.
 <pre><code>go mod init myapp</code></pre></li>
 		<li>Point your module at rime's copy of Gio. The official Gio cannot blur what is behind a pane, so rime does not build with it.
-<pre><code>go mod edit -replace gioui.org=github.com/vuon9/rime/gio@main</code></pre></li>
+<pre><code>go mod edit -replace gioui.org=github.com/vuon9/rime/gio@latest</code></pre></li>
 		<li>Add rime.
-<pre><code>go get github.com/vuon9/rime@main</code></pre></li>
+<pre><code>go get github.com/vuon9/rime@latest</code></pre></li>
 		<li>Write code that uses rime, such as <a href="#first">a first window</a> saved as <code>main.go</code>, and only then tidy and run. Before any code uses rime, <code>go mod tidy</code> takes it out of <code>go.mod</code> again.
 <pre><code>go mod tidy
 go run .</code></pre></li>
 	</ol>
-	<p>Go replaces <code>main</code> with a fixed version. To move to a newer one, run steps 2 and 3 again, then <code>go mod tidy</code>.</p>
+	<p>Go replaces <code>latest</code> with a fixed version. To move to a newer one, run steps 2 and 3 again, then <code>go mod tidy</code>.</p>
 
 	<h2 id="agent">Let your agent do it</h2>
 	<p>Feeling lazy? Give this to your coding agent, in the folder of your app.</p>
