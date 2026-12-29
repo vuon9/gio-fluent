@@ -230,13 +230,20 @@ func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, 
 }
 
 // Meter is a 6 dp bar filled to frac (0 to 1), in the warning color from
-// 0.8 on.
+// 0.8 on. For a bar where full is not a warning, such as a share of a total,
+// use MeterIn.
 func (th *Theme) Meter(gtx layout.Context, frac float32) layout.Dimensions {
+	return th.MeterIn(gtx, frac, th.meterFill(frac))
+}
+
+// MeterIn is a Meter in a color of your own at any frac, such as Fg2 for a
+// share of a total or BrandFg for a download.
+func (th *Theme) MeterIn(gtx layout.Context, frac float32, c color.NRGBA) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(6))
 	r := gtx.Dp(3)
 	paint.FillShape(gtx.Ops, th.Pressed, shape(gtx, image.Rectangle{Max: size}, r))
 	if w := int(float32(size.X) * min(max(frac, 0), 1)); w > 0 {
-		paint.FillShape(gtx.Ops, th.meterFill(frac), shape(gtx, image.Rect(0, 0, w, size.Y), r))
+		paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(0, 0, w, size.Y), r))
 	}
 	return layout.Dimensions{Size: size}
 }
