@@ -58,7 +58,7 @@ func (th *Theme) Dialog(gtx layout.Context, d *Dialog, w layout.Widget) Answer {
 		}
 		gtx.Execute(key.FocusCmd{Tag: focus})
 	}
-	if a := d.answer(gtx); a != Unanswered {
+	if a := d.answer(gtx, th.MenuOpen()); a != Unanswered {
 		d.Open = false
 		gtx.Execute(key.FocusCmd{Tag: th.Back})
 		return a
@@ -86,8 +86,9 @@ func (th *Theme) Dialog(gtx layout.Context, d *Dialog, w layout.Widget) Answer {
 	return Unanswered
 }
 
-// answer takes the clicks and keys that close d.
-func (d *Dialog) answer(gtx layout.Context) Answer {
+// answer takes the clicks and keys that close d. Esc closes what is open over
+// it first.
+func (d *Dialog) answer(gtx layout.Context, over bool) Answer {
 	a := Unanswered
 	switch {
 	case d.yes.Clicked(gtx):
@@ -97,7 +98,10 @@ func (d *Dialog) answer(gtx layout.Context) Answer {
 	case d.no.Clicked(gtx), d.scrim.Clicked(gtx):
 		a = Cancelled
 	}
-	filters := []event.Filter{key.FocusFilter{Target: d}, key.Filter{Name: key.NameEscape}, key.Filter{Focus: d, Name: key.NameReturn}}
+	filters := []event.Filter{key.FocusFilter{Target: d}, key.Filter{Focus: d, Name: key.NameReturn}}
+	if !over {
+		filters = append(filters, key.Filter{Name: key.NameEscape})
+	}
 	if d.Focus != nil {
 		filters = append(filters, key.Filter{Focus: d.Focus, Name: key.NameReturn})
 	}

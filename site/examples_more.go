@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -131,6 +133,20 @@ func values(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Stepper(gtx, &less, &plus, fmt.Sprint(copies), "copies")
 		})
+}
+
+//doc:end
+
+//doc:colors
+var brand = rime.ColorPicker{Title: "Brand", Value: color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 255}}
+var note = rime.ColorPicker{Value: color.NRGBA{R: 0x2a, G: 0x9d, B: 0xa8, A: 204}, Mode: rime.ColorRGB,
+	Opacity: true, Saves: true, Saved: []color.NRGBA{{R: 0xd1, G: 0x34, B: 0x38, A: 255}, {R: 0xe8, G: 0xc2, B: 0x2c, A: 255}}}
+
+func colors(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	// brand.Value and note.Value are the colors, and note.Saved is for the app to keep.
+	return layout.Flex{Gap: gtx.Dp(40)}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ColorPicker(gtx, &note) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &brand) }))
 }
 
 //doc:end
@@ -333,6 +349,54 @@ func confirm(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		func(gtx layout.Context) layout.Dimensions {
 			return th.ConfirmChoices(gtx, "Delete the branch?", []string{"Everywhere", "Only here"},
 				[]*widget.Clickable{&everywhere, &onlyLocal}, &keep)
+		})
+}
+
+//doc:end
+
+//doc:dates
+var due = rime.DatePicker{Title: "Due date"}
+var remind = rime.DatePicker{Title: "Reminder", WithTime: true, Value: time.Date(2027, 3, 12, 14, 0, 0, 0, time.Local)}
+var alarm = rime.TimePicker{Hour: 7, Minute: 30, Title: "Alarm"}
+
+func dates(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	// th.FirstDay and th.AmPm, set after rime.New, say how weeks and times look.
+	return row(gtx, 12,
+		func(gtx layout.Context) layout.Dimensions {
+			d, changed := th.DatePicker(gtx, &remind)
+			if changed {
+				// remind.Value is the day and the time on it
+			}
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.DatePicker(gtx, &due) // due.Value is zero until a day is picked
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.TimePicker(gtx, &alarm)
+			return d
+		})
+}
+
+//doc:end
+
+//doc:ranges
+var stay = rime.DateRange{Title: "Stay", From: time.Date(2027, 3, 9, 0, 0, 0, 0, time.Local), To: time.Date(2027, 3, 18, 0, 0, 0, 0, time.Local)}
+var shift = rime.DateRange{Title: "Shift", WithTime: true, From: time.Date(2027, 3, 12, 22, 0, 0, 0, time.Local), To: time.Date(2027, 3, 13, 6, 0, 0, 0, time.Local)}
+
+func ranges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return row(gtx, 12,
+		func(gtx layout.Context) layout.Dimensions {
+			d, changed := th.DateRange(gtx, &stay)
+			if changed {
+				// stay.From and stay.To are the first and the last day
+			}
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.DateRange(gtx, &shift)
+			return d
 		})
 }
 

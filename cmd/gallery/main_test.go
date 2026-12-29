@@ -36,7 +36,7 @@ func newScreen(page string) *screen {
 func (s *screen) frame() {
 	s.now = s.now.Add(time.Second)
 	ops := new(op.Ops)
-	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, 2400))})
+	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, 3200))})
 	s.r.Frame(ops)
 }
 
@@ -525,5 +525,40 @@ func TestCopyCode(t *testing.T) {
 	s.click(t, "Copy")
 	if _, got, _ := s.r.WriteClipboard(); word == "" || string(got) != word {
 		t.Fatalf("copied %q, with %q selected", got, word)
+	}
+}
+
+// A color button opens its picker, which stays open while one picks in it,
+// keeps Tab in it, and closes with Esc. A basic one closes with a pick.
+func TestColorButton(t *testing.T) {
+	s := newScreen("Controls")
+	s.g.parts.color = rime.ColorPicker{Basic: true} // the one in the page has the same names
+	open := func() bool { return s.g.th.MenuOpen() }
+	s.click(t, "Marker")
+	s.click(t, "#3A63D8")
+	if got := rime.Hex(s.g.parts.marker.Value); !open() || got != "#3A63D8" {
+		t.Fatalf("open %v, the color is %s", open(), got)
+	}
+	s.click(t, "HSB")
+	for range 40 { // more than it has stops
+		s.r.MoveFocus(key.FocusForward)
+		s.frame()
+		if !open() {
+			t.Fatal("Tab closed it")
+		}
+	}
+	s.typed("x") // to no field outside of it
+	if s.g.parts.field.Text() != "" {
+		t.Fatal("Tab went out of it")
+	}
+	s.r.Queue(key.Event{Name: key.NameEscape, State: key.Press})
+	s.frame()
+	if open() {
+		t.Fatal("Esc left it open")
+	}
+	s.click(t, "Label")
+	s.click(t, "#D13438")
+	if got := rime.Hex(s.g.parts.label.Value); open() || got != "#D13438" {
+		t.Fatalf("open %v, the color is %s", open(), got)
 	}
 }
