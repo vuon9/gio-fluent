@@ -1,0 +1,9 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://rimeui.dev/.well-known/search",
+      "service-desc": [{ "href": "https://rimeui.dev/search.openapi.json", "type": "application/json" }],
+      "service-doc": [{ "href": "https://rimeui.dev/.well-known/search", "type": "text/markdown" }]
+    }
+  ]
+}

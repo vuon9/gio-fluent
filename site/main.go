@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"go/scanner"
 	"go/token"
@@ -11,6 +13,7 @@ import (
 	"io/fs"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -69,7 +72,14 @@ func write(out string) error {
 	if err := put(out, "sitemap.xml", []byte(sitemap())); err != nil {
 		return err
 	}
-	for _, dir := range []string{"style.css", "analytics.js", "pictures"} {
+	skills, err := skillIndex()
+	if err != nil {
+		return err
+	}
+	if err := put(out, ".well-known/agent-skills/index.json", skills); err != nil {
+		return err
+	}
+	for _, dir := range []string{"style.css", "analytics.js", "webmcp.js", "pictures", ".well-known", "search.openapi.json"} {
 		err := fs.WalkDir(root, "site/"+dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() {
 				return err
@@ -85,6 +95,33 @@ func write(out string) error {
 		}
 	}
 	return nil
+}
+
+// skillIndex lists the skills for coding agents, each with the checksum of its
+// file: https://github.com/cloudflare/agent-skills-discovery-rfc
+func skillIndex() ([]byte, error) {
+	files, err := fs.Glob(root, "site/.well-known/agent-skills/*/SKILL.md")
+	if err != nil {
+		return nil, err
+	}
+	type skill struct {
+		Name        string `json:"name"`
+		Type        string `json:"type"`
+		Description string `json:"description"`
+		URL         string `json:"url"`
+		Digest      string `json:"digest"`
+	}
+	var skills []skill
+	for _, file := range files {
+		b, err := fs.ReadFile(root, file)
+		if err != nil {
+			return nil, err
+		}
+		_, about, _ := strings.Cut(string(b), "\ndescription: ")
+		about, _, _ = strings.Cut(about, "\n")
+		skills = append(skills, skill{path.Base(path.Dir(file)), "skill-md", about, strings.TrimPrefix(file, "site"), fmt.Sprintf("sha256:%x", sha256.Sum256(b))})
+	}
+	return json.MarshalIndent(map[string]any{"$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json", "skills": skills}, "", "  ")
 }
 
 const address = "https://rimeui.dev/"
