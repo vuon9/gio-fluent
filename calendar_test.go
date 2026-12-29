@@ -202,7 +202,7 @@ func TestTimePicker(t *testing.T) {
 // beside a calendar closes it and presses nothing else.
 func TestCloseOverDialog(t *testing.T) {
 	th := New(true, NewShaper(), Accent{})
-	p, m := &DatePicker{Title: "Due"}, &Menu{Title: "Size"}
+	p, m, c := &DatePicker{Title: "Due"}, &Menu{Title: "Size"}, &ColorPicker{Title: "Label"}
 	d := &Dialog{Title: "New task", Action: "Add"}
 	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
 		th.Dialog(gtx, d, func(gtx layout.Context) layout.Dimensions {
@@ -211,14 +211,15 @@ func TestCloseOverDialog(t *testing.T) {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					d, _ := th.Menu(gtx, m, "", "", []MenuItem{{Label: "Small"}}, false)
 					return d
-				}))
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, c) }))
 		})
 		return layout.Dimensions{}
 	}}
 	d.Show()
 	s.frame()
 	s.frame()
-	for title, open := range map[string]*bool{"Due": &p.cal.menu.Open, "Size": &m.Open} {
+	for title, open := range map[string]*bool{"Due": &p.cal.menu.Open, "Size": &m.Open, "Label": &c.pop.menu.Open} {
 		s.click(t, title)
 		if !*open {
 			t.Fatal(title, "did not open")

@@ -2,6 +2,7 @@ package rime
 
 import (
 	"image"
+	"image/color"
 	"strings"
 	"testing"
 
@@ -69,6 +70,12 @@ func TestSemantics(t *testing.T) {
 			d, _ := th.DatePicker(gtx, &DatePicker{Title: "Due date"})
 			return d
 		}, "Button Due date Pick a date"},
+		{"color", func(gtx layout.Context) layout.Dimensions {
+			return th.ColorButton(gtx, &ColorPicker{Title: "Accent", Value: rgb(0x336699)})
+		}, "Button Accent #336699"},
+		{"colors", func(gtx layout.Context) layout.Dimensions {
+			return th.ColorPicker(gtx, &ColorPicker{Value: white, Swatches: []color.NRGBA{white, black}, Basic: true})
+		}, "RadioButton #FFFFFF selected, RadioButton #000000"},
 		{"item", th.Item(Item{Name: "Calendar", About: "Signed in", Click: c}), "Button Calendar"},
 		{"item, no press", th.Item(Item{Name: "Calendar"}), ""},
 		{"icon menu", func(gtx layout.Context) layout.Dimensions {

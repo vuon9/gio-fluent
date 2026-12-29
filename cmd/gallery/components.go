@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"time"
@@ -29,6 +30,17 @@ type parts struct {
 	clock       rime.TimePicker
 	days        [2]rime.DatePicker // a day alone, and with a time
 	ranges      [2]rime.DateRange  // the same
+	color       rime.ColorPicker   // in the page
+	accent      rime.ColorPicker   // opened by a button, as the two after it
+	marker      rime.ColorPicker
+	label       rime.ColorPicker
+}
+
+// swatches are the colors to pick with a click.
+var swatches = []color.NRGBA{
+	{R: 0xd1, G: 0x34, B: 0x38, A: 0xff}, {R: 0xe0, G: 0x7b, B: 0x1a, A: 0xff}, {R: 0xe8, G: 0xc2, B: 0x2c, A: 0xff},
+	{R: 0x18, G: 0x7a, B: 0x49, A: 0xff}, {R: 0x2a, G: 0x9d, B: 0xa8, A: 0xff}, {R: 0x3a, G: 0x63, B: 0xd8, A: 0xff},
+	{R: 0x6b, G: 0x4f, B: 0xc8, A: 0xff}, {R: 0xb5, G: 0x37, B: 0x63, A: 0xff}, {R: 0x6e, G: 0x6e, B: 0x78, A: 0xff},
 }
 
 func newParts() parts {
@@ -41,7 +53,12 @@ func newParts() parts {
 		days: [2]rime.DatePicker{{Title: "Due date"},
 			{Title: "Reminder", WithTime: true, Value: time.Date(2027, 3, 12, 14, 0, 0, 0, time.Local)}},
 		ranges: [2]rime.DateRange{{Title: "Holiday", Hint: "Any time"},
-			{Title: "Booking", WithTime: true, From: time.Date(2027, 3, 9, 9, 0, 0, 0, time.Local), To: time.Date(2027, 3, 18, 17, 30, 0, 0, time.Local)}}}
+			{Title: "Booking", WithTime: true, From: time.Date(2027, 3, 9, 9, 0, 0, 0, time.Local), To: time.Date(2027, 3, 18, 17, 30, 0, 0, time.Local)}},
+		color: rime.ColorPicker{Value: swatches[4], Mode: rime.ColorHSL, Opacity: true, Swatches: swatches, Saves: true,
+			Saved: []color.NRGBA{{R: 0xf4, G: 0xb8, B: 0xa0, A: 0xff}, {R: 0x3a, G: 0x63, B: 0xd8, A: 0x66}}},
+		accent: rime.ColorPicker{Title: "Accent", Value: swatches[5]},
+		marker: rime.ColorPicker{Title: "Marker", Value: color.NRGBA{R: 0xe8, G: 0xc2, B: 0x2c, A: 0x80}, Mode: rime.ColorRGB, Opacity: true, Swatches: swatches, Saves: true},
+		label:  rime.ColorPicker{Title: "Label", Value: swatches[3], Swatches: swatches, Basic: true}}
 }
 
 // row is one line of the page: a control's name, as in the code, and the
@@ -166,6 +183,14 @@ func (g *gallery) fields() []row {
 		}},
 		{name: "DatePicker", states: []layout.Widget{day(&p.days[0]), day(&p.days[1])}},
 		{name: "DateRange", states: []layout.Widget{span(&p.ranges[0]), span(&p.ranges[1])}},
+		{name: "ColorButton", states: []layout.Widget{
+			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.accent) },
+			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.marker) },
+			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.label) },
+		}},
+		{name: "ColorPicker", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			return th.Card(gtx, func(gtx layout.Context) layout.Dimensions { return th.ColorPicker(gtx, &p.color) })
+		}}},
 	}
 }
 
