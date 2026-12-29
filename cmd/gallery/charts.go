@@ -25,7 +25,7 @@ func newCharts() []*rime.Chart {
 		days.Labels = append(days.Labels, fmt.Sprint("Dec ", i+1))
 		wave := math.Sin(float64(i) / 3)
 		for s, v := range []float64{52 + 14*wave + float64(i*7%11), 14 - 5*wave + float64(i*5%7), 5 + float64(i*3%5)} {
-			if s == 0 && (i == 12 || i == 13) {
+			if i == 12 || i == 13 {
 				v = math.NaN() // the runner was off
 			}
 			days.Series[s].Values = append(days.Series[s].Values, math.Round(v))
