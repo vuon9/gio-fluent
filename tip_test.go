@@ -10,6 +10,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 )
 
@@ -125,4 +126,146 @@ func TestTipKeys(t *testing.T) {
 	tt.is(t, "with the pointer on another", "Bold")
 	tt.to(image.Pt(600, 400), 0)
 	tt.is(t, "and gone again", "Link")
+}
+
+// The pointer can go onto a title, which then stays, and is not on what is under
+// it. A little beside it the title goes.
+func TestTipStays(t *testing.T) {
+	tt := newTipTest()
+	tt.to(image.Pt(16, 16), tipRest)
+	box := tt.th.l.tipBox
+	on := box.Min.Add(box.Max).Div(2)
+	under := new(widget.Clickable) // as large as the window, under it
+	w := tt.w
+	tt.w = func(gtx layout.Context) layout.Dimensions {
+		g := gtx
+		g.Constraints = layout.Exact(image.Pt(800, 600))
+		under.Layout(g, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Max} })
+		return w(gtx)
+	}
+	for _, at := range []image.Point{{16, 34}, on, on.Add(image.Pt(3, 2))} { // over the gap to it
+		tt.to(at, tipWarm*2)
+		tt.is(t, "on the way to it and on it", "Bold")
+		if tt.th.l.tipBox != box {
+			t.Fatalf("it moved from %v to %v", box, tt.th.l.tipBox)
+		}
+	}
+	if under.Hovered() {
+		t.Error("the pointer is on what is under it too")
+	}
+	tt.to(image.Pt(box.Max.X+2, box.Max.Y+2), 0)
+	tt.is(t, "beside it", "")
+	if !under.Hovered() {
+		t.Error("the pointer is not on what was under it")
+	}
+}
+
+// Esc, and Enter on the control, send a title away until the pointer or the keys
+// come again. For a dialog over the window, Esc closes that.
+func TestTipGoes(t *testing.T) {
+	tt := newTipTest()
+	tt.to(image.Pt(16, 16), tipRest)
+	tt.keys(key.NameEscape)
+	tt.is(t, "Esc with the pointer on it", "")
+	tt.to(image.Pt(600, 400), 0)
+	tt.to(image.Pt(16, 16), tipRest)
+	tt.is(t, "the pointer is back", "Bold")
+	tt.to(image.Pt(600, 400), 0)
+
+	for _, k := range []key.Name{key.NameEscape, key.NameReturn, key.NameSpace} {
+		tt = newTipTest()
+		tt.keys(key.NameTab)
+		tt.is(t, "Tab", "Bold")
+		tt.pressed(k)
+		tt.is(t, string(k), "")
+		tt.keys(key.NameTab)
+		tt.is(t, "Tab after "+string(k), "Italic")
+	}
+
+	tt = newTipTest()
+	in := new(widget.Clickable)
+	d, w := &Dialog{Title: "Sure?", Action: "Yes", Focus: in}, tt.w
+	tt.w = func(gtx layout.Context) layout.Dimensions {
+		dims := w(gtx)
+		gtx.Constraints = layout.Exact(image.Pt(800, 600))
+		tt.th.Dialog(gtx, d, func(gtx layout.Context) layout.Dimensions {
+			return tt.th.IconButton(gtx, in, Subtle, "add", "Italic", false)
+		})
+		return dims
+	}
+	d.Show()
+	tt.wait(0)
+	tt.is(t, "in a dialog", "Italic")
+	tt.keys(key.NameEscape)
+	if d.Open {
+		t.Error("Esc did not close the dialog")
+	}
+}
+
+// The titles go where Tips says, and to the other side where there is no room. In
+// an upright Toolbar they are at the right.
+func TestTipPlaces(t *testing.T) {
+	const size = 32
+	for _, tt := range []struct {
+		id    string
+		place TipPlace
+		at    image.Point // of the control
+		bar   bool
+		ok    func(tip, control image.Rectangle) bool
+	}{
+		{"under", TipUnder, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Min.Y > c.Max.Y && tip.Min.X == c.Min.X }},
+		{"over", TipOver, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Max.Y < c.Min.Y && tip.Min.X == c.Min.X }},
+		{"right", TipRight, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Min.X > c.Max.X && tip.Min.Y < c.Max.Y }},
+		{"left", TipLeft, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Max.X < c.Min.X && tip.Min.Y < c.Max.Y }},
+		{"right, with no room", TipRight, image.Pt(760, 300), false, func(tip, c image.Rectangle) bool { return tip.Max.X < c.Min.X }},
+		{"over, with no room", TipOver, image.Pt(300, 0), false, func(tip, c image.Rectangle) bool { return tip.Min.Y > c.Max.Y }},
+		{"at the pointer", TipPointer, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Min == image.Pt(310+12, 310+18) }},
+		{"in an upright Toolbar", TipUnder, image.Pt(300, 300), true, func(tip, c image.Rectangle) bool { return tip.Min.X > c.Max.X }},
+	} {
+		th, c, bar := New(true, NewShaper(), Accent{}), new(widget.Clickable), &Toolbar{Upright: true}
+		s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+			defer op.Offset(tt.at).Push(gtx.Ops).Pop()
+			button := func(gtx layout.Context) layout.Dimensions {
+				return th.IconButton(gtx, c, Standard, "add", "Add a row", false)
+			}
+			return th.Tips(gtx, tt.place, func(gtx layout.Context) layout.Dimensions {
+				if tt.bar {
+					return th.Toolbar(gtx, bar, button)
+				}
+				return button(gtx)
+			})
+		}}
+		s.frame()
+		s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(tt.at.Add(image.Pt(10, 10)))})
+		s.frame()
+		s.now = s.now.Add(tipRest)
+		s.frame()
+		s.frame()
+		tip, control := th.l.tipBox.Inset(4), image.Rectangle{Max: image.Pt(size, size)}.Add(tt.at)
+		if !th.l.tipSeen || !tt.ok(tip, control) {
+			t.Errorf("%s: it is at %v, of a control at %v", tt.id, tip, control)
+		}
+	}
+}
+
+// One that follows the pointer moves with it.
+func TestTipFollows(t *testing.T) {
+	th, c := New(true, NewShaper(), Accent{}), new(widget.Clickable)
+	s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+		return th.Tips(gtx, TipPointer, func(gtx layout.Context) layout.Dimensions {
+			d := c.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: image.Pt(400, 300)} })
+			th.TipFor(gtx, c, d, "A large picture", false)
+			return d
+		})
+	}}
+	s.frame()
+	for i, at := range []image.Point{{50, 50}, {120, 90}, {300, 200}} {
+		s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(at)})
+		s.frame()
+		s.now = s.now.Add(tipRest)
+		s.frame()
+		if got := th.l.tipBox.Inset(4).Min; got != at.Add(image.Pt(12, 18)) {
+			t.Errorf("move %d to %v: it is at %v", i, at, got)
+		}
+	}
 }

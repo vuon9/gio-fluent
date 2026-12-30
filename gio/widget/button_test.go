@@ -5,6 +5,7 @@ package widget_test
 import (
 	"image"
 	"testing"
+	"time"
 
 	"gioui.org/io/input"
 	"gioui.org/io/key"
@@ -115,5 +116,29 @@ func TestClickable(t *testing.T) {
 	}
 	if b2.Clicked(gtx) {
 		t.Error("button 2 should not have been clicked, as it only got return release")
+	}
+}
+
+// A press with a key is in the History, as one with the pointer is.
+func TestClickableHistory(t *testing.T) {
+	var r input.Router
+	var b widget.Clickable
+	now := time.Unix(1000, 0)
+	frame := func() {
+		ops := new(op.Ops)
+		b.Layout(layout.Context{Ops: ops, Now: now, Source: r.Source()}, func(gtx layout.Context) layout.Dimensions {
+			return layout.Dimensions{Size: image.Pt(100, 100)}
+		})
+		r.Frame(ops)
+	}
+	frame()
+	r.Source().Execute(key.FocusCmd{Tag: &b})
+	frame()
+	for i, name := range []key.Name{key.NameReturn, key.NameSpace, key.NameTab} {
+		r.Queue(key.Event{Name: name, State: key.Press})
+		frame()
+		if want := min(i+1, 2); len(b.History()) != want || b.History()[0].Start != now {
+			t.Errorf("after %s there are %d presses, want %d", name, len(b.History()), want)
+		}
 	}
 }

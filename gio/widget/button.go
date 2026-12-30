@@ -179,6 +179,7 @@ func (b *Clickable) update(t event.Tag, gtx layout.Context) (Click, bool) {
 			switch e.State {
 			case key.Press:
 				b.pressedKey = e.Name
+				b.history = append(b.history, Press{Start: gtx.Now, End: gtx.Now})
 			case key.Release:
 				if b.pressedKey != e.Name {
 					break

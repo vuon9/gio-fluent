@@ -171,7 +171,7 @@ func (th *Theme) Popover(gtx layout.Context, p *Popover, control, card layout.Wi
 		return th.Float(gtx, Clear, layout.UniformInset(SpaceM), card)
 	}).Size
 	call := rec.Stop()
-	at := p.beside(gtx, th, size)
+	at := p.beside(gtx, th, size, gtx.Dp(SpaceSNudge))
 	p.box = image.Rectangle{Min: at, Max: at.Add(size)}
 	off := op.Offset(at).Push(gtx.Ops)
 	stop := func(tag event.Tag) {
@@ -312,8 +312,7 @@ func (l *layer) goesOn(p *Popover) bool {
 
 // beside is where a card of size goes, from the control: on its side, or on the
 // other one when there is no room for it, and inside the window.
-func (p *Popover) beside(gtx layout.Context, th *Theme, size image.Point) image.Point {
-	gap := gtx.Dp(SpaceSNudge)
+func (p *Popover) beside(gtx layout.Context, th *Theme, size image.Point, gap int) image.Point {
 	along := func(control, card int) int {
 		switch p.Align {
 		case layout.Middle:

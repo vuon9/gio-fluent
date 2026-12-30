@@ -65,6 +65,9 @@ func (g *gallery) popovers() []row {
 			return th.IconButton(gtx, g.btn("tip "+icon), rime.Standard, icon, title, false)
 		}
 	}
+	tipAt := func(at rime.TipPlace, icon, title string) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions { return th.Tips(gtx, at, tip(icon, title)) }
+	}
 	return []row{
 		{name: "Popover", states: []layout.Widget{first}},
 		{name: "Opens on hover", under: true, states: []layout.Widget{help}},
@@ -78,6 +81,16 @@ func (g *gallery) popovers() []row {
 			}, g.previewCard)
 		}}},
 		{name: "Tooltip", states: []layout.Widget{tip("copy", "Copy"), tip("rename", "Rename"), tip("pin", "Pin to the top"), tip("delete", "Delete")}},
+		{name: "At another side", under: true, states: []layout.Widget{
+			tipAt(rime.TipOver, "add", "Over it"), tipAt(rime.TipLeft, "folder", "At its left"), tipAt(rime.TipRight, "archive", "At its right")}},
+		{name: "At the pointer", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			return th.Tips(gtx, rime.TipPointer, func(gtx layout.Context) layout.Dimensions {
+				b := g.btn("tip picture")
+				d := b.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return logo(gtx, 120) })
+				th.TipFor(gtx, b, d, "It goes where the pointer goes", false)
+				return d
+			})
+		}}},
 		g.navigationRow(),
 	}
 }
