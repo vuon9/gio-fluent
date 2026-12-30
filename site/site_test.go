@@ -146,6 +146,7 @@ Sitemap: https://rimeui.dev/sitemap.xml
 	<url><loc>https://rimeui.dev/docs/look/</loc></url>
 	<url><loc>https://rimeui.dev/docs/components/</loc></url>
 	<url><loc>https://rimeui.dev/docs/examples/</loc></url>
+	<url><loc>https://rimeui.dev/changelog/</loc></url>
 	<url><loc>https://rimeui.dev/gallery/</loc></url>
 </urlset>
 `,

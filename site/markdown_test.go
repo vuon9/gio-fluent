@@ -17,6 +17,7 @@ func TestMarkdown(t *testing.T) {
 		{"steps", "<ol><li>One.\n<pre><code>a\n\nb</code></pre></li><li>Two.</li></ol>", "1. One.\n\n   ```\n   a\n\n   b\n   ```\n2. Two."},
 		{"names", "<dl><dt><code>Begin</code></dt><dd>Starts.</dd><dt><code>End</code></dt><dd>Ends.</dd></dl>", "- `Begin`: Starts.\n- `End`: Ends."},
 		{"picture", `<picture><source srcset="/l.webp"><img src="/d.webp" alt="A form"></picture><img src="/logo.svg" alt="">`, "![A form](https://rimeui.dev/d.webp)"},
+		{"story", `<section><article><video><source src="/a.mp4"></video><div><h3>Drawers</h3><p>They slide.</p></div></article><figure><img src="/b.webp" alt="B"></figure></section>`, "### Drawers\n\nThey slide.\n\n![B](https://rimeui.dev/b.webp)"},
 		{"buttons", `<p><a class="button" href="/a">A</a><a class="button" href="/b">B</a></p><button>Copy</button>`, "- [A](https://rimeui.dev/a)\n- [B](https://rimeui.dev/b)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

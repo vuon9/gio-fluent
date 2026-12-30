@@ -53,7 +53,7 @@ func (c converter) blocks(n *html.Node) string {
 			s = "```\n" + strings.Trim(plain(k), "\n") + "\n```"
 		case atom.Ul, atom.Ol, atom.Dl:
 			s = c.list(k)
-		case atom.P, atom.Div, atom.Details, atom.Summary, atom.Picture:
+		case atom.P, atom.Div, atom.Section, atom.Article, atom.Figure, atom.Details, atom.Summary, atom.Picture:
 			if class(k, "tabs") {
 				continue
 			}

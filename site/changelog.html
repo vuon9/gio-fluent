@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}: rime</title>
+<meta name="description" content="{{.About}}">
+<link rel="icon" href="/rime.svg">
+<link rel="stylesheet" href="/style.css">
+<script src="/analytics.js" defer></script>
+<script src="/webmcp.js" defer></script>
+</head>
+<body>
+<div class="changelog">
+<nav class="pane"><a class="home" href="/"><img src="/rime.svg" width="22" height="22" alt="">rime</a><a href="/docs/">Docs</a><a target="_blank" href="/gallery/">Gallery</a><a href="/changelog/" aria-current="page">Changelog</a></nav>
+<main>
+	<h1>{{.Title}}</h1>
+	<p>{{.About}}</p>
+{{range .Releases}}	<section class="pane" id="{{.Version}}">
+		<p class="when"><a href="#{{.Version}}">{{.Version}}</a> {{or .Date "Not released yet"}}</p>
+		<h2>{{.Title}}</h2>
+{{template "notes" .}}	</section>
+{{end}}</main>
+</div>
+{{template "foot"}}
+<script>
+	// The parts of .views show one at a time, with a button for each.
+	for (const views of document.querySelectorAll(".views")) {
+		const all = [...views.querySelectorAll("figure")], bar = Object.assign(document.createElement("div"), { className: "switch" });
+		const show = (i) => all.forEach((view, k) => { view.hidden = k !== i; bar.children[k].ariaPressed = k === i; });
+		bar.append(...all.map((view, i) => Object.assign(document.createElement("button"), { type: "button", textContent: view.dataset.name, onclick: () => show(i) })));
+		views.append(bar);
+		show(0);
+	}
+	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	const seen = new IntersectionObserver((entries) => {
+		for (const { target, isIntersecting } of entries) isIntersecting ? target.play().catch(() => {}) : target.pause();
+	}, { threshold: .3 });
+	for (const clip of document.querySelectorAll("video")) still ? clip.controls = true : seen.observe(clip);
+	for (const button of document.querySelectorAll(".ask button")) button.onclick = async () => {
+		await navigator.clipboard.writeText(button.parentNode.querySelector("code").textContent);
+		button.textContent = "Copied";
+		setTimeout(() => button.textContent = "Copy", 2000);
+	};
+</script>
+</body>
+</html>
+{{define "notes"}}{{.Notes}}{{if .Changes}}		<h3>Update</h3>
+		<div class="ask">
+			<pre><code>go mod edit -replace gioui.org=github.com/vuon9/rime/gio@{{.Version}}
+go get github.com/vuon9/rime@{{.Version}}
+go mod tidy</code></pre>
+			<button class="button" type="button" data-track="copy_update">Copy</button>
+		</div>
+		<details>
+			<summary>All {{len .Changes}} changes</summary>
+			<ul>{{range .Changes}}<li>{{.Title}}{{with .Number}} <a target="_blank" href="https://github.com/vuon9/rime/pull/{{.}}">#{{.}}</a>{{end}}</li>{{end}}</ul>
+		</details>
+{{end}}		<p class="talk"><b>Tried {{.Version}}?</b> If something broke, a part is missing, or you have an idea, please tell me in the <a target="_blank" data-track="open_issues" href="https://github.com/vuon9/rime/issues">issues</a>. A few words are enough.</p>
+{{end}}

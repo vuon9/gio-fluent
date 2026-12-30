@@ -15,6 +15,7 @@
 	<h1><img src="/rime.svg" width="48" height="48" alt="">rime</h1>
 	<p class="say">Frosted glass for Go desktop apps.</p>
 	<p class="ways"><a class="button main" data-track="get_started" href="/docs/">{{icon "document_text"}}Get started</a><a class="button" data-track="open_gallery" href="/gallery/">{{icon "flash"}}Try it in the browser</a>{{template "star"}}</p>
+	{{with index .Releases 0}}<p class="news"><a data-track="open_changelog" href="/changelog/"><b>New in {{.Version}}</b> {{.Title}}</a></p>{{end}}
 	<p class="tabs"><a href="#video" aria-current="true">Video</a>{{range .Slides}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</p>
 	<div class="slides" tabindex="0" role="region" aria-label="A video, and pictures of the gallery">
 		<a class="video" id="video" data-track="play_video" href="https://www.youtube.com/watch?v=XQQz9Mxgqe4" aria-label="Play the video, half a minute, with music">

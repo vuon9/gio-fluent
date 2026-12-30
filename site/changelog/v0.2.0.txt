@@ -1,0 +1,36 @@
+A table of 500,000 rows that says how fast it is (#25)
+Scroll, a list with rime's bar, and Field.Mono (#27)
+No crash over a Segmented without hover titles (#28)
+Steps that work in an empty folder, round rings, colors for rings and meters, and a pause icon (#26)
+A color picker, on its own or opened by a button (#23)
+Pickers for a date, a range of dates and a time (#24)
+rimeui.dev: an API catalog, a search tool and a skill for agents (#22)
+A star button on rimeui.dev, and a README with the video and the gallery (#21)
+Home page: one line under the name (#20)
+A clearer home page, and page addresses without their query in analytics (#19)
+Every page of rimeui.dev as Markdown too, for agents (#18)
+robots.txt and sitemap.xml for rimeui.dev (#17)
+Count visits in the new Google Analytics stream (#16)
+A list scrolled fast no longer crashes a web page (#15)
+gallery: sort the table by one column, not by all five (#14)
+Tables of 50,000 rows, with a box to pick each one (#13)
+Docs in three pages, with every component on its own (#12)
+A code view: a block or a whole file, in colors (#10)
+Newer golang.org/x libraries, for their security fixes (#9)
+Count visits to rimeui.dev with Google Analytics (#8)
+A home page and docs for rimeui.dev, with the gallery one click away (#7)
+Dialogs with three answers or anything in them, and two more fields (#6)
+gio: one caret position for a tab (#5)
+Add rows with an icon, a status and controls (#4)
+AGENTS.md: the gallery is at rimeui.dev
+Add AGENTS.md, and a test that draws every gallery page
+Link the gallery at rimeui.dev
+gallery: add -speed, which prints the frames a second of each page
+Add the logo to the README
+Add a command palette, and list our changes to Gio
+Add the MIT license
+Add a README, and the gallery as a web page
+Rename to rime, with a frosted glass style
+gio: set variable fonts to the weight asked for
+Add a gallery of the controls
+gio: add the FirstClick window option
