@@ -26,6 +26,9 @@ type Autocomplete struct {
 	First   bool   // the first is picked as soon as something is typed, so that Enter takes it
 	OnClick bool   // a click in the field opens it too, before anything is typed
 	Clear   bool   // a button at the end of the field empties it
+	Fill    bool   // the field shows the suggestion that the arrow keys are at. Esc brings back what was typed
+	Always  bool   // the list is always there, in the page under the field, and not over it
+	Columns int    // the suggestions are in so many columns, such as for emojis. Left and Right go through them too
 
 	// Fuzzy finds a name by some of its letters in order too, such as Hanoi for
 	// "hni", and shows what fits best first. Else every word has to be there as it
@@ -48,6 +51,8 @@ type Autocomplete struct {
 	box     image.Rectangle // the field's box and the list, in the window
 	listed  image.Rectangle
 	combo   *Combobox // when it is the search of one
+	asked   string    // what was typed, while filled
+	filled  bool      // the field shows a suggestion
 }
 
 // Autocomplete lays out a with suggestions from items, whose Headings start a
@@ -57,18 +62,21 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 		a.open, a.picks, a.end, a.under = false, false, nil, nil
 		return th.Field(gtx, &a.Field), -1
 	}
-	a.rows = grown(a.rows, len(items))
+	a.rows, a.cols = grown(a.rows, len(items)), max(a.Columns, 1)
+	if a.Always {
+		a.open = true
+	}
 	if !a.drawn {
 		a.drawn, a.said, a.at = true, a.Text(), -1
 	}
 	var found, can []int
 	looked := false
-	if gtx.Focused(&a.Editor) {
+	if gtx.Focused(&a.Editor) || a.Always {
 		found, can = a.find(items)
 		looked = true
 	}
 	was := a.Text()
-	taken := a.keys(gtx, th, can) // before the editor, which moves the caret with them
+	taken := a.keys(gtx, th, items, found, can) // before the editor, which moves the caret with them
 	for {
 		if _, ok := a.Editor.Update(gtx); !ok {
 			break
@@ -84,7 +92,7 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 		gtx.Execute(key.FocusCmd{Tag: &a.Editor})
 	}
 	if text := a.Text(); text != a.said {
-		a.said, a.at, a.name = text, -1, ""
+		a.said, a.at, a.name, a.filled = text, -1, "", false
 		a.list.Position = layout.Position{}
 		if c != nil && !c.Several && text == "" {
 			c.Picked, c.wanted = nil, ""
@@ -120,13 +128,13 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 	}
 	a.had, a.pressed = focused, th.l.press
 	if !focused || !gtx.Enabled() {
-		a.open = false
+		a.open, a.filled = false, false
 	}
 	if a.open && (!looked || a.Text() != was) {
 		found, can = a.find(items)
 	}
-	if a.name != "" && (a.at < 0 || a.at >= len(can) || items[can[a.at]].Label != a.name) { // others came
-		a.at = slices.IndexFunc(can, func(i int) bool { return items[i].Label == a.name })
+	if a.name != "" && (a.at < 0 || a.at >= len(can) || items[can[a.at]].id() != a.name) { // others came
+		a.at = slices.IndexFunc(can, func(i int) bool { return items[i].id() == a.name })
 	}
 	seen := a.open && (len(found) > 0 || a.Status != "" || a.Loading || a.Nothing != "")
 	for _, i := range can {
@@ -135,11 +143,11 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 		}
 	}
 	if taken >= 0 && c != nil {
-		c.take(items[taken].Label)
+		c.take(items[taken])
 		seen = seen && a.open
 	} else if taken >= 0 {
 		a.fill(items[taken].Label)
-		a.open, a.at, a.name, seen = false, -1, "", false
+		a.open, a.at, a.name, a.filled, seen = false, -1, "", false, false
 	}
 	a.picks = seen && a.at >= 0 && a.at < len(can) || c != nil && a.query() != ""
 	a.end = nil
@@ -164,9 +172,15 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 		th.l.list = true
 		th.suggestions(gtx, a, box, items, found, can)
 	}
+	if a.Always {
+		a.under = nil
+	}
 	d := th.Field(gtx, &a.Field)
+	if a.Always {
+		d = th.listUnder(gtx, a, d, items, found, can)
+	}
 	if a.at >= 0 && a.at < len(can) { // the pointer may have picked another
-		a.name = items[can[a.at]].Label
+		a.name = items[can[a.at]].id()
 	}
 	return d, taken
 }
@@ -175,6 +189,9 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 func (a *Autocomplete) query() string {
 	if c := a.combo; c != nil && a.Text() == c.wanted {
 		return ""
+	}
+	if a.filled {
+		return a.asked
 	}
 	return a.Text()
 }
@@ -191,8 +208,8 @@ func (a *Autocomplete) fill(text string) {
 func (a *Autocomplete) show(gtx layout.Context, th *Theme) {
 	if !a.open {
 		a.open, a.since, a.ptr = true, gtx.Now, th.Pointer() // which picks once it moves
-		if a.combo != nil && a.query() == "" {
-			a.at, a.name = -1, a.combo.name1()
+		if c := a.combo; c != nil && !c.Several && len(c.Picked) > 0 && a.query() == "" {
+			a.at, a.name = -1, c.Picked[0]
 		}
 	}
 }
@@ -246,14 +263,19 @@ func (a *Autocomplete) find(items []MenuItem) (out, can []int) {
 
 // keys takes the keys that go through the suggestions. It returns the one
 // taken, or -1.
-func (a *Autocomplete) keys(gtx layout.Context, th *Theme, can []int) int {
+func (a *Autocomplete) keys(gtx layout.Context, th *Theme, items []MenuItem, found, can []int) int {
 	for {
 		named := func(n key.Name) event.Filter { return key.Filter{Focus: &a.Editor, Name: n} }
 		fs := []event.Filter{named(key.NameUpArrow), named(key.NameDownArrow)}
 		if a.open {
-			fs = append(fs, named(key.NameEscape))
+			if !a.Always || a.filled {
+				fs = append(fs, named(key.NameEscape))
+			}
 			if a.at >= 0 && a.at < len(can) {
 				fs = append(fs, named(key.NameReturn), named(key.NameEnter))
+				if a.cols > 1 { // else they are for the text
+					fs = append(fs, named(key.NameLeftArrow), named(key.NameRightArrow))
+				}
 			}
 		}
 		ev, ok := gtx.Event(fs...)
@@ -266,7 +288,13 @@ func (a *Autocomplete) keys(gtx layout.Context, th *Theme, can []int) int {
 		}
 		switch e.Name {
 		case key.NameEscape:
-			a.open = false
+			if a.open = a.Always; a.filled {
+				a.goTo(-1, items, can)
+			}
+		case key.NameLeftArrow:
+			a.goTo(max(a.at-1, 0), items, can)
+		case key.NameRightArrow:
+			a.goTo(min(a.at+1, len(can)-1), items, can)
 		case key.NameReturn, key.NameEnter:
 			return can[a.at]
 		case key.NameDownArrow, key.NameUpArrow:
@@ -275,18 +303,75 @@ func (a *Autocomplete) keys(gtx layout.Context, th *Theme, can []int) int {
 			if !was && a.name != "" { // it opens at the picked one
 				continue
 			}
-			// Past either end is the text itself, and then the other end.
-			if a.at++; e.Name == key.NameUpArrow {
-				a.at -= 2
+			by := 1
+			if e.Name == key.NameUpArrow {
+				by = -1
 			}
-			if a.at < -1 {
-				a.at = len(can) - 1
-			} else if a.at >= len(can) {
-				a.at = -1
-			}
-			a.name = ""
+			a.goTo(a.next(items, found, can, by), items, can)
 		}
 	}
+}
+
+// goTo puts the keys at one of can, or at the text for -1.
+func (a *Autocomplete) goTo(at int, items []MenuItem, can []int) {
+	a.at, a.name = at, ""
+	switch {
+	case !a.Fill || a.combo != nil:
+	case at >= 0:
+		if !a.filled {
+			a.asked, a.filled = a.Text(), true
+		}
+		a.fill(items[can[at]].Label)
+	case a.filled:
+		a.fill(a.asked)
+		a.filled = false
+	}
+}
+
+// next is where Down goes from a.at in can, or Up with by -1. Past either end is
+// the text itself, and then the other end. In columns it stays in its column, or
+// goes to the last of a row that is shorter.
+func (a *Autocomplete) next(items []MenuItem, found, can []int, by int) int {
+	if a.cols == 1 || len(can) == 0 {
+		at := a.at + by
+		if at < -1 {
+			return len(can) - 1
+		} else if at >= len(can) {
+			return -1
+		}
+		return at
+	}
+	rows := inRows(items, found, a.cols)
+	row, col := -1, 0
+	if by < 0 {
+		row = len(rows)
+	}
+	if a.at >= 0 {
+		row = slices.IndexFunc(rows, func(r []int) bool { return slices.Contains(r, can[a.at]) })
+		col = slices.Index(rows[row], can[a.at])
+	}
+	for row += by; row >= 0 && row < len(rows); row += by {
+		for i := min(col, len(rows[row])-1); i >= 0; i-- {
+			if at := slices.Index(can, rows[row][i]); at >= 0 {
+				return at
+			}
+		}
+	}
+	return -1
+}
+
+// listUnder draws the list of an Always under the field, which has the size d.
+func (th *Theme) listUnder(gtx layout.Context, a *Autocomplete, d layout.Dimensions, items []MenuItem, found, can []int) layout.Dimensions {
+	if len(found) == 0 && a.Status == "" && a.Nothing == "" && !a.Loading {
+		return d
+	}
+	gap := gtx.Dp(SpaceXS)
+	gtx.Constraints = layout.Constraints{Min: image.Pt(d.Size.X, 0), Max: image.Pt(d.Size.X, max(min(gtx.Dp(suggestHigh), gtx.Constraints.Max.Y-d.Size.Y-gap), 0))}
+	defer op.Offset(image.Pt(0, d.Size.Y+gap)).Push(gtx.Ops).Pop()
+	list := Panel(gtx, th.Bg2, th.Stroke2, RadiusL, layout.UniformInset(SpaceSNudge), th.suggested(a, bared(items), found, can))
+	d.Size.Y += gap + list.Size.Y
+	d.Baseline += gap + list.Size.Y
+	return d
 }
 
 // suggestions draws the list under a's box, or over it when there is more room.
@@ -304,27 +389,7 @@ func (th *Theme) suggestions(gtx layout.Context, a *Autocomplete, box image.Poin
 	g.Constraints = layout.Constraints{Min: image.Pt(box.X, 0), Max: image.Pt(box.X, max(min(high, under), 0))}
 	rec := op.Record(gtx.Ops)
 	size := Appear(g, a.since, func(gtx layout.Context) layout.Dimensions {
-		return th.popup(gtx, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min.Y = 0
-			status, says := a.Status, len(found) == 0
-			if status == "" && a.Loading {
-				status = "Loading"
-			}
-			if status == "" && says {
-				status = a.Nothing
-			}
-			var kids []layout.FlexChild
-			if status != "" {
-				kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.suggestStatus(gtx, status, a.Loading) }))
-			}
-			if !says {
-				kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					gtx.Constraints.Min.Y = 0
-					return th.found(gtx, &a.finder, items, found, can)
-				}))
-			}
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-		})
+		return th.popup(gtx, th.suggested(a, items, found, can))
 	}).Size
 	card := rec.Stop()
 	y := box.Y + gap
@@ -339,6 +404,31 @@ func (th *Theme) suggestions(gtx layout.Context, a *Autocomplete, box image.Poin
 	card.Add(gtx.Ops)
 	off.Pop()
 	op.Defer(gtx.Ops, macro.Stop())
+}
+
+// suggested is what is in the list: a line with the status, and the suggestions.
+func (th *Theme) suggested(a *Autocomplete, items []MenuItem, found, can []int) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min.Y = 0
+		status, says := a.Status, len(found) == 0
+		if status == "" && a.Loading {
+			status = "Loading"
+		}
+		if status == "" && says {
+			status = a.Nothing
+		}
+		var kids []layout.FlexChild
+		if status != "" {
+			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.suggestStatus(gtx, status, a.Loading) }))
+		}
+		if !says {
+			kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.Y = 0
+				return th.found(gtx, &a.finder, items, found, can)
+			}))
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+	}
 }
 
 func (th *Theme) suggestStatus(gtx layout.Context, says string, busy bool) layout.Dimensions {

@@ -26,7 +26,9 @@ type Listbox struct {
 	// Ticks is for several picks without Shift or Cmd: each row has a tick, which
 	// a click, Space or Enter turns on and off. The arrow keys only move then.
 	Ticks  bool
-	Picked []string // the names of the picked items
+	Picked []string // the names of the picked items, or their IDs
+	Moves  bool     // the arrow keys only move, and Space or Enter picks
+	Across bool     // from left to right, with Left and Right
 
 	list    Scroll
 	rows    []gesture.Click
@@ -61,22 +63,24 @@ func (th *Theme) Listbox(gtx layout.Context, l *Listbox, items []MenuItem) (layo
 	}
 	shown := slices.Clone(items)
 	for i := range shown {
-		shown[i].Checked = l.Ticks && slices.Contains(l.Picked, items[i].Label)
+		shown[i].Checked = l.Ticks && slices.Contains(l.Picked, items[i].id())
 		shown[i].Stay = l.Ticks
 	}
 	shown = bared(shown)
 	defer th.dim(gtx)()
 	picked := func(i int) bool {
-		return i >= 0 && i < len(items) && !items[i].Heading && slices.Contains(l.Picked, items[i].Label)
+		return i >= 0 && i < len(items) && !items[i].Heading && slices.Contains(l.Picked, items[i].id())
 	}
 	l.list.Rows = true
 	m := op.Record(gtx.Ops)
-	d := th.Scroll(gtx, &l.list, len(items), func(gtx layout.Context, i int) layout.Dimensions {
+	row := func(gtx layout.Context, i int) layout.Dimensions {
 		if i < first || i >= end {
 			l.rows[i].Update(gtx.Source) // or it would miss a press before the next frame
 		}
-		return th.listboxRow(gtx, &l.rows[i], shown[i], picked(i), func(gtx layout.Context, size image.Point) {
+		return th.listboxRow(gtx, &l.rows[i], shown[i], picked(i), l.Across, func(gtx layout.Context, size image.Point) {
 			switch {
+			case picked(i) && !l.Ticks && l.Across:
+				Fill(gtx, size, RadiusM, th.Picked)
 			case picked(i) && !l.Ticks:
 				pickedRow(gtx, size, th.Picked, picked(i-1), picked(i+1))
 			case l.rows[i].Hovered() && !items[i].Off && gtx.Enabled():
@@ -86,7 +90,15 @@ func (th *Theme) Listbox(gtx layout.Context, l *Listbox, items []MenuItem) (layo
 				th.innerRing(gtx, size, RadiusM)
 			}
 		})
-	})
+	}
+	var d layout.Dimensions
+	if l.Across {
+		l.list.Axis = layout.Horizontal
+		gtx.Constraints.Min.Y = 0
+		d = l.list.List.Layout(gtx, len(items), row)
+	} else {
+		d = th.Scroll(gtx, &l.list, len(items), row)
+	}
 	call := m.Stop()
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, l)
@@ -98,10 +110,10 @@ func (th *Theme) Listbox(gtx layout.Context, l *Listbox, items []MenuItem) (layo
 // row is the place in can of the row that the keys are at: the one they went to
 // last, or else the first that is picked. It is -1 when there is none.
 func (l *Listbox) row(items []MenuItem, can []int) int {
-	if i := slices.IndexFunc(can, func(i int) bool { return items[i].Label == l.at }); i >= 0 {
+	if i := slices.IndexFunc(can, func(i int) bool { return items[i].id() == l.at }); i >= 0 {
 		return i
 	}
-	return slices.IndexFunc(can, func(i int) bool { return slices.Contains(l.Picked, items[i].Label) })
+	return slices.IndexFunc(can, func(i int) bool { return slices.Contains(l.Picked, items[i].id()) })
 }
 
 func (l *Listbox) clicks(gtx layout.Context, items []MenuItem, can []int, i int) {
@@ -122,7 +134,7 @@ func (l *Listbox) clicks(gtx layout.Context, items []MenuItem, can []int, i int)
 
 // pick is a click on the row at to, or Space there.
 func (l *Listbox) pick(items []MenuItem, can []int, to int, mods key.Modifiers) {
-	name := items[can[to]].Label
+	name := items[can[to]].id()
 	switch {
 	case l.Several && mods.Contain(key.ModShift):
 		l.upTo(items, can, to)
@@ -142,21 +154,21 @@ func (l *Listbox) pick(items []MenuItem, can []int, to int, mods key.Modifiers) 
 // upTo picks the rows from where the range starts up to the one at to. With
 // Ticks, those that were picked stay so.
 func (l *Listbox) upTo(items []MenuItem, can []int, to int) {
-	from := slices.IndexFunc(can, func(i int) bool { return items[i].Label == l.from })
+	from := slices.IndexFunc(can, func(i int) bool { return items[i].id() == l.from })
 	if from < 0 {
 		from = max(l.row(items, can), 0)
-		l.from = items[can[from]].Label
+		l.from = items[can[from]].id()
 	}
 	var picked []string
 	if l.Ticks {
 		picked = slices.Clone(l.Picked)
 	}
 	for _, i := range can[min(from, to) : max(from, to)+1] {
-		if name := items[i].Label; !slices.Contains(picked, name) {
+		if name := items[i].id(); !slices.Contains(picked, name) {
 			picked = append(picked, name)
 		}
 	}
-	l.Picked, l.at = picked, items[can[to]].Label
+	l.Picked, l.at = picked, items[can[to]].id()
 }
 
 func (l *Listbox) keys(gtx layout.Context, items []MenuItem, can []int) {
@@ -178,10 +190,14 @@ func (l *Listbox) keys(gtx layout.Context, items []MenuItem, can []int) {
 		}
 		at, last := l.row(items, can), len(can)-1
 		to, page := -1, max(l.list.Position.Count-1, 1)
+		back, on := key.NameUpArrow, key.NameDownArrow
+		if l.Across {
+			back, on = key.NameLeftArrow, key.NameRightArrow
+		}
 		switch e.Name {
-		case key.NameUpArrow:
+		case back:
 			to = max(at-1, 0)
-		case key.NameDownArrow:
+		case on:
 			to = min(at+1, last)
 		case key.NamePageUp:
 			to = max(at-page, 0)
@@ -196,7 +212,7 @@ func (l *Listbox) keys(gtx layout.Context, items []MenuItem, can []int) {
 			case e.Modifiers.Contain(key.ModShortcut):
 				l.Picked = nil
 				for _, i := range can {
-					l.Picked = append(l.Picked, items[i].Label)
+					l.Picked = append(l.Picked, items[i].id())
 				}
 				continue
 			case l.letters.picks(gtx, e):
@@ -213,8 +229,8 @@ func (l *Listbox) keys(gtx layout.Context, items []MenuItem, can []int) {
 		switch {
 		case l.Several && e.Modifiers.Contain(key.ModShift):
 			l.upTo(items, can, to)
-		case l.Ticks:
-			l.at, l.from = items[can[to]].Label, items[can[to]].Label
+		case l.Ticks, l.Moves:
+			l.at, l.from = items[can[to]].id(), items[can[to]].id()
 		default:
 			l.pick(items, can, to, 0)
 		}
@@ -223,8 +239,15 @@ func (l *Listbox) keys(gtx layout.Context, items []MenuItem, can []int) {
 }
 
 // listboxRow lays out it over what back draws.
-func (th *Theme) listboxRow(gtx layout.Context, c *gesture.Click, it MenuItem, picked bool, back func(gtx layout.Context, size image.Point)) layout.Dimensions {
+func (th *Theme) listboxRow(gtx layout.Context, c *gesture.Click, it MenuItem, picked, across bool, back func(gtx layout.Context, size image.Point)) layout.Dimensions {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
+	text := func(w layout.Widget) layout.FlexChild { return layout.Flexed(1, w) }
+	if across { // as wide as what is in it
+		gtx.Constraints.Min.X, text = 0, func(w layout.Widget) layout.FlexChild { return layout.Rigid(w) }
+	}
+	if it.Heading && across {
+		return tall(ControlHeight, layout.Inset{Left: SpaceMNudge, Right: SpaceSNudge}, th.Strong(Caption, th.Fg3, it.Label).Layout)(gtx)
+	}
 	if it.Heading {
 		return layout.Inset{Top: SpaceS, Bottom: SpaceXS, Left: SpaceMNudge}.Layout(gtx, th.Strong(Caption, th.Fg3, it.Label).Layout)
 	}
@@ -241,7 +264,7 @@ func (th *Theme) listboxRow(gtx layout.Context, c *gesture.Click, it MenuItem, p
 		d := tall(ControlHeight, menuIn(it), func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuLead(gtx, it, fg) }),
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.menuText(gtx, it, fg) }),
+				text(func(gtx layout.Context) layout.Dimensions { return th.menuText(gtx, it, fg) }),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuKey(gtx, it) }))
 		})(gtx)
 		face := m.Stop()

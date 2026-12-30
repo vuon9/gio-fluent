@@ -24,12 +24,14 @@ import (
 type Combobox struct {
 	Autocomplete
 	Several bool     // more than one can be picked, and each shows as a chip in the field
-	Picked  []string // the names of the picked items, in the order they were picked
+	Closes  bool     // with Several, the list closes after each pick
+	Picked  []string // the names of the picked items, or their IDs, in the order they were picked
 
 	wanted string // the text when nothing is searched
 	opened bool   // in the last frame
 	toggle widget.Clickable
 	chips  chips
+	labels map[string]string // of the picked IDs
 }
 
 // Combobox lays out c with items, whose Headings start a group. It says whether
@@ -39,9 +41,14 @@ func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (la
 	if !c.Several && len(c.Picked) > 1 {
 		c.Picked = c.Picked[:1]
 	}
+	for _, it := range items {
+		if it.ID != "" && slices.Contains(c.Picked, it.ID) {
+			c.keep(it)
+		}
+	}
 	c.combo, c.OnClick, c.toggle.SkipTab = c, true, true
 	c.Submit = true // Enter is not text
-	c.value = func() string { return strings.Join(c.Picked, ", ") }
+	c.value = func() string { return strings.Join(c.names(), ", ") }
 	focused := gtx.Focused(&c.Editor)
 	if want := c.name1(); want != c.wanted || !focused && c.Text() != want {
 		c.search(want)
@@ -55,7 +62,7 @@ func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (la
 			c.chips.keys(gtx, c)
 			c.chips.taps(gtx, c)
 		}
-		c.chips.names = c.Picked
+		c.chips.names = c.names()
 	}
 	c.tags = nil
 	if len(c.chips.names) > 0 {
@@ -63,7 +70,7 @@ func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (la
 	}
 	items = slices.Clone(items)
 	for i := range items {
-		items[i].Checked = slices.Contains(c.Picked, items[i].Label)
+		items[i].Checked = slices.Contains(c.Picked, items[i].id())
 		items[i].Stay = !items[i].Heading // room for the tick
 	}
 	at, text := c.at, c.Text()
@@ -87,7 +94,26 @@ func (c *Combobox) name1() string {
 	if c.Several || len(c.Picked) == 0 {
 		return ""
 	}
-	return c.Picked[0]
+	return c.names()[0]
+}
+
+// keep remembers the name of an item for its ID, for when items does not have it.
+func (c *Combobox) keep(it MenuItem) {
+	if c.labels == nil {
+		c.labels = map[string]string{}
+	}
+	c.labels[it.ID] = it.Label
+}
+
+// names is what the picked ones are called.
+func (c *Combobox) names() []string {
+	out := slices.Clone(c.Picked)
+	for i, id := range out {
+		if label, ok := c.labels[id]; ok {
+			out[i] = label
+		}
+	}
+	return out
 }
 
 func (c *Combobox) search(text string) {
@@ -95,11 +121,15 @@ func (c *Combobox) search(text string) {
 	c.wanted = c.name1()
 }
 
-// take picks name, or takes it back when it is one of several.
-func (c *Combobox) take(name string) {
+// take picks it, or takes it back when it is one of several.
+func (c *Combobox) take(it MenuItem) {
+	name := it.id()
+	if it.ID != "" {
+		c.keep(it)
+	}
 	if !c.Several {
 		c.Picked = []string{name}
-		c.search(name)
+		c.search(it.Label)
 		c.open, c.at, c.name = false, -1, ""
 		return
 	}
@@ -110,6 +140,9 @@ func (c *Combobox) take(name string) {
 	}
 	c.search("")
 	c.name = name // for the next one from here
+	if c.Closes {
+		c.open, c.at, c.name = false, -1, ""
+	}
 }
 
 // chips is the picked names in the box of a Field, before what is typed.
