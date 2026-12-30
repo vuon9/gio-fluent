@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -29,6 +30,11 @@ type layer struct {
 	tips  map[string]*image.Point
 	tight bool              // focus rings stay inside
 	keyed *widget.Clickable // what the arrow keys pick, clicked for the next frame
+	back  event.Tag         // what the keys were given back to in this frame
+	gave  bool              // they were
+	top   event.Tag         // the dialog or palette over all others in the last frame
+	last  event.Tag         // the one laid out last in this frame
+	held  event.Tag         // what had the keys when it was disabled
 }
 
 // edge is the room a popup keeps from the window's edge.
@@ -62,6 +68,11 @@ func (th *Theme) End(gtx layout.Context) {
 		c.Click()
 		th.l.keyed = nil
 	}
+	th.l.back, th.l.gave = nil, false
+	th.l.top, th.l.last = th.l.last, nil
+	if f := gtx.Source.Focus(); f != nil && f != th.l.held {
+		th.l.held = nil
+	}
 	m := op.Record(gtx.Ops)
 	p := pointer.PassOp{}.Push(gtx.Ops)
 	a := clip.Rect{Max: th.l.win}.Push(gtx.Ops)
@@ -70,6 +81,27 @@ func (th *Theme) End(gtx layout.Context) {
 	p.Pop()
 	op.Defer(gtx.Ops, m.Stop())
 }
+
+// had is what has the keys, for a popup that opens to give them back to.
+func (th *Theme) had(gtx layout.Context) event.Tag {
+	if th.l.gave { // by another popup, and it takes until the next frame
+		return th.l.back
+	}
+	return gtx.Source.Focus()
+}
+
+// giveBack gives the keys to was, which had them before a popup, or to Back.
+func (th *Theme) giveBack(gtx layout.Context, was event.Tag) {
+	if th.Back != nil {
+		was = th.Back
+	}
+	th.l.back, th.l.gave = was, true
+	gtx.Execute(key.FocusCmd{Tag: was})
+}
+
+// onTop says whether no other dialog lies over the dialog or the palette at
+// tag, so that Esc is for it.
+func (th *Theme) onTop(tag event.Tag) bool { return th.l.top == nil || th.l.top == tag }
 
 // track keeps *at as the pointer's position over an area of size, in its
 // own coordinates; with the layer's pointer it gives the area's place in

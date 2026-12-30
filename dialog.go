@@ -15,6 +15,7 @@ import (
 
 // Dialog asks one question over the whole window. While it is open nothing
 // else takes a click, and Tab stays in it; Esc and a click beside it cancel.
+// Then the keys go back to what had them. One can open over another.
 type Dialog struct {
 	Title, Text string
 	Action      string    // the button that does it, a verb: "Delete 3 runs"; "" for a dialog with only an X
@@ -28,6 +29,7 @@ type Dialog struct {
 	yes, other, no, scrim widget.Clickable
 	shown                 bool // it has the keys
 	fence                 fence
+	back                  event.Tag // what had the keys before
 	since                 time.Time
 }
 
@@ -51,18 +53,19 @@ func (th *Theme) Dialog(gtx layout.Context, d *Dialog, w layout.Widget) Answer {
 		return Unanswered
 	}
 	if !d.shown {
-		d.shown, d.since = true, gtx.Now
+		d.shown, d.since, d.back = true, gtx.Now, th.had(gtx)
 		focus := event.Tag(d)
 		if d.Focus != nil {
 			focus = d.Focus
 		}
 		gtx.Execute(key.FocusCmd{Tag: focus})
 	}
-	if a := d.answer(gtx, th.MenuOpen()); a != Unanswered {
+	if a := d.answer(gtx, !th.onTop(d) || th.MenuOpen()); a != Unanswered {
 		d.Open = false
-		gtx.Execute(key.FocusCmd{Tag: th.Back})
+		th.giveBack(gtx, d.back)
 		return a
 	}
+	th.l.last = d
 	size := gtx.Constraints.Max
 	g := gtx
 	g.Constraints = layout.Exact(size)

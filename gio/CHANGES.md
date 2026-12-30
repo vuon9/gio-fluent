@@ -23,6 +23,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
 | `List.Even`: a far scroll goes there without a layout of every child it passes | `layout/list.go`, `skip` | Has a test, `TestListEven` |
 | `Clickable.SkipTab`: Tab goes past one of a group, where the arrow keys go from one to the next | `widget/button.go` | Has a test, `TestClickableSkipTab` |
+| `Source.Focus`: which tag has the keys, to give them back later | `io/input/router.go` | Has a test, `TestSourceFocus` |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
 
 ## To ask about first

@@ -49,8 +49,8 @@ type Theme struct {
 	FirstDay time.Weekday // of a week in a calendar, Monday unless set
 	AmPm     bool         // times are in 12 hours with AM and PM, not in 24
 
-	// Back is the tag the keys go back to when a popup closes, such as
-	// the chat box.
+	// Back is the tag the keys go to when a popup closes, such as the chat
+	// box. With nil they go back to what had them before.
 	Back    any
 	l       layer // the popup layer
 	room    paint.ImageOp
