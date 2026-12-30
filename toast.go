@@ -215,12 +215,38 @@ func (ts *Toasts) btn(key string) *widget.Clickable {
 	return b
 }
 
+// forget drops the buttons and drags of the toasts that are gone. It comes after
+// toastClicks, which finds the keys on a button of a toast that is gone.
+func (ts *Toasts) forget() {
+	if len(ts.btns) <= 3+2*len(ts.List) { // bell, hide and clear, and two for each toast
+		return
+	}
+	btns, drags := ts.btns, ts.drags
+	ts.btns, ts.drags = map[string]*widget.Clickable{}, map[int]*toastDrag{}
+	keep := func(name string) {
+		if b := btns[name]; b != nil {
+			ts.btns[name] = b
+		}
+	}
+	keep("bell")
+	keep("hide")
+	keep("clear")
+	for _, t := range ts.List {
+		keep(fmt.Sprint("x", t.ID))
+		keep(fmt.Sprint("a", t.ID))
+		if d := drags[t.ID]; d != nil {
+			ts.drags[t.ID] = d
+		}
+	}
+}
+
 // ToastStack draws the stack: the newest toasts, under a slim head (the
 // count, Clear all, Hide) when there is more than one. A toast's action
 // closes it. Lay it out in layout.NE over the whole window, also for another Corner.
 func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 	th.toastClicks(gtx, ts)
 	th.toastKey(gtx, ts)
+	ts.forget()
 	ts.hovers(gtx)
 	ts.expire(gtx)
 	ts.held = !ts.Off && len(ts.List) > 0 && (ts.over || ts.keyed(gtx) != "" || ts.dragging())
