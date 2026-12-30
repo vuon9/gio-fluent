@@ -44,6 +44,10 @@ func TestDisabledLooks(t *testing.T) {
 			{"switch on", func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, c, true) }},
 			{"switch off", func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, c, false) }},
 			{"slider", func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &widget.Float{Value: .4}, 200) }},
+			{"step slider", func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.StepSlider(gtx, &StepSlider{Value: 40}, 200)
+				return d
+			}},
 			{"stepper", func(gtx layout.Context) layout.Dimensions { return th.Stepper(gtx, c, x, "3", "size") }},
 			{"segmented", func(gtx layout.Context) layout.Dimensions { return th.Segmented(gtx, two, labels, nil, 0) }},
 			{"chips", func(gtx layout.Context) layout.Dimensions { return th.Chips(gtx, two, labels, 0, nil) }},

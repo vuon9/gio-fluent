@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/io/event"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -133,7 +134,7 @@ func texts(n input.SemanticNode) []string {
 	return out
 }
 
-// Tab reaches a slider, Left and Right move it, and it stops at its ends.
+// Tab reaches a slider, the keys move it, and it stops at its ends.
 func TestSliderKeys(t *testing.T) {
 	th, r, f := New(false, NewShaper(), Accent{}), new(input.Router), &widget.Float{Value: .92}
 	frame := func() {
@@ -143,14 +144,77 @@ func TestSliderKeys(t *testing.T) {
 	r.MoveFocus(key.FocusForward)
 	for _, tt := range []struct {
 		press key.Name
+		mods  key.Modifiers
 		want  float32
-	}{{key.NameRightArrow, .97}, {key.NameRightArrow, 1}, {key.NameLeftArrow, .95}} {
+	}{
+		{key.NameRightArrow, 0, .97}, {key.NameRightArrow, 0, 1}, {key.NameLeftArrow, 0, .95}, {key.NameDownArrow, 0, .9}, {key.NameUpArrow, 0, .95},
+		{key.NameLeftArrow, key.ModShift, .75}, {key.NamePageDown, 0, .55}, {key.NamePageUp, 0, .75}, {key.NameHome, 0, 0}, {key.NameEnd, 0, 1},
+	} {
 		frame()
-		r.Queue(key.Event{Name: tt.press, State: key.Press})
+		r.Queue(key.Event{Name: tt.press, Modifiers: tt.mods, State: key.Press})
 		frame()
 		if d := f.Value - tt.want; d > .001 || d < -.001 {
 			t.Fatalf("%s: %v, want %v", tt.press, f.Value, tt.want)
 		}
+	}
+}
+
+// A StepSlider lands on its steps only, with the keys and the mouse.
+func TestStepSlider(t *testing.T) {
+	const left, right, shift = key.NameLeftArrow, key.NameRightArrow, key.ModShift
+	press := func(n key.Name, m key.Modifiers) event.Event {
+		return key.Event{Name: n, Modifiers: m, State: key.Press}
+	}
+	// The slider is 226 wide with a knob of 26, so its middle is on x-13 of 200.
+	at := func(kinds pointer.Kind, x float32) event.Event {
+		return pointer.Event{Kind: kinds, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x+13, 10)}
+	}
+	click := func(x float32) []event.Event { return []event.Event{at(pointer.Press, x), at(pointer.Release, x)} }
+	for _, tt := range []struct {
+		id      string
+		s       StepSlider
+		do      []event.Event
+		want    float64
+		changed bool
+	}{
+		{"a step", StepSlider{Value: 60, Max: 200, Step: 5}, []event.Event{press(right, 0)}, 65, true},
+		{"a click between steps", StepSlider{Max: 200, Step: 5}, click(63), 65, true},
+		{"a drag between steps", StepSlider{Max: 200, Step: 5}, []event.Event{at(pointer.Press, 0), at(pointer.Move, 50), at(pointer.Move, 122)}, 120, true},
+		{"a click on where it is", StepSlider{Value: 65, Max: 200, Step: 5}, click(63), 65, false},
+		{"nothing done", StepSlider{Value: 63, Max: 200, Step: 5}, nil, 63, false},
+		{"from between steps", StepSlider{Value: 63, Max: 200, Step: 5}, []event.Event{press(right, 0)}, 70, true},
+		{"a big step is 10", StepSlider{Value: 60, Max: 200, Step: 5}, []event.Event{press(right, shift)}, 110, true},
+		{"a big step of its own", StepSlider{Value: 60, Max: 200, Step: 5, Big: 20}, []event.Event{press(key.NamePageDown, 0)}, 40, true},
+		{"past the end", StepSlider{Value: 195, Max: 200, Step: 5}, []event.Event{press(right, shift)}, 200, true},
+		{"at the end", StepSlider{Value: 200, Max: 200, Step: 5}, []event.Event{press(right, 0)}, 200, false},
+		{"Home", StepSlider{Value: 5, Min: -20, Max: 20}, []event.Event{press(key.NameHome, 0)}, -20, true},
+		{"End", StepSlider{Value: 5, Min: -20, Max: 20}, []event.Event{press(key.NameEnd, 0)}, 20, true},
+		{"steps that do not end at Max", StepSlider{Max: 100, Step: 40}, []event.Event{press(key.NameEnd, 0)}, 80, true},
+		{"a click at the end of those", StepSlider{Max: 100, Step: 40}, click(200), 80, true},
+		{"steps from Min", StepSlider{Value: 3, Min: 3, Max: 23, Step: 10}, []event.Event{press(right, 0)}, 13, true},
+		{"steps of a tenth", StepSlider{Value: .2, Max: 1, Step: .1}, []event.Event{press(right, 0)}, .3, true},
+		{"the zero value", StepSlider{}, []event.Event{press(right, 0), press(key.NamePageUp, 0)}, 11, true},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			th, r, s, changed := New(false, NewShaper(), Accent{}), new(input.Router), tt.s, false
+			frame := func() {
+				routed(r, func(gtx layout.Context) layout.Dimensions {
+					d, c := th.StepSlider(gtx, &s, 226)
+					changed = changed || c
+					return d
+				})
+			}
+			frame()
+			r.MoveFocus(key.FocusForward)
+			frame()
+			for _, e := range tt.do {
+				r.Queue(e)
+				frame()
+			}
+			if s.Value != tt.want || changed != tt.changed {
+				t.Errorf("%v, changed %v; want %v, %v", s.Value, changed, tt.want, tt.changed)
+			}
+		})
 	}
 }
 
