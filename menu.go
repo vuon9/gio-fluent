@@ -429,7 +429,7 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 		m.barKeys(gtx, th, items)
 	}
 	m.keepSubs(items)
-	for level := 0; level <= len(m.subs); level++ {
+	for level := 0; m.Open && level <= len(m.subs); level++ {
 		all := m.itemsAt(items, level)
 		for i := range all {
 			if m.rowsAt(level)[i].Clicked(gtx) && !all[i].Off {

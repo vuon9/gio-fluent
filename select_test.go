@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"fmt"
 	"image"
 	"testing"
 	"time"
@@ -163,6 +164,26 @@ func TestSelectSeveral(t *testing.T) {
 			}
 			if d.Size.X > tt.width || d.Size.Y > int(ControlHeight) {
 				t.Errorf("it is %v, in a width of %d", d.Size, tt.width)
+			}
+		})
+	}
+}
+
+// A closed Field takes hardly longer with many items.
+func BenchmarkSelectClosed(b *testing.B) {
+	for _, n := range []int{10, 1000, 10_000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			th, m := New(true, NewShaper(), Accent{}), &Menu{Field: true}
+			items := make([]MenuItem, n)
+			for i := range items {
+				items[i].Label = fmt.Sprint("Item ", i)
+			}
+			s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.Menu(gtx, m, "", "Item 1", items, false)
+				return d
+			}}
+			for b.Loop() {
+				s.frame()
 			}
 		})
 	}
