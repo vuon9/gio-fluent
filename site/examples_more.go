@@ -640,3 +640,16 @@ func avatars(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:code-field
+var sentCode = rime.CodeField{Group: 3, Field: rime.Field{Label: "The code from your email", Help: "It is good for 10 minutes."}}
+
+func enterCode(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	d, done := th.CodeField(gtx, &sentCode)
+	if done { // all of it is there, typed or pasted
+		fmt.Println("signing in with", sentCode.Text())
+	}
+	return d
+}
+
+//doc:end

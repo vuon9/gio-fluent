@@ -223,7 +223,7 @@ func (g *gallery) fields() []row {
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},
 		{name: "Whole, with limits", under: true, states: []layout.Widget{number(&p.guests)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(number(&p.noNumber))}},
-	}, g.lookups()...)
+	}, append(g.lookups(), g.codeRows()...)...)
 }
 
 func (g *gallery) dates() []row {
