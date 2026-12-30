@@ -743,7 +743,7 @@ func (g *gallery) listRows() []row {
 		{name: "Confirm", states: []layout.Widget{wide(480, func(gtx layout.Context) layout.Dimensions {
 			return th.Confirm(gtx, "Remove this session?", "Remove", g.btn("yes"), g.btn("no"))
 		})}},
-	}, g.listboxes()...)
+	}, append(g.listboxes(), g.scrollAreas()...)...)
 }
 
 func (g *gallery) tabRow(gtx layout.Context) layout.Dimensions {

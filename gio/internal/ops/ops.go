@@ -56,6 +56,7 @@ const (
 	TypeTransform
 	TypePopTransform
 	TypePushOpacity
+	TypePushFade
 	TypePopOpacity
 	TypeImage
 	TypePaint
@@ -132,6 +133,7 @@ const (
 	TypeTransformLen        = 1 + 1 + 4*6
 	TypePopTransformLen     = 1
 	TypePushOpacityLen      = 1 + 4
+	TypePushFadeLen         = 1 + 1 + 4*4
 	TypePopOpacityLen       = 1
 	TypeRedrawLen           = 1 + 8
 	TypeImageLen            = 1 + 1
@@ -378,6 +380,15 @@ func DecodeTransform(data []byte) (t f32.Affine2D, push bool) {
 	return f32.NewAffine2D(a, b, c, d, e, f), push
 }
 
+// DecodeFade returns the values of a paint.PushFade.
+func DecodeFade(data []byte) (vertical bool, from, to, lead, trail float32) {
+	if OpType(data[0]) != TypePushFade {
+		panic("invalid op")
+	}
+	at := func(i int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(data[2+4*i:])) }
+	return data[1] == 1, at(0), at(1), at(2), at(3)
+}
+
 func DecodeOpacity(data []byte) float32 {
 	if OpType(data[0]) != TypePushOpacity {
 		panic("invalid op")
@@ -416,6 +427,7 @@ var opProps = [0x100]opProp{
 	TypeTransform:        {Size: TypeTransformLen, NumRefs: 0},
 	TypePopTransform:     {Size: TypePopTransformLen, NumRefs: 0},
 	TypePushOpacity:      {Size: TypePushOpacityLen, NumRefs: 0},
+	TypePushFade:         {Size: TypePushFadeLen, NumRefs: 0},
 	TypePopOpacity:       {Size: TypePopOpacityLen, NumRefs: 0},
 	TypeImage:            {Size: TypeImageLen, NumRefs: 2},
 	TypePaint:            {Size: TypePaintLen, NumRefs: 0},
@@ -469,6 +481,8 @@ func (t OpType) String() string {
 		return "PopTransform"
 	case TypePushOpacity:
 		return "PushOpacity"
+	case TypePushFade:
+		return "PushFade"
 	case TypePopOpacity:
 		return "PopOpacity"
 	case TypeImage:

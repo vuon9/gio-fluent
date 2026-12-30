@@ -598,3 +598,33 @@ func toolbar(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:area
+var plan = rime.ScrollArea{Sideways: true, Fade: true} // soft at the ends where there is more
+
+func scrollArea(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return th.ScrollArea(gtx, &plan, func(gtx layout.Context) layout.Dimensions { return year(gtx, th) })
+}
+
+//doc:end
+
+// year is a plan too large for its place: 12 months, and a row for each of 8
+// people.
+func year(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	wide, high := gtx.Dp(110), gtx.Dp(38)
+	for person := range 8 {
+		for month := range 12 {
+			at := op.Offset(image.Pt(month*wide, person*high)).Push(gtx.Ops)
+			if (month+person*5)%7 < 3 {
+				rime.Fill(gtx, image.Pt(wide-gtx.Dp(6), high-gtx.Dp(8)), rime.RadiusM, th.BrandBg)
+			}
+			g := gtx
+			g.Constraints = layout.Exact(image.Pt(wide, high-gtx.Dp(8)))
+			rime.Middle(g, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Left: 12}.Layout(gtx, th.Line(rime.Caption, th.Fg2, time.Month(month+1).String()).Layout)
+			})
+			at.Pop()
+		}
+	}
+	return layout.Dimensions{Size: image.Pt(12*wide, 8*high)}
+}

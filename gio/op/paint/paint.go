@@ -202,6 +202,22 @@ func PushOpacity(o *op.Ops, opacity float32) OpacityStack {
 	return OpacityStack{ops: &o.Internal, id: id, macroID: macroID}
 }
 
+// PushFade makes what is drawn until Pop see-through towards the ends of from to
+// to, on the horizontal or the vertical axis: over lead at the start and over
+// trail at the end. What is past the ends is not drawn.
+func PushFade(o *op.Ops, vertical bool, from, to, lead, trail float32) OpacityStack {
+	id, macroID := ops.PushOp(&o.Internal, ops.OpacityStack)
+	data := ops.Write(&o.Internal, ops.TypePushFadeLen)
+	data[0] = byte(ops.TypePushFade)
+	if vertical {
+		data[1] = 1
+	}
+	for i, v := range []float32{from, to, lead, trail} {
+		binary.LittleEndian.PutUint32(data[2+4*i:], math.Float32bits(v))
+	}
+	return OpacityStack{ops: &o.Internal, id: id, macroID: macroID}
+}
+
 func (t OpacityStack) Pop() {
 	ops.PopOp(t.ops, ops.OpacityStack, t.id, t.macroID)
 	data := ops.Write(t.ops, ops.TypePopOpacityLen)
