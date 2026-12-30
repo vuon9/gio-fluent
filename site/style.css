@@ -49,6 +49,7 @@ footer button { margin-left: 14px; padding: 0; border: 0; background: none; colo
 .docs nav a.home { display: flex; gap: 9px; align-items: center; font-weight: 600; font-size: 16px; }
 .docs nav a.button { display: flex; justify-content: center; margin-top: 14px; padding: 7px 10px; border-radius: 99px; background: light-dark(#0000000f, #ffffff20); }
 .docs nav a.button:hover { background: light-dark(#0000001a, #ffffff30); }
+.docs nav button { display: none; margin-left: auto; padding: 6px 16px; border: 0; font: 500 14px/1.6 system-ui, sans-serif; cursor: pointer; }
 .docs nav .pages { margin-top: 12px; font-weight: 500; }
 .docs nav a[aria-current] { background: light-dark(#ffffffb0, #ffffff2e); }
 .docs nav h2 { padding: 14px 10px 4px; font-size: 12px; font-weight: 500; color: var(--dim); }
@@ -81,7 +82,11 @@ summary { cursor: pointer; font-size: 14px; color: var(--link); margin-bottom: 1
 .c { color: var(--dim); }
 @media (max-width: 760px) {
 	.docs { grid-template-columns: minmax(0, 1fr); }
-	.docs nav { position: static; max-height: none; }
+	html { scroll-padding-top: 84px; }
+	.docs nav { z-index: 1; max-height: calc(100dvh - 24px); display: flex; flex-wrap: wrap; align-items: center; padding: 8px 10px; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+	.docs nav button { display: block; }
+	#contents { width: 100%; padding-bottom: 8px; }
+	.docs nav button[aria-expanded=false] + #contents { display: none; }
 	.docs nav .links { display: flex; flex-wrap: wrap; }
 	.intro { padding-top: 40px; }
 	dl, .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }

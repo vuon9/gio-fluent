@@ -14,6 +14,8 @@
 <div class="docs">
 <nav class="pane">
 	<a class="home" href="/"><img src="/rime.svg" width="22" height="22" alt="">rime</a>
+	<button class="button" type="button" aria-expanded="false" aria-controls="contents">Menu</button>
+	<div id="contents">
 	{{template "star"}}
 	<div class="links pages"><a href="/docs/"{{if eq .Page "start"}} aria-current="page"{{end}}>Start</a><a href="/docs/window/"{{if eq .Page "window"}} aria-current="page"{{end}}>A whole window</a><a href="/docs/look/"{{if eq .Page "look"}} aria-current="page"{{end}}>Look and size</a><a href="/docs/components/"{{if eq .Page "components"}} aria-current="page"{{end}}>Components</a><a href="/docs/examples/"{{if eq .Page "examples"}} aria-current="page"{{end}}>Examples</a></div>
 {{if eq .Page "start"}}	<h2>On this page</h2>
@@ -31,6 +33,7 @@
 	<div class="links">{{range .Slides}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</div>
 {{end}}	<h2>More</h2>
 	<div class="links"><a target="_blank" href="/gallery/">Gallery</a><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime">Reference</a><a target="_blank" href="https://github.com/vuon9/rime">GitHub</a></div>
+	</div>
 </nav>
 <main class="pane">
 	<h1>{{.Title}}</h1>
@@ -38,6 +41,14 @@
 {{if eq .Page "start"}}{{template "start" .}}{{else if eq .Page "window"}}{{template "window" .}}{{else if eq .Page "look"}}{{template "look" .}}{{else if eq .Page "components"}}{{template "components" .}}{{else}}{{template "examples" .}}{{end}}</main>
 </div>
 {{template "foot"}}
+<script>
+	// On a phone the menu is folded, and a pick folds it again.
+	const menu = document.querySelector(".docs nav button");
+	const unfold = (open) => menu.ariaExpanded = open;
+	menu.onclick = () => unfold(menu.ariaExpanded !== "true");
+	document.getElementById("contents").onclick = (e) => { if (e.target.closest("a")) unfold(false); };
+	document.addEventListener("keydown", (e) => { if (e.key === "Escape") unfold(false); });
+</script>
 {{if eq .Page "start"}}{{template "start-script" .}}{{end}}
 </body>
 </html>
