@@ -232,6 +232,12 @@ func (th *Theme) menuButton(gtx layout.Context, m *Menu, icon, label string, sev
 	)
 }
 
+// wideOf is gtx with all the width that anything can need.
+func wideOf(gtx layout.Context) layout.Context {
+	gtx.Constraints = layout.Constraints{Max: image.Pt(1e6, gtx.Constraints.Max.Y)}
+	return gtx
+}
+
 // widthOf is how wide w is, without drawing it.
 func widthOf(gtx layout.Context, w layout.Widget) int {
 	defer op.Record(gtx.Ops).Stop()
@@ -242,8 +248,7 @@ func widthOf(gtx layout.Context, w layout.Widget) int {
 // are. The first is always there, cut when it has to be.
 func (th *Theme) menuNames(gtx layout.Context, names []string, fg color.NRGBA) layout.Dimensions {
 	text := func(s string) layout.Widget { return th.Line(List, fg, s).Layout }
-	wide := gtx
-	wide.Constraints = layout.Constraints{Max: image.Pt(1e6, gtx.Constraints.Max.Y)}
+	wide := wideOf(gtx)
 	more := func(n int) string {
 		if n == 0 {
 			return ""

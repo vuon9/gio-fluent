@@ -11,18 +11,28 @@ import (
 
 // TitleBar is the header of a pane, a title or a row of tabs: the pane's
 // own color, TitleBarHeight high with a line under it, lead taking what acts leave.
+// The first one beside a SideColumn that is folded has the button that opens it.
 func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout.FlexChild) layout.Dimensions {
 	h, w := gtx.Dp(TitleBarHeight), gtx.Constraints.Max.X
 	paint.FillShape(gtx.Ops, th.Stroke2, clip.Rect{Min: image.Pt(0, h), Max: image.Pt(w, h+gtx.Dp(1))}.Op())
-	layout.Inset{Left: SpaceXL, Right: SpaceM}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	in := layout.Inset{Left: SpaceXL, Right: SpaceM}
+	var kids []layout.FlexChild
+	if s := th.l.side; s != nil { // it is the first one beside a folded SideColumn
+		th.l.side, in.Left = nil, SpaceM
+		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = image.Point{}
+			return th.sideButton(gtx, s)
+		}), layout.Rigid(layout.Spacer{Width: SpaceS}.Layout))
+	}
+	in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
-		kids := append([]layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.Y = 0
 			d := lead(gtx)
 			d.Size.X = gtx.Constraints.Max.X
 			return d
-		})}, acts...)
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+		}))
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(kids, acts...)...)
 	})
 	return layout.Dimensions{Size: image.Pt(w, h+gtx.Dp(1))}
 }

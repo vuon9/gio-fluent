@@ -654,6 +654,37 @@ func enterCode(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:end
 
+//doc:sidecolumn
+var runColumn = rime.SideColumn{Title: "Runs", Page: 300} // with less room than 300 for the page, it folds behind a button
+var runRows [3]widget.Clickable
+var openRun int
+
+func sideColumn(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	names := []string{"Fix the sign-in test", "Write release notes", "Check the links"}
+	for i := range runRows {
+		if runRows[i].Clicked(gtx) {
+			openRun, runColumn.Open = i, false
+		}
+	}
+	return th.SideColumn(gtx, &runColumn, func(gtx layout.Context) layout.Dimensions {
+		return layout.UniformInset(rime.SpaceM).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			var kids []layout.FlexChild
+			for i, name := range names {
+				kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.NavItem(gtx, &runRows[i], "chat", name, "", false, i == openRun)
+				}))
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+		})
+	}, func(gtx layout.Context) layout.Dimensions {
+		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
+			return th.TitleBar(gtx, th.PaneTitle(names[openRun])) // the first one has the button of a folded column
+		})
+	})
+}
+
+//doc:end
+
 //doc:drawer
 var details = rime.Drawer{Title: "Details", Beside: true, Size: 260, Open: true} // without Beside it lies over the window, like a dialog
 

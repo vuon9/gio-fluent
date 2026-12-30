@@ -35,6 +35,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **`calendar.go`, `clock.go`**: picking dates and times. **`color.go`, `colorspace.go`**: picking a color, and colors as numbers. **`popover.go`**: the card a button opens, for anything in it.
 - **`pane.go`, `tablook.go`, `group.go`, `item.go`, `table.go`**: title bars, tabs, settings groups and their rows, and tables.
 - **`tree.go`**: rows in rows that open, such as files in folders.
+- **`sidecolumn.go`**: the column at the left of a window and the page beside it.
 - **`chart.go`**: bars and lines.
 - **`progress.go`**: how far some work is. **`avatar.go`**: people, in small round pictures.
 - **`dialog.go`, `drawer.go`, `alert.go`, `toast.go`, `note.go`, `palette.go`, `layer.go`**: what lies over the window.

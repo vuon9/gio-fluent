@@ -409,9 +409,27 @@ func (th *Theme) tableHead(gtx layout.Context, t *Table, col Column, i int) layo
 	})
 }
 
+// squeeze makes ws narrower by lacks in all, each by its share of what it has over
+// least, and returns by how much it could.
+func squeeze(ws []int, lacks, least int) (by int) {
+	over := 0
+	for _, w := range ws {
+		over += max(w-least, 0)
+	}
+	lacks = min(lacks, over)
+	for i, w := range ws {
+		if w > least {
+			ws[i] -= lacks * (w - least) / over
+			by += w - ws[i]
+		}
+	}
+	return by
+}
+
 // columnWidths is how wide each column is. dragged are the widths a person
 // gave them, or nil: columns with no Width of their own then share what is
-// left as they did, so they still grow with the window.
+// left as they did, so they still grow with the window. In little room the
+// others get narrower, and leave them some.
 func columnWidths(gtx layout.Context, cols []Column, dragged []unit.Dp) []int {
 	ws, left, share := make([]int, len(cols)), gtx.Constraints.Max.X, float64(0)
 	part := func(i int) float64 { return 1 }
@@ -427,6 +445,9 @@ func columnWidths(gtx layout.Context, cols []Column, dragged []unit.Dp) []int {
 			ws[i] = gtx.Dp(dragged[i])
 		}
 		left -= ws[i]
+	}
+	if lacks := int(share)*gtx.Dp(fillLeast) - left; lacks > 0 && len(dragged) != len(cols) {
+		left += squeeze(ws, lacks, gtx.Dp(narrowest))
 	}
 	for i, c := range cols {
 		if c.Width == 0 {

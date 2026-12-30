@@ -542,9 +542,17 @@ func strokeArc(gtx layout.Context, px int, from, span float64, c color.NRGBA) {
 
 // Segmented is a small switch between a few views, ControlHeight high: a
 // tinted track around its choices, the picked one a raised card. tips
-// are the hover titles, nil for none. The arrow keys pick the next one. In a
-// disabled gtx it is dim.
+// are the hover titles, nil for none. The arrow keys pick the next one. With too
+// little room for all labels they share it, as in SegmentedFill. In a disabled
+// gtx it is dim.
 func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
+	needs := gtx.Dp(2 * SpaceXXS)
+	for _, l := range labels {
+		needs += widthOf(wideOf(gtx), th.Label(List, th.Fg1, l).Layout) + gtx.Dp(2*SpaceM)
+	}
+	if needs > gtx.Constraints.Max.X { // else the last ones would get nothing
+		return th.SegmentedFill(gtx, bs, labels, tips, picked)
+	}
 	defer th.dim(gtx)()
 	th.Arrows(gtx, bs, picked, picked >= 0)
 	gtx.Constraints.Min = image.Point{}

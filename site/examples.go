@@ -54,7 +54,8 @@ var groups = []group{
 	{"layout", "Layout", []example{
 		{id: "glass", title: "Glass", names: "Theme.Backdrop Theme.Glass Theme.Float Theme.SetRoom Theme.SetOpacity Theme.CornerTiles Theme.CornerTile", size: image.Pt(640, 250), draw: glass, window: true},
 		{id: "titlebar", title: "Title bars", names: "Theme.TitleBar Theme.PaneTitle", size: image.Pt(640, 140), draw: titleBar, window: true},
-		{id: "side", title: "Side column", names: "Theme.NavItem Theme.Section", size: image.Pt(640, 242), draw: side},
+		{id: "sidecolumn", title: "Side column", names: "SideColumn SideColumn.Folded Theme.SideColumn", size: image.Pt(640, 260), draw: sideColumn, window: true},
+		{id: "side", names: "Theme.NavItem Theme.Section", size: image.Pt(640, 242), draw: side},
 		{id: "cards", title: "Cards", names: "Theme.Card Theme.CardButton Theme.Divider Theme.Empty", size: image.Pt(640, 384), draw: cards},
 		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
 		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row Scroll", size: image.Pt(640, 224), draw: list},
