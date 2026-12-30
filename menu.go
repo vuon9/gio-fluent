@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"gioui.org/font"
 	"gioui.org/io/key"
@@ -25,6 +27,7 @@ type MenuItem struct {
 	Icon, Label, Hint string
 	Checked, Danger   bool
 	Off               bool       // it cannot be picked now: dim, and the keys go past it
+	Stay              bool       // a pick leaves the menu open, for one of a few with a tick
 	Heading           bool       // a group's caption, not an item
 	Line              bool       // a line over it: it starts a group
 	Sub               []MenuItem // a sub menu: a click opens it beside the menu
@@ -38,7 +41,8 @@ type MenuItem struct {
 }
 
 // Menu is a popup list over everything else, opened by its button. A click
-// outside closes it.
+// outside closes it. Up, Down, Home and End go through its items, and so does
+// typing the start of a name. Enter or Space picks.
 type Menu struct {
 	Open   bool
 	Right  bool   // the popup lines up with the button's right edge, for buttons at the right
@@ -64,7 +68,9 @@ type Menu struct {
 	ctx       bool               // a context menu: it opens at the pointer
 	since     time.Time          // when it opened
 	back      event.Tag          // what had the keys before
-	hl, shl   int                // the item and sub item picked with the keys, -1 for none
+	typed     string             // the letters typed to go to an item
+	typedAt   time.Time
+	hl, shl   int // the item and sub item picked with the keys, -1 for none
 }
 
 const (
@@ -283,6 +289,9 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 			m.sub = 0
 		case len(items[i].Sub) > 0:
 			m.sub, m.shl = i+1, -1
+		case items[i].Stay:
+			picked = i
+			gtx.Execute(op.InvalidateCmd{})
 		default:
 			picked, m.Open = i, false
 			th.closed(gtx, m)
@@ -332,23 +341,36 @@ func (m *Menu) pickSubs(gtx layout.Context, th *Theme, items []MenuItem, picked 
 	}
 	for j := range sub {
 		if m.subItems[j].Clicked(gtx) && !sub[j].Off {
-			picked, m.SubPicked, m.Open, m.sub = m.sub-1, j, false, 0
+			picked, m.SubPicked = m.sub-1, j
+			if sub[j].Stay {
+				gtx.Execute(op.InvalidateCmd{})
+				continue
+			}
+			m.Open = false
 			th.closed(gtx, m)
 		}
+	}
+	if !m.Open {
+		m.sub = 0
 	}
 	return picked
 }
 
-// keys moves the picked row with Up and Down, picks it with Enter, opens
-// and closes a sub menu with Right and Left, and closes the sub menu or
-// the menu with Esc.
+// keys moves the picked row with Up, Down, Home, End and letters, picks it with
+// Enter or Space, opens and closes a sub menu with Right and Left, and closes
+// the sub menu or the menu with Esc. In a menu with a search box, letters,
+// Space, Home and End are for the box.
 func (m *Menu) keys(gtx layout.Context, th *Theme, items []MenuItem, pick func(int)) {
 	tag := m.keyTag(items)
 	rows := m.keyRows(items)
+	filters := []event.Filter{key.FocusFilter{Target: tag}, key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
+		key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter},
+		key.Filter{Focus: tag, Name: key.NameEscape}, key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow}}
+	if tag == event.Tag(m) {
+		filters = append(filters, key.Filter{Focus: tag, Optional: key.ModShift}) // any other
+	}
 	for {
-		ev, ok := gtx.Event(key.FocusFilter{Target: tag}, key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
-			key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter},
-			key.Filter{Focus: tag, Name: key.NameEscape}, key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow})
+		ev, ok := gtx.Event(filters...)
 		if !ok {
 			return
 		}
@@ -399,6 +421,9 @@ func menuStep(at, by, n int) int {
 }
 
 func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, rows []int, e key.Event, pick func(int)) {
+	if e.Name == key.NameUpArrow || e.Name == key.NameDownArrow {
+		m.typed = "" // Space picks again
+	}
 	if e.Name == key.NameEscape && m.sub > 0 || e.Name == key.NameLeftArrow && m.sub > 0 {
 		m.sub = 0
 		return
@@ -409,28 +434,73 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, rows []
 		return
 	}
 	if m.sub > 0 {
-		m.keySub(items, e)
+		m.keySub(gtx, items, e)
 		return
 	}
-	m.keyMain(items, rows, e, pick)
+	m.keyMain(gtx, items, rows, e, pick)
 }
 
-func (m *Menu) keySub(items []MenuItem, e key.Event) {
-	rows := subRows(items[m.sub-1].Sub)
+// typeTo is the row that typing e goes to, or -1: the next one that starts with
+// what was typed in the last second. The same letter again goes on to another.
+func (m *Menu) typeTo(gtx layout.Context, items []MenuItem, rows []int, at int, e key.Event) int {
+	letter := strings.ToLower(string(e.Name))
+	if e.Name == key.NameSpace {
+		letter = " "
+	} else if r, n := utf8.DecodeRuneInString(letter); n != len(letter) || !unicode.In(r, unicode.L, unicode.N, unicode.P) {
+		return -1 // such as Delete, whose name is a sign
+	}
+	if gtx.Now.Sub(m.typedAt) > time.Second {
+		m.typed = ""
+	}
+	m.typed, m.typedAt = m.typed+letter, gtx.Now
+	find, from := m.typed, max(at, 0)
+	if strings.Trim(m.typed, letter) == "" { // one letter, maybe again
+		find, from = letter, at+1
+	}
+	for i := range rows {
+		if row := rows[(from+i)%len(rows)]; strings.HasPrefix(strings.ToLower(items[row].Label), find) {
+			return row
+		}
+	}
+	return -1
+}
+
+// picks says whether e picks a row. Space is a letter while one types a name.
+func (m *Menu) picks(gtx layout.Context, e key.Event) bool {
+	return e.Name == key.NameReturn || e.Name == key.NameEnter || e.Name == key.NameSpace && (m.typed == "" || gtx.Now.Sub(m.typedAt) > time.Second)
+}
+
+func (m *Menu) keySub(gtx layout.Context, items []MenuItem, e key.Event) {
+	sub := items[m.sub-1].Sub
+	rows := subRows(sub)
 	at := slices.Index(rows, m.shl)
 	switch {
+	case e.Name == key.NameHome && len(rows) > 0:
+		m.shl = rows[0]
+	case e.Name == key.NameEnd && len(rows) > 0:
+		m.shl = rows[len(rows)-1]
 	case e.Name == key.NameUpArrow && len(rows) > 0:
 		m.shl = rows[menuStep(max(at, 0), -1, len(rows))]
 	case e.Name == key.NameDownArrow && len(rows) > 0:
 		m.shl = rows[menuStep(at, 1, len(rows))]
-	case m.shl >= 0 && (e.Name == key.NameReturn || e.Name == key.NameEnter):
-		m.subItems[m.shl].Click()
+	case m.picks(gtx, e):
+		if at >= 0 {
+			m.subItems[m.shl].Click()
+		}
+	default:
+		if row := m.typeTo(gtx, sub, rows, at, e); row >= 0 {
+			m.shl = row
+		}
 	}
 }
 
-func (m *Menu) keyMain(items []MenuItem, rows []int, e key.Event, pick func(int)) {
+func (m *Menu) keyMain(gtx layout.Context, items []MenuItem, rows []int, e key.Event, pick func(int)) {
 	at := slices.Index(rows, m.hl)
 	switch {
+	case e.Name == key.NameHome && len(rows) > 0:
+		m.hl = rows[0]
+	case e.Name == key.NameEnd && len(rows) > 0:
+		m.hl = rows[len(rows)-1]
 	case e.Name == key.NameUpArrow && len(rows) > 0:
 		if at < 0 {
 			at = 0
@@ -441,10 +511,17 @@ func (m *Menu) keyMain(items []MenuItem, rows []int, e key.Event, pick func(int)
 	case at >= 0 && e.Name == key.NameRightArrow && len(items[m.hl].Sub) > 0:
 		m.sub = m.hl + 1
 		m.firstSub(items)
-	case at >= 0 && (e.Name == key.NameReturn || e.Name == key.NameEnter):
+	case m.picks(gtx, e):
+		if at < 0 {
+			return
+		}
 		pick(m.hl)
 		if m.sub > 0 {
 			m.firstSub(items)
+		}
+	default:
+		if row := m.typeTo(gtx, items, rows, at, e); row >= 0 {
+			m.hl = row
 		}
 	}
 }
@@ -517,7 +594,7 @@ func (th *Theme) opened(gtx layout.Context, m *Menu, at image.Point, n int) {
 	} else {
 		m.back = th.had(gtx)
 	}
-	th.l.open, m.since = m, gtx.Now
+	th.l.open, m.since, m.typed = m, gtx.Now, ""
 	m.org, m.placed, m.hl, m.shl = th.l.ptr.Sub(at), true, -1, -1
 	var tag event.Tag = m
 	if n >= searchFrom {
@@ -839,7 +916,11 @@ func (th *Theme) menuItem(gtx layout.Context, c *widget.Clickable, it MenuItem, 
 		gtx = gtx.Disabled()
 		defer th.dim(gtx)()
 	}
-	return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
+	class := semantic.Button
+	if it.Stay {
+		class = semantic.CheckBox
+	}
+	return th.press(gtx, c, class, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(it.Checked).Add(gtx.Ops)
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		bg := transparent
@@ -872,9 +953,10 @@ func (th *Theme) menuRow(c *widget.Clickable, it MenuItem, fg color.NRGBA, text 
 	}
 }
 
-// bared marks the items of a menu with no icon and no checkmark.
+// bared marks the items of a menu with no icon and no checkmark, now or after
+// a pick.
 func bared(items []MenuItem) []MenuItem {
-	if slices.ContainsFunc(items, func(it MenuItem) bool { return it.Icon != "" || it.Checked }) {
+	if slices.ContainsFunc(items, func(it MenuItem) bool { return it.Icon != "" || it.Checked || it.Stay }) {
 		return items
 	}
 	items = slices.Clone(items)
