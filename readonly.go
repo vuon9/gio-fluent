@@ -27,7 +27,8 @@ func (th *Theme) ReadOnly(gtx layout.Context, w layout.Widget) layout.Dimensions
 	return d
 }
 
-// fixedStop is where Tab stops at a read-only control, in place of tag.
+// fixedStop is where Tab stops at a read-only control, or the arrow keys at a
+// disabled one in a Toolbar, in place of tag.
 type fixedStop struct{ tag event.Tag }
 
 // asFixed lays out a control in a ReadOnly: as w does in a disabled gtx, where
@@ -39,7 +40,12 @@ func (th *Theme) asFixed(gtx layout.Context, tag event.Tag, r unit.Dp, w layout.
 	if c, ok := tag.(*widget.Clickable); ok && c.SkipTab || !gtx.Enabled() { // Arrows makes a few to choose from one stop
 		return d
 	}
-	stop := fixedStop{tag}
+	th.stopAt(gtx, fixedStop{tag}, d, r)
+	return d
+}
+
+// stopAt makes a control of the size d take the keys at stop.
+func (th *Theme) stopAt(gtx layout.Context, stop fixedStop, d layout.Dimensions, r unit.Dp) {
 	for {
 		if _, ok := gtx.Event(key.FocusFilter{Target: stop}); !ok {
 			break
@@ -47,13 +53,18 @@ func (th *Theme) asFixed(gtx layout.Context, tag event.Tag, r unit.Dp, w layout.
 	}
 	switch gtx.Source.Focus() {
 	case stop:
+		m := op.Record(gtx.Ops)
 		th.focusRing(gtx, d.Size, r)
-	case tag: // it had the keys when it became read-only
+		if ring := m.Stop(); th.l.dim { // the ring is not
+			op.Defer(gtx.Ops, ring)
+		} else {
+			ring.Add(gtx.Ops)
+		}
+	case stop.tag: // it had the keys before
 		gtx.Execute(key.FocusCmd{Tag: stop})
 	}
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, stop)
-	return d
 }
 
 // showsOnly is what press lays out for a control that is read-only or disabled. It

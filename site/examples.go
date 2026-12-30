@@ -41,7 +41,7 @@ var groups = []group{
 		{id: "form", title: "Forms", names: "Form Form.Sent CheckTime Theme.FieldOf", size: image.Pt(640, 308), draw: account},
 		{id: "read-only", title: "Read-only controls", names: "Theme.ReadOnly", size: image.Pt(640, 206), draw: onlyRead},
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.CheckAll Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 288), draw: choices},
-		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
+		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedUpright Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider StepSlider Theme.StepSlider RangeSlider Theme.RangeSlider Theme.Stepper", size: image.Pt(640, 252), draw: values},
 		{id: "dates", title: "Dates and times", names: "DatePicker TimePicker Theme.DatePicker Theme.TimePicker", size: image.Pt(640, 470), draw: dates, hover: image.Pt(120, 60), click: true},
 		{id: "ranges", names: "DateRange Theme.DateRange", size: image.Pt(640, 420), draw: ranges, hover: image.Pt(120, 60), click: true},

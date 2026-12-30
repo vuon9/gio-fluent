@@ -28,7 +28,12 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 		if gtx.Source.Focus() == c { // it cannot keep them, and gets them back when it works again
 			th.l.held = c
 		}
-		return showsOnly(gtx, c, class, name, w)
+		d := showsOnly(gtx, c, class, name, w)
+		if bar := th.l.bar; bar.offToo {
+			gtx.Source = bar.source
+			th.stopAt(gtx, fixedStop{c}, d, r)
+		}
+		return d
 	}
 	d := c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		class.Add(gtx.Ops)
@@ -40,7 +45,7 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 	switch focus := gtx.Source.Focus(); {
 	case focus == c:
 		th.focusRing(gtx, d.Size, r)
-	case focus == event.Tag(fixedStop{c}): // it is not read-only any more
+	case focus == event.Tag(fixedStop{c}): // it is not read-only or disabled any more
 		gtx.Execute(key.FocusCmd{Tag: c})
 	case th.l.held == c:
 		th.l.held = nil
@@ -67,6 +72,14 @@ func (th *Theme) dim(gtx layout.Context) func() {
 		fade.Pop()
 		th.l.dim = false
 	}
+}
+
+// step is where the arrow keys go from at, one of n, by 1 or -1.
+func (th *Theme) step(at, by, n int) int {
+	if th.NoLoop {
+		return min(max(at+by, 0), n-1)
+	}
+	return (at + by + n) % n
 }
 
 // Arrows makes bs, a few to choose from, one stop for Tab: the arrow keys go
@@ -105,9 +118,9 @@ func (th *Theme) Arrows(gtx layout.Context, bs []*widget.Clickable, picked int, 
 		case key.NameEnd:
 			to = len(bs) - 1
 		case key.NameLeftArrow, key.NameUpArrow:
-			to = (at + len(bs) - 1) % len(bs)
+			to = th.step(at, -1, len(bs))
 		default:
-			to = (at + 1) % len(bs)
+			to = th.step(at, 1, len(bs))
 		}
 	}
 	if to >= 0 {

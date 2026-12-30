@@ -63,7 +63,7 @@ func newBarTest(t Toolbar) *barTest {
 
 func (bt *barTest) name(tag event.Tag) string {
 	for name, at := range map[string]event.Tag{"before": &bt.before, "bold": &bt.bold, "italic": &bt.italic, "list": &bt.views[0], "grid": &bt.views[1],
-		"menu": &bt.menu.button, "off": &bt.off, "find": &bt.find.Editor, "after": &bt.after, "none": nil} {
+		"menu": &bt.menu.button, "off": &bt.off, "off, disabled": fixedStop{&bt.off}, "find": &bt.find.Editor, "after": &bt.after, "none": nil} {
 		if at == tag {
 			return name
 		}
@@ -138,6 +138,42 @@ func TestToolbarKeys(t *testing.T) {
 				t.Errorf("the keys are at %s, want %s", got, tt.want)
 			}
 		})
+	}
+}
+
+// With NoLoop the arrow keys stop at the ends, and with OffToo they go to a button
+// that is disabled, whose title shows.
+func TestToolbarOptions(t *testing.T) {
+	const left, right, tab, end = key.NameLeftArrow, key.NameRightArrow, key.NameTab, key.NameEnd
+	for _, tt := range []struct {
+		id             string
+		noLoop, offToo bool
+		keys           []key.Name
+		want           string
+	}{
+		{"NoLoop: Left at the first", true, false, []key.Name{tab, tab, left}, "bold"},
+		{"NoLoop: Right at the last", true, false, []key.Name{tab, tab, end, right}, "find"},
+		{"NoLoop: between", true, false, []key.Name{tab, tab, right, right, left}, "italic"},
+		{"OffToo: to the disabled one", false, true, []key.Name{tab, tab, right, right, right, right, right}, "off, disabled"},
+		{"OffToo: and on", false, true, []key.Name{tab, tab, right, right, right, right, right, right}, "find"},
+		{"OffToo: and back", false, true, []key.Name{tab, tab, end, left}, "off, disabled"},
+		{"OffToo: Tab goes out from it", false, true, []key.Name{tab, tab, end, left, tab}, "after"},
+	} {
+		bt := newBarTest(Toolbar{OffToo: tt.offToo})
+		bt.th.NoLoop = tt.noLoop
+		bt.frame()
+		bt.frame()
+		for _, k := range tt.keys {
+			bt.key(k, 0)
+		}
+		if got := bt.name(bt.r.Source().Focus()); got != tt.want {
+			t.Errorf("%s: the keys are at %s, want %s", tt.id, got, tt.want)
+		}
+		if got := bt.th.l.tipOn && bt.th.l.tip == "Off"; got != (tt.want == "off, disabled") {
+			t.Errorf("%s: the title of the disabled one shows: %v", tt.id, got)
+		} else if got && bt.th.l.tipOrg.X < 100 {
+			t.Errorf("%s: its title is of a place at %v", tt.id, bt.th.l.tipOrg)
+		}
 	}
 }
 

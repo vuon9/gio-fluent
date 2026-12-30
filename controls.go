@@ -327,6 +327,9 @@ func (th *Theme) tipFor(gtx layout.Context, c *widget.Clickable, d layout.Dimens
 	shows := l.tipOf == c && l.tip == title && l.tipSeen
 	hovered := c.Hovered() || shows && l.tipAtPtr && l.ptr.In(l.tipBox)
 	keys := gtx.Focused(c) && l.quiet != c
+	if l.bar.offToo && gtx.Source.Focus() == event.Tag(fixedStop{c}) {
+		gtx.Source, keys = l.bar.source, true
+	}
 	if !hovered && !keys {
 		return
 	}

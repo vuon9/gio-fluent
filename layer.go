@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gioui.org/io/event"
+	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -67,6 +68,8 @@ type barIn struct {
 	upright bool // it goes from the top down
 	wide    int  // its buttons with a text, when it is upright
 	most    int  // what the widest of them needs
+	offToo  bool // its keys go to what is disabled too, with source
+	source  input.Source
 }
 
 const (
@@ -169,7 +172,7 @@ func track(gtx layout.Context, at *image.Point, size image.Point) {
 // has the keys when that is the control, and else from the pointer at the place
 // at on it.
 func (th *Theme) where(gtx layout.Context, control event.Tag, at image.Point) image.Point {
-	if gtx.Source.Focus() == control {
+	if f := gtx.Source.Focus(); f == control || f == event.Tag(fixedStop{control}) {
 		if b := gtx.Source.FocusBounds(); !b.Empty() {
 			return b.Min
 		}

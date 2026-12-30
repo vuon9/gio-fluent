@@ -25,7 +25,7 @@ type parts struct {
 	noNumber                   rime.NumberField
 	budgetNumber, round, seats rime.NumberField
 	ctx                        rime.ContextMenu
-	tabs                       rime.Tabs
+	tabs, tall                 rime.Tabs
 	names                      []string // the tabs
 	slider                     widget.Float
 	budget                     rime.StepSlider
@@ -498,13 +498,18 @@ func (g *gallery) views() []row {
 		}
 	}
 	views := []string{"List", "Board", "Timeline"}
+	g.parts.tall.Upright = true
 	return []row{
-		{name: "TabRow", states: []layout.Widget{wide(480, g.tabRow)}},
+		{name: "TabRow", states: []layout.Widget{wide(480, g.tabRow(&g.parts.tabs))}},
+		{name: "From the top down", under: true, states: []layout.Widget{wide(200, g.tabRow(&g.parts.tall))}},
 		{name: "Segmented", states: []layout.Widget{pick("seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.Segmented(gtx, bs, views, views, p)
 		}), off(pick("no seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.Segmented(gtx, bs, views, views, p)
 		}))}},
+		{name: "From the top down", under: true, states: []layout.Widget{pick("tall seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
+			return th.SegmentedUpright(gtx, bs, views, views, p)
+		})}},
 		{name: "SegmentedFill", states: []layout.Widget{pick("fill", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			gtx.Constraints.Max.X = gtx.Dp(360)
 			return th.SegmentedFill(gtx, bs, views, nil, p)
@@ -821,11 +826,16 @@ func (g *gallery) listRows() []row {
 	}, append(g.listboxes(), g.scrollAreas()...)...)
 }
 
-func (g *gallery) tabRow(gtx layout.Context) layout.Dimensions {
-	if i := g.parts.tabs.Clicked(gtx, len(g.parts.names)); i >= 0 {
+// tabRow is the open files in ts.
+func (g *gallery) tabRow(ts *rime.Tabs) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions { return g.tabsIn(gtx, ts) }
+}
+
+func (g *gallery) tabsIn(gtx layout.Context, ts *rime.Tabs) layout.Dimensions {
+	if i := ts.Clicked(gtx, len(g.parts.names)); i >= 0 {
 		g.picked["tab"] = i
 	}
-	if i := g.parts.tabs.Closed(gtx, len(g.parts.names)); i >= 0 {
+	if i := ts.Closed(gtx, len(g.parts.names)); i >= 0 {
 		g.parts.names = slices.Delete(g.parts.names, i, i+1)
 		if i <= g.picked["tab"] {
 			g.picked["tab"] = max(g.picked["tab"]-1, 0)
@@ -835,7 +845,7 @@ func (g *gallery) tabRow(gtx layout.Context) layout.Dimensions {
 	for i, n := range g.parts.names {
 		tabs[i] = rime.Tab{Label: n, Close: n == "server.go", Dot: n == "Changes", Off: n == "Preview"}
 	}
-	return g.th.TabRow(gtx, &g.parts.tabs, tabs, g.picked["tab"])
+	return g.th.TabRow(gtx, ts, tabs, g.picked["tab"])
 }
 
 // icons is a grid of every icon over its name.
