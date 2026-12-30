@@ -671,12 +671,21 @@ func (g *gallery) menuRows() []row {
 	}
 	count := func(n int) string { return fmt.Sprint(n, " of 5 days") }
 	long := func(n int) string { return fmt.Sprint(n, " days of the working week") }
+	beside := func(label string, left bool) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			m := g.menu(label)
+			m.Beside, m.Right = true, left
+			d, _ := th.Menu(gtx, m, "", label, menuItems, false)
+			return d
+		}
+	}
 	noField := g.menu("no field")
 	noField.Field = true
 	return []row{
 		{name: "Menu", states: []layout.Widget{size(g.menu("size"))}},
 		{name: "Ticks that stay", under: true, states: []layout.Widget{show}},
 		{name: "Opens on hover", under: true, states: []layout.Widget{hover}},
+		{name: "At the side", under: true, states: []layout.Widget{beside("Opens at the right", false), beside("Opens at the left", true)}},
 		{name: "Menu, Field", states: []layout.Widget{size(field), off(size(noField))}},
 		{name: "With a hint", under: true, states: []layout.Widget{hint}},
 		{name: "Several picks", under: true, states: []layout.Widget{days("wide", 360, nil)}},
@@ -692,7 +701,8 @@ func (g *gallery) menuRows() []row {
 			})
 			return d
 		}}},
-		g.menubarRow(),
+		g.menubarRow("Menubar", &g.menubar.bar, false),
+		g.menubarRow("From the top down", &g.menubar.tall, true),
 	}
 }
 

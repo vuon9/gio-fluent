@@ -393,10 +393,7 @@ func (p *Popover) beside(gtx layout.Context, th *Theme, size image.Point, gap in
 		x, flip = flip, x
 	}
 	if p.placed {
-		fits := func(x int) bool {
-			return p.org.X+x >= gtx.Dp(edge) && p.org.X+x+size.X <= th.l.win.X-gtx.Dp(edge)
-		}
-		if !fits(x) && fits(flip) {
+		if !th.across(gtx, p.org.X+x, size.X) && th.across(gtx, p.org.X+flip, size.X) {
 			x = flip
 		}
 		x, y = th.place(gtx, p.org, x, y, y, size)

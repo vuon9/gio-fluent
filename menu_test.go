@@ -1,11 +1,15 @@
 package rime
 
 import (
+	"image"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/unit"
 )
 
 // Letters, Home, End and Space go through a menu and its sub menus, past what
@@ -168,5 +172,92 @@ func TestMenuStay(t *testing.T) {
 	s.keys(key.NameLeftArrow, "R", key.NameReturn)
 	if m.Open || picks != 6 {
 		t.Errorf("an item that does not stay left it open: %v, %d picks", m.Open, picks)
+	}
+}
+
+// With Beside a menu is at the side of its button, or at the other one when there
+// is no room.
+func TestMenuBeside(t *testing.T) {
+	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	th := New(true, NewShaper(), Accent{})
+	th.l.win = image.Pt(800, 600)
+	button, menu := layout.Dimensions{Size: image.Pt(60, 30)}, layout.Dimensions{Size: image.Pt(200, 100)}
+	gap, e := int(SpaceXS), int(edge)
+	for _, tt := range []struct {
+		id    string
+		right bool
+		org   image.Point
+		want  image.Point // from the button
+	}{
+		{"at the right", false, image.Pt(300, 100), image.Pt(60+gap, 0)},
+		{"at the left", true, image.Pt(300, 100), image.Pt(-200-gap, 0)},
+		{"no room at the right", false, image.Pt(700, 100), image.Pt(-200-gap, 0)},
+		{"no room at the left", true, image.Pt(20, 100), image.Pt(60+gap, 0)},
+		{"pushed up from the bottom", false, image.Pt(300, 560), image.Pt(60+gap, 600-e-100-560)},
+	} {
+		m := &Menu{Beside: true, Right: tt.right, org: tt.org, placed: true}
+		if x, y := th.menuAt(gtx, m, button, menu, false); image.Pt(x, y) != tt.want {
+			t.Errorf("%s: at (%d, %d), want %v", tt.id, x, y, tt.want)
+		}
+	}
+}
+
+// A sub menu goes on in the way its menu went from the button, also when that had
+// to change sides.
+func TestMenuBesideSubs(t *testing.T) {
+	for _, tt := range []struct {
+		id    string
+		right bool
+		at    int
+		left  bool
+	}{
+		{"to the right", false, 20, false},
+		{"to the left", true, 600, true},
+		{"no room at the right", false, 700, true},
+		{"no room at the left", true, 150, false},
+	} {
+		th, m := New(true, NewShaper(), Accent{}), &Menu{Title: "Menu", Beside: true, Right: tt.right}
+		s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+			return offsetBy(gtx, image.Pt(tt.at, 100), func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.Menu(gtx, m, "", "", []MenuItem{{Label: "Recent", Sub: []MenuItem{{Label: "a.go"}}}}, false)
+				return d
+			})
+		}}
+		s.frame()
+		s.click(t, "Menu")
+		s.frame()
+		s.keys(key.NameDownArrow, key.NameRightArrow)
+		s.frame()
+		if len(m.subs) != 1 {
+			t.Fatalf("%s: %d sub menus", tt.id, len(m.subs))
+		}
+		if sub := m.subs[0].box; (m.box.Max.X <= 0) != tt.left || (sub.Max.X <= m.box.Min.X) != tt.left {
+			t.Errorf("%s: the menu is at %v from the button, and its sub menu at %v", tt.id, m.box, sub)
+		}
+	}
+}
+
+// Typing finds an item by its Words too, wherever items are found.
+func TestMenuWords(t *testing.T) {
+	items := []MenuItem{{Label: "Copy"}, {Label: "Delete", Words: "trash bin"}, {Label: "Paste"}}
+	for typed, want := range map[string]int{"d": 1, "tra": 1, "bi": 1, "p": 2, "ras": -1} {
+		mt := newMenuTest(&Menu{Title: "Menu"}, items)
+		mt.click(t, "Menu")
+		for _, r := range strings.ToUpper(typed) {
+			mt.keys(key.Name(r))
+		}
+		if mt.m.hl != want {
+			t.Errorf("%q goes to %d, want %d", typed, mt.m.hl, want)
+		}
+	}
+	for typed, want := range map[string]bool{"trash": true, "bin": true, "delete bin": true, "tin": false} {
+		if got := items[1].has(typed); got != want {
+			t.Errorf("a search for %q finds it: %v, want %v", typed, got, want)
+		}
+	}
+	m := new(Menu)
+	m.search.SetText("trash")
+	if got := m.shown(items, len(items)); !slices.Equal(got, []int{1}) {
+		t.Errorf("the search of a long menu shows %v", got)
 	}
 }

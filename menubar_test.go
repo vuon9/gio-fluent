@@ -2,7 +2,9 @@ package rime
 
 import (
 	"fmt"
+	"image"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -56,6 +58,9 @@ func (mt *menubarTest) at(i int) f32.Point {
 	x := 0
 	for _, w := range mt.b.sizes[:i] {
 		x += w + int(SpaceXS)
+	}
+	if mt.b.Upright {
+		return f32.Pt(20, float32(32+x+mt.b.sizes[i]/2))
 	}
 	return f32.Pt(float32(x+mt.b.sizes[i]/2), 45)
 }
@@ -159,6 +164,144 @@ func TestMenubarPlaces(t *testing.T) {
 		a, b := &direct.b.menus[i], &on.b.menus[i]
 		if want := int(direct.at(i).X) - direct.b.sizes[i]/2; a.org.X != want || a.org != b.org || a.box != b.box {
 			t.Errorf("menu %d opens at %v with %v, and gone on to at %v with %v; its title is at %d", i, a.org, a.box, b.org, b.box, want)
+		}
+	}
+}
+
+// In one that is Upright the menus are beside the titles, and the arrow keys are
+// turned. F10 goes to the first title, and back.
+func TestMenubarOptions(t *testing.T) {
+	const down, up, left, right, enter, esc, f10 = key.NameDownArrow, key.NameUpArrow, key.NameLeftArrow, key.NameRightArrow, key.NameReturn, key.NameEscape, key.NameF10
+	upright, withF10 := Menubar{Upright: true}, Menubar{F10: true}
+	click := func(i int) func(*menubarTest) { return func(mt *menubarTest) { mt.click(i) } }
+	move := func(i int) func(*menubarTest) { return func(mt *menubarTest) { mt.move(mt.at(i)) } }
+	focus := func(i int) func(*menubarTest) {
+		return func(mt *menubarTest) {
+			tag := &mt.before
+			if i >= 0 {
+				tag = &mt.b.menus[i].button
+			}
+			mt.r.Source().Execute(key.FocusCmd{Tag: tag})
+			mt.frame()
+			mt.frame()
+		}
+	}
+	for _, tt := range []struct {
+		id     string
+		b      Menubar
+		do     []any // a func, or keys
+		open   string
+		picked string
+		keys   string // the title with the keys, "before", or "" for neither
+	}{
+		{"upright: Right opens, Enter picks", upright, []any{focus(1), right, enter}, "", "Edit/Cut", "Edit"},
+		{"upright: Down goes to the next title", upright, []any{focus(0), down}, "", "", "Edit"},
+		{"upright: Left closes", upright, []any{focus(1), right, left}, "", "", "Edit"},
+		{"upright: Right stays in a menu", upright, []any{focus(1), right, right}, "Edit", "", ""},
+		{"upright: a pick in a sub menu", upright, []any{focus(0), right, down, right, down, enter}, "", "File/Recent/b.go", "File"},
+		{"upright: Left closes the sub menu first", upright, []any{focus(0), right, down, right, left}, "File", "", ""},
+		{"upright: a click", upright, []any{click(1)}, "Edit", "", ""},
+		{"upright: the pointer goes on", upright, []any{click(0), move(2)}, "View", "", ""},
+
+		{"F10 goes to the first title", withF10, []any{focus(-1), f10}, "", "", "File"},
+		{"F10 goes back", withF10, []any{focus(-1), f10, right, f10}, "", "", "before"},
+		{"Esc goes back", withF10, []any{focus(-1), f10, right, esc}, "", "", "before"},
+		{"also after a menu", withF10, []any{focus(-1), f10, down, esc, esc}, "", "", "before"},
+		{"back to nothing", withF10, []any{f10, esc}, "", "", ""},
+		{"again", withF10, []any{f10, esc, f10}, "", "", "File"},
+		{"not from a title it did not go to", withF10, []any{focus(1), f10, esc}, "", "", "Edit"},
+		{"nor after the keys were elsewhere", withF10, []any{f10, focus(-1), focus(1), esc}, "", "", "Edit"},
+		{"not asked for", Menubar{}, []any{focus(-1), f10}, "", "", "before"},
+
+		{"Esc closes the sub menu", Menubar{}, []any{focus(0), down, down, right, esc}, "File", "", ""},
+		{"EscAll closes all", Menubar{EscAll: true}, []any{focus(0), down, down, right, esc}, "", "", "File"},
+		{"EscAll: Left closes the sub menu", Menubar{EscAll: true}, []any{focus(0), down, down, right, left}, "File", "", ""},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			mt := newMenubarTest()
+			mt.b.Upright, mt.b.F10, mt.b.EscAll = tt.b.Upright, tt.b.F10, tt.b.EscAll
+			mt.frame()
+			mt.frame()
+			for _, x := range tt.do {
+				switch x := x.(type) {
+				case func(*menubarTest):
+					x(mt)
+				case key.Name:
+					mt.keys(x)
+					mt.frame()
+					mt.frame()
+				}
+			}
+			keys := ""
+			if mt.r.Source().Focused(&mt.before) {
+				keys = "before"
+			}
+			for i := range mt.b.menus {
+				if mt.r.Source().Focused(&mt.b.menus[i].button) {
+					keys = []string{"File", "Edit", "View"}[i]
+				}
+			}
+			if open, _ := mt.open(); open != tt.open || mt.picked != tt.picked || keys != tt.keys {
+				t.Errorf("open %q, picked %q, keys on %q; want %q, %q, %q", open, mt.picked, keys, tt.open, tt.picked, tt.keys)
+			}
+		})
+	}
+
+	mt := newMenubarTest()
+	mt.b.F10 = true
+	d := &Dialog{Open: true}
+	w := mt.w
+	mt.w = func(gtx layout.Context) layout.Dimensions {
+		size := w(gtx)
+		mt.th.Dialog(gtx, d, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} })
+		return size
+	}
+	for range 3 {
+		mt.frame()
+	}
+	mt.keys(f10)
+	mt.frame()
+	if mt.r.Source().Focused(&mt.b.menus[0].button) {
+		t.Error("F10 goes to a title behind a dialog")
+	}
+
+	mt = newMenubarTest()
+	mt.b.Upright = true
+	mt.frame()
+	mt.click(0)
+	file := mt.b.menus[0].size.X
+	mt.move(mt.at(1))
+	if m := &mt.b.menus[1]; m.size.X != file || m.box.Min != image.Pt(file+int(SpaceXS), 0) || m.org != image.Pt(0, 32+mt.b.sizes[0]+int(SpaceXS)) {
+		t.Errorf("Edit is %d wide and File %d, and its menu is at %v from %v", m.size.X, file, m.box.Min, m.org)
+	}
+}
+
+// On its way to the menu beside an Upright one, the pointer crosses other titles
+// and the menu stays, until it rests on one.
+func TestMenubarAim(t *testing.T) {
+	for _, tt := range []struct {
+		id   string
+		step f32.Point
+		rest time.Duration
+		want string
+	}{
+		{"toward the menu", f32.Pt(6, 6), 0, "File"},
+		{"and a rest on the way", f32.Pt(6, 6), hoverDelay, "Edit"},
+		{"down", f32.Pt(0, 6), 0, "Edit"},
+	} {
+		mt := newMenubarTest()
+		mt.b.Upright, mt.now = true, time.Unix(1000, 0)
+		mt.frame()
+		mt.click(0)
+		at := mt.at(0)
+		for range 6 {
+			at = at.Add(tt.step)
+			mt.move(at)
+		}
+		mt.now = mt.now.Add(tt.rest)
+		mt.frame()
+		if open, _ := mt.open(); open != tt.want {
+			t.Errorf("%s: %q is open, want %q", tt.id, open, tt.want)
 		}
 	}
 }

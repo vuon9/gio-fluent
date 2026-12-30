@@ -177,6 +177,11 @@ func (th *Theme) where(gtx layout.Context, control event.Tag, at image.Point) im
 	return th.l.ptr.Sub(at)
 }
 
+// across says whether what starts at x in the window and is wide has room there.
+func (th *Theme) across(gtx layout.Context, x, wide int) bool {
+	return x >= gtx.Dp(edge) && x+wide <= th.l.win.X-gtx.Dp(edge)
+}
+
 // place moves a popup of size, wanted at (x, y) from an origin at org in
 // the window, inside the window: flip is where it goes when it would
 // cross the bottom (or the top), then it is pushed in from the edges.
