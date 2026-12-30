@@ -47,6 +47,7 @@ type layer struct {
 	list             bool              // and in this one
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
+	pop              *Popover          // the last one that opened under the pointer
 }
 
 // barIn is what the controls in a Toolbar go by.

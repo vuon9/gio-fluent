@@ -99,7 +99,8 @@ type Popover struct {
 	Focus  event.Tag        // what has the keys when it opens, such as the editor of a field in it; nil for none
 
 	// Hover opens it when the pointer rests on the control, and closes it when
-	// the pointer leaves both. Until a click on the control, it takes no keys
+	// the pointer leaves both. From one that is open, the pointer goes on to the
+	// next at once. Until a click on the control, it takes no keys
 	// from what has them, and the rest of the window works.
 	Hover bool
 
@@ -289,14 +290,25 @@ func (p *Popover) hover(gtx layout.Context, th *Theme) {
 	case !p.Open && (!on || p.shut):
 		p.restAt = time.Time{}
 	case !p.Open:
-		if wait(&p.restAt, rest) {
-			p.Open, p.loose, p.leftAt = true, true, time.Time{}
+		on := p.Hover && th.l.goesOn(p)
+		if on {
+			th.l.pop.Open = false
+		}
+		if on || wait(&p.restAt, rest) {
+			p.Open, p.loose, p.leftAt, th.l.pop = true, true, time.Time{}, p
 		}
 	case on || th.l.ptr.In(control) || th.l.ptr.In(p.box.Add(p.org)) || th.MenuOpen():
 		p.leftAt = time.Time{}
 	case wait(&p.leftAt, hoverLeave):
 		p.Open = false
 	}
+}
+
+// goesOn says whether the pointer came to the control of p from that of another
+// one that it opened, as in a row of them. Then p opens at once in place of it.
+func (l *layer) goesOn(p *Popover) bool {
+	was := l.pop
+	return was != nil && was != p && was.Hover && was.Open && !l.ptr.In(was.box.Add(was.org))
 }
 
 // beside is where a card of size goes, from the control: on its side, or on the
