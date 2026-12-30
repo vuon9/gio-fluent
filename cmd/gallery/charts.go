@@ -79,14 +79,14 @@ func (g *gallery) chartPage(gtx layout.Context) layout.Dimensions {
 				}
 			}
 			c := g.filtered(i)
-			return layout.Inset{Top: 20, Bottom: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: rime.SpaceXL, Bottom: rime.SpaceM}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 							layout.Flexed(1, th.Strong(rime.Body, th.Fg1, c.Title).Layout),
 							layout.Rigid(filter))
 					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: rime.SpaceM}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if i == 1 {
 							return th.LineChart(gtx, c)

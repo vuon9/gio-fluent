@@ -97,7 +97,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 		return layout.Dimensions{Size: size}
 	})
 	defer p.fence.open(gtx, &p.search, &p.search)()
-	gtx.Constraints = layout.Constraints{Max: image.Pt(min(size.X-gtx.Dp(48), gtx.Dp(560)), min(size.Y*3/4, gtx.Dp(478)))}
+	gtx.Constraints = layout.Constraints{Max: image.Pt(min(size.X-gtx.Dp(2*windowRoom), gtx.Dp(paletteWide)), min(size.Y*3/4, gtx.Dp(paletteHigh)))}
 	defer op.Offset(image.Pt((size.X-gtx.Constraints.Max.X)/2, size.Y/8)).Push(gtx.Ops).Pop()
 	Appear(gtx, p.since, func(gtx layout.Context) layout.Dimensions { return th.paletteCard(gtx, p, cmds, found, can) })
 	if p.search.Text() != p.searched {
@@ -146,10 +146,10 @@ func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 	m := op.Record(gtx.Ops)
 	size := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 16, Bottom: 15, Left: 20, Right: 20}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: SpaceL, Bottom: SpaceL, Left: SpaceXL, Right: SpaceXL}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "search", 20, th.Fg3) }),
-					layout.Rigid(layout.Spacer{Width: 12}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "search", icon20, th.Fg3) }),
+					layout.Rigid(layout.Spacer{Width: SpaceM}.Layout),
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 						e := th.Editor(&p.search, p.Hint)
 						e.TextSize = Subtitle
@@ -160,7 +160,7 @@ func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = gtx.Constraints.Max
-			return layout.Inset{Top: 8, Bottom: 8, Left: 8, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceS, Right: SpaceXS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				if len(found) == 0 {
 					return th.Empty(gtx, "search", "Nothing found", "Try another word.")
 				}
@@ -169,7 +169,7 @@ func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 9, Bottom: 11, Left: 20}.Layout(gtx, th.Line(Caption, th.Fg3, "Up and Down to move, Enter to run, Esc to close").Layout)
+			return layout.Inset{Top: SpaceS, Bottom: SpaceMNudge, Left: SpaceXL}.Layout(gtx, th.Line(Caption, th.Fg3, "Up and Down to move, Enter to run, Esc to close").Layout)
 		})).Size
 	call := m.Stop()
 	th.Frost(gtx, size, RadiusX)

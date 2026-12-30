@@ -374,6 +374,33 @@ func TestCorners(t *testing.T) {
 	}
 }
 
+// The switch for smooth scrolling works at once, both ways.
+func TestSmoothScrolling(t *testing.T) {
+	defer rime.SetSmoothScroll(true)
+	s := newScreen("Settings")
+	gap, _ := s.find("As the size") // the row over it
+	for _, smooth := range []bool{true, false, true} {
+		if s.g.on["smooth"] != smooth {
+			t.Fatalf("it is %v, want %v", !smooth, smooth)
+		}
+		s.high = 500 // so that the page scrolls
+		s.frame()
+		s.frame()
+		at := s.g.list("settings")
+		s.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(700, 300), Scroll: f32.Pt(0, 60), Steps: true})
+		s.now = s.now.Add(-990 * time.Millisecond) // a frame is 10 ms after the last one
+		s.frame()
+		if got := at.Position.Offset; got == 0 || got < 60 != smooth {
+			t.Errorf("smooth is %v, and it moved %d in the first frame", smooth, got)
+		}
+		s.high = 3200
+		for range 3 {
+			s.frame()
+		}
+		s.press(f32.Pt(float32(gap.Max.X-20), float32(gap.Max.Y+35)))
+	}
+}
+
 // The palette opens from any page, finds a command by any part of its name,
 // and runs it with Enter.
 func TestPalette(t *testing.T) {

@@ -62,6 +62,7 @@ func run(w *app.Window) error {
 // look is what the Settings page changes.
 type look struct {
 	dark, hue, corner, room int
+	size, gap               int
 	opacity                 int
 }
 
@@ -144,7 +145,7 @@ func newGallery() *gallery {
 		look:       look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
 		btns:       map[string]*widget.Clickable{},
 		lists:      map[string]*rime.Scroll{},
-		on:         map[string]bool{"switch on": true, "no switch on": true, "backup": true, "no backup": true, "toggle on": true, "check on": true, "builds": true, "asked": true, "Bold": true, "column Owner": true, "day Monday": true, "day Tuesday": true, "day Wednesday": true, "day Friday": true, "column Status": true, "no check on": true, "notify": true, "thinking": true},
+		on:         map[string]bool{"smooth": true, "switch on": true, "no switch on": true, "backup": true, "no backup": true, "toggle on": true, "check on": true, "builds": true, "asked": true, "Bold": true, "column Owner": true, "day Monday": true, "day Tuesday": true, "day Wednesday": true, "day Friday": true, "column Status": true, "no check on": true, "notify": true, "thinking": true},
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
 		parts:      newParts(),
@@ -180,6 +181,8 @@ func (g *gallery) retheme() {
 	g.th.SetRoom(rooms[g.look.room])
 	g.th.SetOpacity(g.look.opacity)
 	rime.SetCorners(rime.AllCorners[g.look.corner])
+	rime.SetSize(rime.AllSizes[g.look.size])
+	rime.SetGap(rime.AllGaps[g.look.gap])
 }
 
 func (g *gallery) btn(key string) *widget.Clickable {
@@ -207,7 +210,7 @@ func (g *gallery) list(key string) *rime.Scroll {
 // the middle of the pane.
 func (g *gallery) scrolled(gtx layout.Context, l *rime.Scroll, wide unit.Dp, n int, row layout.ListElement) layout.Dimensions {
 	return g.th.Scroll(gtx, l, n, func(gtx layout.Context, i int) layout.Dimensions {
-		side := max((gtx.Constraints.Max.X-gtx.Dp(wide))/2, gtx.Dp(24))
+		side := max((gtx.Constraints.Max.X-gtx.Dp(wide))/2, gtx.Dp(rime.SpaceXL))
 		at := op.Offset(image.Pt(side, 0)).Push(gtx.Ops)
 		full := gtx.Constraints.Max.X
 		gtx.Constraints.Max.X -= 2 * side
@@ -311,6 +314,8 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 		g.retheme()
 	}
 
+	rime.SetSmoothScroll(g.on["smooth"])
+
 	th := g.th
 	th.Begin(gtx)
 	defer th.End(gtx)
@@ -353,7 +358,7 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 // side is the column with the pages, the parts first and then what they make.
 func (g *gallery) side(gtx layout.Context, pages []page, nav, theme []*widget.Clickable) layout.Dimensions {
 	th := g.th
-	const pad = 12
+	pad := rime.SpaceM
 	inset := func(in layout.Inset, w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions { return in.Layout(gtx, w) })
 	}
@@ -369,10 +374,10 @@ func (g *gallery) side(gtx layout.Context, pages []page, nav, theme []*widget.Cl
 		list.ScrollTo(max(min(to, p.First), to-p.Count+3)) // only what is laid out has the keys
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		inset(layout.Inset{Top: 18, Bottom: 4, Left: 22}, func(gtx layout.Context) layout.Dimensions { // the logo is over the icons, and the name over theirs
+		inset(layout.Inset{Top: rime.SpaceL, Bottom: rime.SpaceXS, Left: rime.SpaceXL}, func(gtx layout.Context) layout.Dimensions { // the logo is over the icons, and the name over theirs
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return logo(gtx, 22) }),
-				layout.Rigid(layout.Spacer{Width: 9}.Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceS}.Layout),
 				layout.Rigid(th.Strong(rime.Subtitle, th.Fg1, "rime").Layout))
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -386,7 +391,7 @@ func (g *gallery) side(gtx layout.Context, pages []page, nav, theme []*widget.Cl
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, row)
 					}
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						inset(layout.Inset{Top: 12, Bottom: 6, Left: 12}, th.Line(rime.Caption, th.Fg3, p.group).Layout), row)
+						inset(layout.Inset{Top: rime.SpaceM, Bottom: rime.SpaceSNudge, Left: rime.SpaceM}, th.Line(rime.Caption, th.Fg3, p.group).Layout), row)
 				})
 			})
 		}),

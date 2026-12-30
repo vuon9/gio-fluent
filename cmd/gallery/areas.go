@@ -29,7 +29,7 @@ func (g *gallery) scrollAreas() []row {
 	text := func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max = image.Pt(gtx.Dp(300), gtx.Dp(130))
 		return th.ScrollArea(gtx, &g.areas.text, func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Right: 16}.Layout(gtx, th.Text(rime.Body, th.Fg1, story).Layout)
+			return layout.Inset{Right: rime.SpaceL}.Layout(gtx, th.Text(rime.Body, th.Fg1, story).Layout)
 		})
 	}
 	return []row{

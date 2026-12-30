@@ -15,7 +15,6 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/text"
-	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -129,7 +128,7 @@ func (ts *Tabs) Drag(gtx layout.Context, th *Theme) (int, bool) {
 	}
 	i := ts.held - 1
 	if i < len(ts.tabs) && ts.tabs[i].Pressed() {
-		if d := th.l.ptr.Sub(ts.from); !ts.dragging && d.X*d.X+d.Y*d.Y > gtx.Dp(8)*gtx.Dp(8) {
+		if d := th.l.ptr.Sub(ts.from); !ts.dragging && d.X*d.X+d.Y*d.Y > gtx.Dp(dragSlop)*gtx.Dp(dragSlop) {
 			ts.dragging = true
 		}
 		if ts.dragging {
@@ -351,17 +350,10 @@ func (th *Theme) tabLiftDraw(gtx layout.Context, ts *Tabs, liftX int, d layout.D
 		return
 	}
 	defer op.Offset(image.Pt(liftX, 0)).Push(gtx.Ops).Pop()
-	size := image.Pt(ts.xs[2*pi+1]-ts.xs[2*pi]-gtx.Dp(tabGap), d.Size.Y) // a solid pill under it, so it covers the tabs it passes
+	size := image.Pt(ts.xs[2*pi+1]-ts.xs[2*pi]-gtx.Dp(SpaceXXS), d.Size.Y) // a solid pill under it, so it covers the tabs it passes
 	Fill(gtx, size, RadiusC, th.Bg4)
 	lifted.Add(gtx.Ops)
 }
-
-// tabGap is the room between two tabs, tabWidest the widest one: a longer
-// name is cut.
-const (
-	tabGap    unit.Dp = 2
-	tabWidest unit.Dp = 200
-)
 
 func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool) layout.Dimensions {
 	if t.Off {
@@ -378,11 +370,11 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 		case c.Hovered() || x.Hovered():
 			bg = th.Hover
 		}
-		in := layout.Inset{Top: 5, Bottom: 6, Left: 12, Right: 12}
+		in := layout.Inset{Left: SpaceM, Right: SpaceM}
 		if t.Close {
-			in.Right = 7
+			in.Right = SpaceSNudge
 		}
-		return Panel(gtx, bg, transparent, RadiusC, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) })
+		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{}, tall(SmallHeight, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) }))
 	})
 	if t.Title != "" {
 		if t.Card {
@@ -390,22 +382,22 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 		}
 		th.TipFor(gtx, c, d, t.Title, false)
 	}
-	d.Size.X += gtx.Dp(tabGap)
+	d.Size.X += gtx.Dp(SpaceXXS)
 	return d
 }
 
 func (th *Theme) tabFace(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool, fg color.NRGBA) layout.Dimensions {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			l := th.Label(Caption+1, fg, t.Label) // as strong when not picked: the tabs after it stay in place
+			l := th.Label(List, fg, t.Label) // as strong when not picked: the tabs after it stay in place
 			if t.Italic {
 				l.Font.Style = font.Italic
 			}
 			if t.Close { // what the X leaves
-				gtx.Constraints.Max.X -= gtx.Dp(20)
+				gtx.Constraints.Max.X -= gtx.Dp(icon16 + SpaceXS)
 			}
 			if t.Bad > 0 {
-				gtx.Constraints.Max.X -= gtx.Dp(20)
+				gtx.Constraints.Max.X -= gtx.Dp(icon16 + SpaceXS)
 			}
 			return l.Layout(gtx)
 		}),
@@ -413,7 +405,7 @@ func (th *Theme) tabFace(gtx layout.Context, c, x *widget.Clickable, t Tab, pick
 			if t.Bad == 0 {
 				return layout.Dimensions{}
 			}
-			return layout.Inset{Left: 5}.Layout(gtx, th.Strong(Caption, th.Danger, strconv.Itoa(t.Bad)).Layout)
+			return layout.Inset{Left: SpaceSNudge}.Layout(gtx, th.Strong(Caption, th.Danger, strconv.Itoa(t.Bad)).Layout)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.tabClose(gtx, c, x, t, picked) }),
 	)
@@ -423,11 +415,11 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 	if !t.Close {
 		return layout.Dimensions{}
 	}
-	return layout.Inset{Left: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		size, hov := image.Pt(gtx.Dp(16), gtx.Dp(16)), c.Hovered() || x.Hovered()
+	return layout.Inset{Left: SpaceXS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		size, hov := image.Pt(gtx.Dp(icon16), gtx.Dp(icon16)), c.Hovered() || x.Hovered()
 		if t.Dot && !picked && !hov {
-			defer op.Offset(image.Pt(size.X/2-gtx.Dp(3), size.Y/2-gtx.Dp(3))).Push(gtx.Ops).Pop()
-			Fill(gtx, image.Pt(gtx.Dp(6), gtx.Dp(6)), 3, th.BrandFg)
+			defer op.Offset(image.Pt((size.X-gtx.Dp(smallDot))/2, (size.Y-gtx.Dp(smallDot))/2)).Push(gtx.Ops).Pop()
+			Fill(gtx, image.Pt(gtx.Dp(smallDot), gtx.Dp(smallDot)), smallDot/2, th.BrandFg)
 			return layout.Dimensions{Size: size}
 		}
 		return th.press(gtx, x, semantic.Button, "Close "+t.Label, RadiusC, func(gtx layout.Context) layout.Dimensions {
@@ -438,8 +430,8 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 			if x.Hovered() {
 				Fill(gtx, size, RadiusC, th.Pressed)
 			}
-			defer op.Offset(image.Pt(gtx.Dp(2), gtx.Dp(2))).Push(gtx.Ops).Pop()
-			Icon(gtx, "dismiss", 12, fg)
+			defer op.Offset(image.Pt(gtx.Dp((icon16-icon12)/2), gtx.Dp((icon16-icon12)/2))).Push(gtx.Ops).Pop()
+			Icon(gtx, "dismiss", icon12, fg)
 			return layout.Dimensions{Size: size}
 		})
 	})
@@ -455,7 +447,7 @@ func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []stri
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {
 		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Right: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.press(gtx, b, semantic.RadioButton, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
 					semantic.SelectedOp(i == picked).Add(gtx.Ops)
 					bg, border, fg := transparent, th.Stroke2, th.Fg2
@@ -467,7 +459,7 @@ func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []stri
 					case b.Hovered():
 						bg = th.Hover
 					}
-					return Panel(gtx, bg, border, RadiusC, layout.Inset{Top: 4, Bottom: 5, Left: 12, Right: 12}, th.Line(Caption+1, fg, labels[i]).Layout)
+					return Panel(gtx, bg, border, RadiusC, layout.Inset{Top: SpaceXS, Bottom: SpaceXS, Left: SpaceM, Right: SpaceM}, th.Line(List, fg, labels[i]).Layout)
 				})
 			})
 		})
@@ -488,16 +480,16 @@ func (th *Theme) Section(gtx layout.Context, c *widget.Clickable, title string, 
 		defer th.dim(gtx)() // not acts, which are dim by themselves
 		return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return layout.Inset{Top: 8, Bottom: 8, Left: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceM}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 12, th.Fg3) }),
-					layout.Rigid(layout.Spacer{Width: 6}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon12, th.Fg3) }),
+					layout.Rigid(layout.Spacer{Width: SpaceSNudge}.Layout),
 					layout.Flexed(1, th.Strong(Caption, th.Fg2, title).Layout),
 				)
 			})
 		})
 	})}, acts...)
-	return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Right: SpaceXS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	})
 }
@@ -514,18 +506,18 @@ func (th *Theme) ConfirmChoices(gtx layout.Context, question string, actions []s
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	kids := []layout.FlexChild{
 		layout.Flexed(1, th.Text(Body, th.Fg1, question).Layout),
-		layout.Rigid(layout.Spacer{Width: 8}.Layout),
+		layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, no, Subtle, "Cancel") }),
 	}
 	for i := len(actions) - 1; i >= 0; i-- {
-		kids = append(kids, layout.Rigid(layout.Spacer{Width: 4}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		kids = append(kids, layout.Rigid(layout.Spacer{Width: SpaceXS}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if i == 0 {
 				return th.SmallButton(gtx, bs[i], Danger, actions[i])
 			}
 			return th.SmallButton(gtx, bs[i], Standard, actions[i])
 		}))
 	}
-	return Panel(gtx, th.DangerBg, transparent, RadiusL, layout.Inset{Top: 8, Bottom: 8, Left: 16, Right: 8}, func(gtx layout.Context) layout.Dimensions {
+	return Panel(gtx, th.DangerBg, transparent, RadiusL, layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceL, Right: SpaceS}, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	})
 }
@@ -544,7 +536,7 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 	kids := make([]layout.FlexChild, 0, 2*len(bs))
 	for i, b := range bs {
 		if i > 0 {
-			kids = append(kids, layout.Rigid(layout.Spacer{Width: 2}.Layout))
+			kids = append(kids, layout.Rigid(layout.Spacer{Width: SpaceXXS}.Layout))
 		}
 		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			d := th.segment(gtx, b, labels[i], i == picked, true)
@@ -554,7 +546,7 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 			return d
 		}))
 	}
-	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(segmentGap), func(gtx layout.Context) layout.Dimensions {
+	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{}.Layout(gtx, kids...)
 	})
 }
@@ -573,18 +565,18 @@ func (th *Theme) segment(gtx layout.Context, b *widget.Clickable, label string, 
 		} else if b.Hovered() {
 			bg = th.Hover
 		}
-		in, size := layout.Inset{Top: 4, Bottom: 5, Left: 13, Right: 13}, Caption+1
+		in, size := layout.Inset{Left: SpaceM, Right: SpaceM}, List
 		if fill {
-			in, size = layout.Inset{Top: 4, Bottom: 4}, Body
+			in, size = layout.Inset{}, Body
 		}
-		return Panel(gtx, bg, border, RadiusC, in, func(gtx layout.Context) layout.Dimensions {
+		return Panel(gtx, bg, border, RadiusC, layout.Inset{}, tall(ControlHeight-2*SpaceXXS, in, func(gtx layout.Context) layout.Dimensions {
 			l := th.Label(size, fg, label) // as strong when not picked, to keep its width
 			if fill {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				l.Alignment = text.Middle
 			}
 			return l.Layout(gtx)
-		})
+		}))
 	})
 }
 

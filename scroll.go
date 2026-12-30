@@ -4,7 +4,9 @@ import (
 	"image"
 	"image/color"
 
+	"gioui.org/gesture"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -12,6 +14,11 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 )
+
+// SetSmoothScroll sets whether the steps of a mouse wheel, and keys such as Page
+// Down, glide to where they go. They do at first. An app may call it at any time,
+// for a switch in its settings.
+func SetSmoothScroll(on bool) { gesture.Smooth = on }
 
 // scroller is the bar at the right edge of a long list: its thumb drags, and a
 // press beside the thumb brings it there.
@@ -23,8 +30,6 @@ type scroller struct {
 	hover bool
 	tall  []int // 1 more than how high each row is, 0 for one not seen yet; nil when all are alike
 }
-
-const scrollerWidth unit.Dp = 12 // what takes the pointer; the thumb is thinner
 
 // update moves l, a list of n rows, as the thumb was dragged. It goes before
 // the list.
@@ -45,11 +50,11 @@ func (s *scroller) update(gtx layout.Context, l *layout.List, n int) {
 		case pointer.Leave:
 			s.hover = false
 		case pointer.Scroll:
-			l.Position.Offset += int(e.Scroll.Y)
-			l.Position.BeforeEnd = true
+			l.Take(gtx.Now, e)
 		case pointer.Release, pointer.Cancel:
 			s.held = false
 		case pointer.Press:
+			l.Stop()
 			s.held, s.grab = true, e.Position.Y-float32(s.y)
 			if s.grab < 0 || s.grab > float32(s.h) {
 				s.grab = float32(s.h) / 2
@@ -110,12 +115,45 @@ func (s *scroller) high(i int, row float64) float64 {
 }
 
 // reveal scrolls a list whose rows are all row high, in a view high, no
-// further than it takes to show the row at.
-func reveal(p *layout.Position, at, row, high int) {
+// further than it takes to show the row at. It glides there, or is there at once.
+func reveal(gtx layout.Context, l *layout.List, at, row, high int, glide bool) {
+	l.Stop()
+	p := &l.Position
 	top := p.First*row + p.Offset
-	if y := min(max(top, (at+1)*row-high), at*row); y != top {
-		p.First, p.Offset, p.BeforeEnd = y/row, y%row, true
+	y := min(max(top, (at+1)*row-high), at*row)
+	from := y
+	if glide {
+		from = min(max(top, y-high), y+high) // a long way starts near its end
 	}
+	if from != top {
+		p.First, p.Offset, p.BeforeEnd = from/row, from%row, true
+	}
+	if from != y {
+		l.Glide(gtx.Now, y-from)
+	}
+}
+
+// jumps says that a key goes further than a row, so that the list glides there.
+func jumps(k key.Name) bool {
+	return k == key.NamePageUp || k == key.NamePageDown || k == key.NameHome || k == key.NameEnd
+}
+
+// glideToEnd glides l, a list of n rows about row high in a view high, to its
+// start or its end. A long way starts near its end.
+func glideToEnd(gtx layout.Context, l *layout.List, n, row, high int, end bool) {
+	l.Stop()
+	p := l.Position
+	if end {
+		if (n-p.First-p.Count)*row > high {
+			l.Position = layout.Position{First: n, Offset: -2 * high}
+		}
+		l.Glide(gtx.Now, 2*high)
+		return
+	}
+	if p.First*row+p.Offset > high {
+		l.Position = layout.Position{Offset: high}
+	}
+	l.Glide(gtx.Now, -2*high)
 }
 
 // layout draws the thumb over l, after it.
@@ -127,7 +165,7 @@ func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, 
 		return
 	}
 	s.size = size
-	s.h = min(max(int(float64(size.Y*size.Y)/long), gtx.Dp(28)), size.Y)
+	s.h = min(max(int(float64(size.Y*size.Y)/long), gtx.Dp(scrollerLeast)), size.Y)
 	if !s.held { // a held one stays at the pointer: the length of a list is a guess that changes
 		at := float64(p.Offset)
 		if s.tall == nil {
@@ -143,7 +181,7 @@ func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, 
 	if s.hover || s.held {
 		c = th.Fg3
 	}
-	w, gap := gtx.Dp(5), gtx.Dp(2) // off the edges of the pane it is in
+	w, gap := gtx.Dp(scrollerThin), gtx.Dp(scrollerIn) // off the edges of the pane it is in
 	paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(size.X-gap-w, s.y+gap, size.X-gap, s.y+s.h-gap), w/2))
 	defer clip.Rect{Min: image.Pt(size.X-gtx.Dp(scrollerWidth), 0), Max: size}.Push(gtx.Ops).Pop()
 	pointer.CursorDefault.Add(gtx.Ops)
@@ -163,11 +201,6 @@ type Scroll struct {
 
 	bar scroller
 }
-
-const (
-	barLane   unit.Dp = 10 // the room for a scroller beside the rows
-	thumbLane unit.Dp = 6  // and for the thin thumb of a menu
-)
 
 // rowList lays out l, a list with Rows, and leaves lane for its bar.
 func (th *Theme) rowList(gtx layout.Context, l *layout.List, n int, lane unit.Dp, row layout.ListElement) layout.Dimensions {

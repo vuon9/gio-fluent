@@ -55,7 +55,7 @@ func newMenubarTest() *menubarTest {
 func (mt *menubarTest) at(i int) f32.Point {
 	x := 0
 	for _, w := range mt.b.sizes[:i] {
-		x += w + barGap
+		x += w + int(SpaceXS)
 	}
 	return f32.Pt(float32(x+mt.b.sizes[i]/2), 45)
 }

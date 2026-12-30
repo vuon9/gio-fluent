@@ -44,10 +44,10 @@ func (th *Theme) TimePicker(gtx layout.Context, t *TimePicker) (layout.Dimension
 	}
 	part := func(i int, name, text string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.press(gtx, &t.parts[i], semantic.Button, strings.TrimSpace(t.Title+" "+name), min(RadiusM, 8), func(gtx layout.Context) layout.Dimensions {
-				size := image.Pt(gtx.Dp(28), gtx.Dp(24))
+			return th.press(gtx, &t.parts[i], semantic.Button, strings.TrimSpace(t.Title+" "+name), min(RadiusM, roundPart), func(gtx layout.Context) layout.Dimensions {
+				size := image.Pt(gtx.Dp(clockWide), gtx.Dp(SmallHeight-2*SpaceXXS))
 				if t.parts[i].Hovered() {
-					Fill(gtx, size, min(RadiusM, 8), th.Hover)
+					Fill(gtx, size, min(RadiusM, roundPart), th.Hover)
 				}
 				gtx.Constraints = layout.Exact(size)
 				return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -58,7 +58,7 @@ func (th *Theme) TimePicker(gtx layout.Context, t *TimePicker) (layout.Dimension
 		})
 	}
 	space := func(w unit.Dp) layout.FlexChild { return layout.Rigid(layout.Spacer{Width: w}.Layout) }
-	kids := []layout.FlexChild{space(8),
+	kids := []layout.FlexChild{space(SpaceS),
 		part(0, "hour", t.hour(th.AmPm)), layout.Rigid(th.Line(Body, quiet, ":").Layout), part(1, "minute", fmt.Sprintf("%02d", t.Minute))}
 	if th.AmPm {
 		kids = append(kids, part(2, "AM or PM", t.at().Format("PM")))
@@ -72,19 +72,14 @@ func (th *Theme) TimePicker(gtx layout.Context, t *TimePicker) (layout.Dimension
 	return d, changed
 }
 
-const (
-	stepRoom unit.Dp = 30 // at the end of a box, for its two small arrows
-	stepGap  unit.Dp = 2  // from the box's edge to what is lit
-)
-
 // stepArrows draws two small arrows over the end of a box with corners of r, up
 // and down. Each has half of the box's height to be pressed in, up to its edge.
 // What is under the pointer is lit a little inside of that, along the corner.
 // One that is not on can not go further.
 func (th *Theme) stepArrows(gtx layout.Context, box image.Point, r unit.Dp, cs *[2]gesture.Click, names [2]string, on [2]bool) {
-	w, gap, mid := gtx.Dp(stepRoom), gtx.Dp(stepGap), box.Y/2
+	w, gap, mid := gtx.Dp(stepRoom), gtx.Dp(SpaceXXS), box.Y/2
 	inner := box.Sub(image.Pt(2*gap, 2*gap))
-	round := max(min(r, gtx.Metric.PxToDp(mid))-stepGap, 0)
+	round := max(min(r, gtx.Metric.PxToDp(mid))-SpaceXXS, 0)
 	for i, icon := range []string{"chevron_up", "chevron_down"} {
 		half := image.Rect(box.X-w, 0, box.X, mid)
 		lit := image.Rect(box.X-w, gap, box.X-gap, mid)
@@ -107,14 +102,14 @@ func (th *Theme) stepArrows(gtx layout.Context, box image.Point, r unit.Dp, cs *
 				in := op.Offset(image.Pt(gap, gap)).Push(gtx.Ops)
 				edge := Shape(gtx, inner, round).Push(gtx.Ops)
 				to := op.Offset(lit.Min.Sub(image.Pt(gap, gap))).Push(gtx.Ops)
-				Fill(gtx, lit.Size(), min(round, 4), bg)
+				Fill(gtx, lit.Size(), min(round, roundBar), bg)
 				to.Pop()
 				edge.Pop()
 				in.Pop()
 			}
-			size := gtx.Dp(11)
+			size := gtx.Dp(icon10)
 			defer op.Offset(lit.Min.Add(lit.Size().Sub(image.Pt(size, size)).Div(2))).Push(gtx.Ops).Pop()
-			Icon(gtx, icon, 11, fg)
+			Icon(gtx, icon, icon10, fg)
 			return layout.Dimensions{Size: half.Size()}
 		})
 		at.Pop()

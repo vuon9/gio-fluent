@@ -49,6 +49,6 @@ func Appear(gtx layout.Context, at time.Time, w layout.Widget) layout.Dimensions
 	left = min(left, 1)
 	left *= left * left // quick at first, then slow
 	defer paint.PushOpacity(gtx.Ops, 1-left).Pop()
-	defer op.Offset(image.Pt(0, int(left*float32(gtx.Dp(8))))).Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(0, int(left*float32(gtx.Dp(rise))))).Push(gtx.Ops).Pop()
 	return w(gtx)
 }

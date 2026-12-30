@@ -98,7 +98,7 @@ func (b *Menubar) goOn(gtx layout.Context, th *Theme, all []MenubarMenu) {
 
 // left is where a title starts in the bar.
 func (b *Menubar) left(gtx layout.Context, i int) int {
-	x := i * gtx.Dp(barGap)
+	x := i * gtx.Dp(SpaceXS)
 	for _, w := range b.sizes[:i] {
 		x += w
 	}

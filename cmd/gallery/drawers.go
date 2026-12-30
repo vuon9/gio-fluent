@@ -56,7 +56,7 @@ func (g *gallery) drawerRows() []row {
 	list := func(gtx layout.Context) layout.Dimensions {
 		bs := g.choice(gtx, "who", &d.who, names)
 		th.Arrows(gtx, bs, d.who, false)
-		kids := []layout.FlexChild{layout.Rigid(show), layout.Rigid(layout.Spacer{Height: 8}.Layout)}
+		kids := []layout.FlexChild{layout.Rigid(show), layout.Rigid(layout.Spacer{Height: rime.SpaceS}.Layout)}
 		for i, b := range bs {
 			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -91,11 +91,11 @@ func (g *gallery) drawerLayer(gtx layout.Context) {
 		d.face.Name, d.face.Picture = who.Name, who.Picture
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Avatar(gtx, &d.face, 64) }),
-			layout.Rigid(layout.Spacer{Height: 12}.Layout),
+			layout.Rigid(layout.Spacer{Height: rime.SpaceM}.Layout),
 			layout.Rigid(th.Strong(rime.Subtitle, th.Fg1, who.Name).Layout),
-			layout.Rigid(layout.Spacer{Height: 4}.Layout),
+			layout.Rigid(layout.Spacer{Height: rime.SpaceXS}.Layout),
 			layout.Rigid(th.Text(rime.Body, th.Fg2, "Pick another name in the list. This stays open, and you can drag its left edge.").Layout),
-			layout.Rigid(layout.Spacer{Height: 16}.Layout),
+			layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &d.note) }))
 	})
 	th.Drawer(gtx, &d.over, func(gtx layout.Context) layout.Dimensions {

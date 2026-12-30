@@ -55,12 +55,6 @@ const (
 	FromTop
 )
 
-const (
-	drawerSize  unit.Dp = 340
-	drawerLeast unit.Dp = 220
-	drawerRest  unit.Dp = 160 // of the window, that stays free of it
-)
-
 // Drawer lays out d with w in it, after what is in the window and before its
 // dialogs.
 func (th *Theme) Drawer(gtx layout.Context, d *Drawer, w layout.Widget) {
@@ -249,21 +243,20 @@ func (th *Theme) drawerCard(gtx layout.Context, d *Drawer, w layout.Widget) {
 	th.Frost(gtx, size, th.Corner())
 	defer Shape(gtx, size, th.Corner()).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, d) // takes the clicks beside what is in it, and the keys
-	const pad = 22
-	layout.UniformInset(pad).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	layout.UniformInset(SpaceXL).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = gtx.Constraints.Max
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.Y = gtx.Dp(SmallHeight)
 				return Middle(gtx, func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Right: SmallHeight + 8}.Layout(gtx, th.Strong(Subtitle, th.Fg1, d.Title).Layout)
+					return layout.Inset{Right: SmallHeight + SpaceS}.Layout(gtx, th.Strong(Subtitle, th.Fg1, d.Title).Layout)
 				})
 			}),
-			layout.Rigid(layout.Spacer{Height: 16}.Layout),
+			layout.Rigid(layout.Spacer{Height: SpaceL}.Layout),
 			layout.Flexed(1, w))
 	})
 	// After what is in it, so Tab gets to the X last.
-	defer op.Offset(image.Pt(size.X-gtx.Dp(pad+SmallHeight), gtx.Dp(pad))).Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt(size.X-gtx.Dp(SpaceXL+SmallHeight), gtx.Dp(SpaceXL))).Push(gtx.Ops).Pop()
 	gtx.Constraints.Min = image.Point{}
 	th.SmallIconButton(gtx, &d.x, "dismiss", "Close", true)
 }
@@ -271,7 +264,7 @@ func (th *Theme) drawerCard(gtx layout.Context, d *Drawer, w layout.Widget) {
 // drawerGrip is the edge that drags, with a short bar to show that.
 func (th *Theme) drawerGrip(gtx layout.Context, d *Drawer) {
 	size := gtx.Constraints.Max
-	near, in, wide, long := gtx.Dp(5), gtx.Dp(6), gtx.Dp(4), gtx.Dp(36)
+	near, in, wide, long := gtx.Dp(gripNear), gtx.Dp(drawerBarIn), gtx.Dp(drawerBar), gtx.Dp(drawerBarLong)
 	c := th.Stroke1
 	if d.hover || d.held {
 		c = th.Fg3
@@ -294,7 +287,7 @@ func (th *Theme) drawerGrip(gtx layout.Context, d *Drawer) {
 	}
 	bar = flip(bar)
 	off := op.Offset(bar.Min).Push(gtx.Ops)
-	Fill(gtx, bar.Size(), 2, c)
+	Fill(gtx, bar.Size(), drawerBar/2, c)
 	off.Pop()
 	defer clip.Rect(flip(area)).Push(gtx.Ops).Pop()
 	cursor.Add(gtx.Ops)

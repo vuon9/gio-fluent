@@ -232,9 +232,9 @@ func (g *gallery) pace(gtx layout.Context) layout.Dimensions {
 	figure := func(what, n string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
-				layout.Rigid(layout.Spacer{Width: 20}.Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceXL}.Layout),
 				layout.Rigid(th.Line(rime.Caption, th.Fg3, what).Layout),
-				layout.Rigid(layout.Spacer{Width: 6}.Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceSNudge}.Layout),
 				layout.Rigid(th.Strong(rime.Body, th.Fg1, n).Layout))
 		})
 	}
@@ -270,7 +270,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	d := g.pane(gtx, "Runs", func(gtx layout.Context) layout.Dimensions {
-		return layout.Inset{Top: 14, Left: 16, Right: 16, Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: rime.SpaceM, Left: rime.SpaceL, Right: rime.SpaceL, Bottom: rime.SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
@@ -278,7 +278,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 							gtx.Constraints.Max.X = gtx.Dp(230)
 							return th.Field(gtx, &r.search)
 						}),
-						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return th.Segmented(gtx, bs, filters, filters, r.only)
 						}),
@@ -290,7 +290,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 							return th.Text(rime.Body, th.Fg3, count(len(rows), "run")).Layout(gtx)
 						}))
 				}),
-				layout.Rigid(layout.Spacer{Height: 12}.Layout),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceM}.Layout),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					if len(rows) == 0 {
 						return th.Empty(gtx, "search", "No runs found", "Try another word, or show all of them.")

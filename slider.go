@@ -43,20 +43,18 @@ func (th *Theme) slider(gtx layout.Context, f *widget.Float, long unit.Dp, axis 
 	return layout.Dimensions{Size: axis.Convert(size)}
 }
 
-const knobLong unit.Dp = 26 // the way a slider goes
-
 // track draws a slider's line and a knob at each of at, 0 to 1, from the bottom
 // up when it is upright. It is filled up to the knob, or between them. The
 // knob ringed has the keys. One that is fixed is a thin bar, as there is
 // nothing to take hold of.
 func (th *Theme) track(gtx layout.Context, at []float32, long unit.Dp, axis layout.Axis, between bool, ringed int, fixed []bool) image.Point {
-	size, knob := image.Pt(gtx.Dp(long), gtx.Dp(24)), gtx.Dp(knobLong)
+	size, knob := image.Pt(gtx.Dp(long), gtx.Dp(switchHigh)), gtx.Dp(knobLong)
 	put := func(x, w, h int, draw func(size image.Point)) {
 		defer op.Offset(axis.Convert(image.Pt(x, (size.Y-h)/2))).Push(gtx.Ops).Pop()
 		draw(axis.Convert(image.Pt(w, h)))
 	}
 	line := func(x, w int, c color.NRGBA) {
-		put(x, w, gtx.Dp(6), func(size image.Point) { Fill(gtx, size, 3, c) })
+		put(x, w, gtx.Dp(barHigh), func(size image.Point) { Fill(gtx, size, barHigh/2, c) })
 	}
 	line(0, size.X, th.Pressed)
 	from, to := 0, knobAt(at[len(at)-1], size.X, knob, axis)+knob/2
@@ -68,14 +66,14 @@ func (th *Theme) track(gtx layout.Context, at []float32, long unit.Dp, axis layo
 	line(min(from, to), max(from, to)-min(from, to), th.Brand)
 	for i, v := range at {
 		if isOn(fixed, i) {
-			bar := gtx.Dp(6)
-			put(knobAt(v, size.X, knob, axis)+(knob-bar)/2, bar, gtx.Dp(20), func(size image.Point) { Fill(gtx, size, 3, th.Brand) })
+			bar := gtx.Dp(barHigh)
+			put(knobAt(v, size.X, knob, axis)+(knob-bar)/2, bar, gtx.Dp(knobHigh), func(size image.Point) { Fill(gtx, size, barHigh/2, th.Brand) })
 			continue
 		}
-		put(knobAt(v, size.X, knob, axis), knob, gtx.Dp(20), func(size image.Point) {
+		put(knobAt(v, size.X, knob, axis), knob, gtx.Dp(knobHigh), func(size image.Point) {
 			th.knob(gtx, size)
 			if i == ringed {
-				th.focusRing(gtx, size, 10)
+				th.focusRing(gtx, size, knobHigh/2)
 			}
 		})
 	}
@@ -288,7 +286,7 @@ func (th *Theme) RangeSlider(gtx layout.Context, s *RangeSlider, long unit.Dp) (
 			continue
 		}
 		x := knobAt(at[i], size, knob, axis)
-		in := clip.Rect{Min: axis.Convert(image.Pt(x, 0)), Max: axis.Convert(image.Pt(x+knob, gtx.Dp(24)))}.Push(gtx.Ops)
+		in := clip.Rect{Min: axis.Convert(image.Pt(x, 0)), Max: axis.Convert(image.Pt(x+knob, gtx.Dp(switchHigh)))}.Push(gtx.Ops)
 		event.Op(gtx.Ops, &s.knobs[i])
 		in.Pop()
 	}

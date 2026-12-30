@@ -198,25 +198,19 @@ func (c *CodeField) put(gtx layout.Context) {
 	}
 }
 
-const (
-	codeWide  unit.Dp = 38
-	codeHigh  unit.Dp = 44
-	codeGap   unit.Dp = 8
-	codeGroup unit.Dp = 22 // between two groups, with a short line in it
-)
-
 func (th *Theme) codeBoxes(gtx layout.Context, c *CodeField, secret bool) layout.Dimensions {
-	size, at := image.Pt(gtx.Dp(codeWide), gtx.Dp(codeHigh)), make([]int, c.Long)
+	high := ControlHeight + SpaceM
+	size, at := image.Pt(gtx.Dp(high-SpaceSNudge), gtx.Dp(high)), make([]int, c.Long)
 	x := 0
 	for i := range at {
 		switch {
 		case i == 0:
 		case c.Group > 0 && i%c.Group == 0:
-			x += gtx.Dp(codeGroup)
-			line := image.Rect(x-gtx.Dp(codeGroup)/2-gtx.Dp(4), size.Y/2-gtx.Dp(1), x-gtx.Dp(codeGroup)/2+gtx.Dp(4), size.Y/2+gtx.Dp(1))
+			x += gtx.Dp(SpaceXL)
+			line := image.Rect(x-gtx.Dp(SpaceXL)/2-gtx.Dp(dotSize)/2, size.Y/2-gtx.Dp(1), x-gtx.Dp(SpaceXL)/2+gtx.Dp(dotSize)/2, size.Y/2+gtx.Dp(1))
 			paint.FillShape(gtx.Ops, th.Stroke1, clip.Rect(line).Op())
 		default:
-			x += gtx.Dp(codeGap)
+			x += gtx.Dp(SpaceS)
 		}
 		at[i] = x
 		x += size.X
@@ -248,7 +242,7 @@ func (th *Theme) codeBox(gtx layout.Context, c *CodeField, i int, size image.Poi
 	line, wide := th.Stroke1, unit.Dp(1)
 	switch {
 	case on: // with an error too: in red it would look as if only this one is wrong
-		line, wide = th.BrandFg, 2
+		line, wide = th.BrandFg, focusLine
 	case c.Err != "":
 		line = th.Danger
 	}
@@ -263,7 +257,7 @@ func (th *Theme) codeBox(gtx layout.Context, c *CodeField, i int, size image.Poi
 		}
 		layout.Center.Layout(gtx, th.Strong(Title, th.Fg1, s).Layout)
 	case on && gtx.Now.UnixMilli()%1060 < 530: // the caret
-		w, h := float32(gtx.Dp(2)), float32(gtx.Dp(20))
+		w, h := float32(gtx.Dp(caretWide)), float32(gtx.Sp(Title))
 		mid := layout.FPt(size).Div(2)
 		var p clip.Path
 		p.Begin(gtx.Ops)

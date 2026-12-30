@@ -167,13 +167,13 @@ func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = gtx.Dp(224)
 			return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.UniformInset(12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.UniformInset(rime.SpaceM).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					kids := []layout.FlexChild{
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return th.NavItem(gtx, g.btn("new session"), "compose", "New session", "", false, false)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Inset{Top: 14, Bottom: 6, Left: 12}.Layout(gtx, th.Line(rime.Caption, th.Fg3, "webshop").Layout)
+							return layout.Inset{Top: rime.SpaceM, Bottom: rime.SpaceSNudge, Left: rime.SpaceM}.Layout(gtx, th.Line(rime.Caption, th.Fg3, "webshop").Layout)
 						}),
 					}
 					for i, s := range a.all {
@@ -236,7 +236,7 @@ func (g *gallery) conversation(gtx layout.Context, s *session) layout.Dimensions
 				return g.th.Empty(gtx, "sparkle", "What should we work on?", "Describe a change, or ask about the code.")
 			}
 			return g.scrolled(gtx, &s.list, 640, len(s.turns), func(gtx layout.Context, i int) layout.Dimensions {
-				in := layout.Inset{Top: 6, Bottom: 6}
+				in := layout.Inset{Top: rime.SpaceSNudge, Bottom: rime.SpaceSNudge}
 				if i == 0 {
 					in.Top = 20
 				}
@@ -269,7 +269,7 @@ func (g *gallery) composer(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.SmallIconButton(gtx, g.btn("attach"), "attach", "Attach a file", false)
 		}),
-		layout.Rigid(layout.Spacer{Width: 4}.Layout),
+		layout.Rigid(layout.Spacer{Width: rime.SpaceXS}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			items := append([]rime.MenuItem{}, modes...)
 			items[a.mode].Checked = true
@@ -296,7 +296,7 @@ func (g *gallery) turn(gtx layout.Context, s *session, t *turn, busy bool) layou
 				if !t.open {
 					return layout.Dimensions{}
 				}
-				return layout.Inset{Left: 33, Top: 2, Bottom: 4}.Layout(gtx, th.Text(rime.Body, th.Fg3, t.more).Layout)
+				return layout.Inset{Left: 33, Top: rime.SpaceXXS, Bottom: rime.SpaceXS}.Layout(gtx, th.Text(rime.Body, th.Fg3, t.more).Layout)
 			}))
 	case code:
 		if t.c.Clicked(gtx) {
@@ -310,7 +310,7 @@ func (g *gallery) turn(gtx layout.Context, s *session, t *turn, busy bool) layou
 	}
 	l := th.Text(rime.Body+1, th.Fg1, t.text)
 	l.LineHeightScale = 1.35
-	return layout.Inset{Left: 8, Right: 8}.Layout(gtx, l.Layout)
+	return layout.Inset{Left: rime.SpaceS, Right: rime.SpaceS}.Layout(gtx, l.Layout)
 }
 
 // question is what the agent waits for a yes to.
@@ -329,14 +329,14 @@ func (g *gallery) question(gtx layout.Context, s *session, t *turn) layout.Dimen
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				l := th.Text(13, th.Fg1, t.text)
 				l.Font = th.Mono
-				return layout.Inset{Top: 10, Bottom: 16}.Layout(gtx, l.Layout)
+				return layout.Inset{Top: rime.SpaceMNudge, Bottom: rime.SpaceL}.Layout(gtx, l.Layout)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.Button(gtx, &s.yes, rime.Primary, "", "Run it")
 					}),
-					layout.Rigid(layout.Spacer{Width: 8}.Layout),
+					layout.Rigid(layout.Spacer{Width: rime.SpaceS}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.Button(gtx, &s.no, rime.Standard, "", "Don't run")
 					}))

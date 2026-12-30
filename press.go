@@ -142,9 +142,6 @@ func tapped(gtx layout.Context, c *gesture.Click) bool {
 	}
 }
 
-// ringOut is how far a focus ring reaches out of its control.
-const ringOut unit.Dp = 2
-
 // focusRing is a soft band in the accent color around a control of size, as on
 // macOS. It lies on the control's edge, so that nothing shows between the two.
 // In a table or a row of tabs, which would cut it, it is an innerRing.
@@ -153,15 +150,14 @@ func (th *Theme) focusRing(gtx layout.Context, size image.Point, r unit.Dp) {
 		th.innerRing(gtx, size, r)
 		return
 	}
-	const wide = 3
 	px := gtx.Dp(ringOut)
 	defer op.Offset(image.Pt(-px, -px)).Push(gtx.Ops).Pop()
-	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size.Add(image.Pt(2*px, 2*px)), r+ringOut, wide))
+	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size.Add(image.Pt(2*px, 2*px)), r+ringOut, ringWide))
 }
 
 // innerRing is a focusRing that stays inside, where there is no room around it.
 func (th *Theme) innerRing(gtx layout.Context, size image.Point, r unit.Dp) {
-	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size, r, 2))
+	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size, r, focusLine))
 }
 
 func (th *Theme) ringColor() color.NRGBA {

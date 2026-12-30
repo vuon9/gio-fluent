@@ -5,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,9 +14,12 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+
+	"github.com/vuon9/rime"
 )
 
-// TestShots draws every page in both themes to the folder SHOTS names.
+// TestShots draws every page in both themes to the folder SHOTS names, in the
+// size SIZE names, such as dense.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
@@ -32,6 +36,7 @@ func TestShots(t *testing.T) {
 			g, r, ops := newGallery(), new(input.Router), new(op.Ops)
 			g.open(p.name)
 			g.look.dark = dark
+			g.look.size = slices.Index(rime.AllSizes, rime.Size(os.Getenv("SIZE")))
 			g.retheme()
 			if p.name == "Command palette" {
 				g.palette.Show()

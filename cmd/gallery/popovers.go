@@ -87,13 +87,13 @@ func (g *gallery) previewCard(gtx layout.Context) layout.Dimensions {
 	th := g.th
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return logo(gtx, 64) }),
-		layout.Rigid(layout.Spacer{Width: 14}.Layout),
+		layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(th.Strong(rime.Body, th.Fg1, "rime").Layout),
-				layout.Rigid(layout.Spacer{Height: 2}.Layout),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceXXS}.Layout),
 				layout.Rigid(th.Text(rime.Caption, th.Fg2, "Parts for desktop apps in Go, with frosted glass").Layout),
-				layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceS}.Layout),
 				layout.Rigid(th.Status(rime.Success, "All checks pass")))
 		}))
 }
@@ -112,7 +112,7 @@ func (g *gallery) filterCard(gtx layout.Context) layout.Dimensions {
 	}
 	line := func(label string, w layout.Widget) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Bottom: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Bottom: rime.SpaceMNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, th.Line(rime.Body, th.Fg1, label).Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -133,13 +133,13 @@ func (g *gallery) filterCard(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.Checkbox(gtx, g.btn("mine"), f.mine, "Only mine")
 		}),
-		layout.Rigid(layout.Spacer{Height: 12}.Layout),
+		layout.Rigid(layout.Spacer{Height: rime.SpaceM}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Spacing: layout.SpaceStart}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("clear filters"), rime.Subtle, "", "Clear")
 				}),
-				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceS}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("filters done"), rime.Primary, "", "Done")
 				}))

@@ -183,15 +183,10 @@ func (cs *chips) remove(c *Combobox, i int) {
 	c.Picked = slices.Delete(slices.Clone(c.Picked), i, i+1)
 }
 
-const (
-	chipPad = 5 // from the edge of the box
-	chipGap = 4
-)
-
 // flow puts the chips in rows with the text after the last one, which draw lays
 // out. at is where the text is.
 func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layout.Dimensions, at image.Point) {
-	wide, gap := gtx.Constraints.Max.X, gtx.Dp(chipGap)
+	wide, gap := gtx.Constraints.Max.X, gtx.Dp(SpaceXS)
 	cs.boxes = cs.boxes[:0]
 	x, row := 0, 0
 	for _, name := range cs.names {
@@ -207,15 +202,15 @@ func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layo
 		x += w + gap
 	}
 	x += gap
-	if wide-x < gtx.Dp(72) { // too little to type in
-		x, row = gtx.Dp(4), row+1
+	if wide-x < gtx.Dp(typeLeast) { // too little to type in
+		x, row = gtx.Dp(SpaceXS), row+1
 	}
 	m := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints.Min.X, g.Constraints.Max.X = wide-x, wide-x
 	td := text(g)
 	call := m.Stop()
-	high := td.Size.Y + gtx.Dp(14-2*chipPad) // so that a field with one row is as high as one with none
+	high := max(gtx.Dp(ControlHeight)-2*gtx.Dp(SpaceXS), td.Size.Y) // so that a field with one row is as high as one with none
 	for i, b := range cs.boxes {
 		y := b.Min.Y * (high + gap)
 		cs.boxes[i] = image.Rect(b.Min.X, y, b.Max.X, y+high)
@@ -228,7 +223,7 @@ func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layo
 }
 
 func (th *Theme) chipText(gtx layout.Context, name string) layout.Dimensions {
-	return layout.Inset{Left: 9, Right: 22}.Layout(gtx, th.Line(Caption+1, th.Fg1, name).Layout)
+	return layout.Inset{Left: SpaceS, Right: ControlHeight - 2*SpaceXS}.Layout(gtx, th.Line(List, th.Fg1, name).Layout) // the X is as wide as the chip is high
 }
 
 // draw draws the chips where flow put them, over the box and not in it, where
@@ -237,7 +232,7 @@ func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
 	defer th.tight()()
 	for i, b := range cs.boxes {
 		size := b.Size()
-		round := max(min(r, gtx.Metric.PxToDp(size.Y/2)+chipPad)-chipPad, 0)
+		round := max(min(r, gtx.Metric.PxToDp(size.Y/2)+SpaceXS)-SpaceXS, 0)
 		off := op.Offset(b.Min).Push(gtx.Ops)
 		Fill(gtx, size, round, th.Picked)
 		g := gtx
@@ -250,7 +245,7 @@ func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
 		name.Add(gtx.Ops)
 		line.Pop()
 		if i == cs.on {
-			paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, round, 2))
+			paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, round, focusLine))
 		}
 		x := op.Offset(image.Pt(size.X-size.Y, 0)).Push(gtx.Ops)
 		g.Constraints = layout.Exact(image.Pt(size.Y, size.Y))
@@ -260,7 +255,7 @@ func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
 				fg = th.Fg1
 				Fill(gtx, gtx.Constraints.Max, round, th.Hover)
 			}
-			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "dismiss", 11, fg) })
+			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "dismiss", icon10, fg) })
 		})
 		x.Pop()
 		off.Pop()

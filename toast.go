@@ -13,6 +13,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -53,12 +54,10 @@ type Toast struct {
 // toastsShown is how many toasts the stack shows; older ones wait under it.
 const toastsShown = 5
 
-// toastsTop keeps the stack under the panes' title bars, and toastsSide in
-// the pane it is over.
-const (
-	toastsTop  = TitleBarHeight + 22
-	toastsSide = 26
-)
+// toastsTop keeps the stack under the panes' title bars, and toastsSide in the
+// pane it is over.
+func toastsTop() unit.Dp  { return TitleBarHeight + paneGap + SpaceMNudge }
+func toastsSide() unit.Dp { return paneGap + SpaceM }
 
 // Add shows a toast; the same text again moves to the top. It returns the ID of
 // the toast, for Change.
@@ -136,18 +135,18 @@ func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 		return layout.Dimensions{}
 	}
 	gtx.Constraints.Min = image.Point{}
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(2*toastsSide), gtx.Dp(380))
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(2*toastsSide()), gtx.Dp(toastWide))
 	shown := ts.List[max(0, len(ts.List)-toastsShown):]
 	var kids []layout.FlexChild
 	if len(ts.List) > 1 {
 		kids = append(kids, layout.Rigid(th.toastHead(ts, shown)))
 	}
 	for _, t := range slices.Backward(shown) {
-		kids = append(kids, layout.Rigid(layout.Spacer{Height: 8}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceS}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return Appear(gtx, t.at, th.toastCard(ts, t))
 		}))
 	}
-	return layout.Inset{Right: toastsSide, Top: toastsTop}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Right: toastsSide(), Top: toastsTop()}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 		defer pointer.PassOp{}.Push(gtx.Ops).Pop() // the clicks go to the toasts
 		defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
@@ -248,7 +247,7 @@ func (th *Theme) toastHead(ts *Toasts, shown []Toast) layout.Widget {
 	hide, clear := ts.btn("hide"), ts.btn("clear")
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
-		return th.Float(gtx, Clear, layout.Inset{Top: 5, Bottom: 5, Left: 16, Right: 8}, func(gtx layout.Context) layout.Dimensions {
+		return th.Float(gtx, Clear, layout.Inset{Top: SpaceSNudge, Bottom: SpaceSNudge, Left: SpaceL, Right: SpaceS}, func(gtx layout.Context) layout.Dimensions {
 			label := fmt.Sprintf("%d notifications", len(ts.List))
 			if len(ts.List) == 1 {
 				label = "1 notification"
@@ -275,10 +274,10 @@ func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 			t.Tone = Error
 		}
 		icon, fg, _ := th.tone(t.Tone)
-		return th.Float(gtx, Clear, layout.Inset{Top: 12, Bottom: 13, Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-			lead := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 20, fg) }
+		return th.Float(gtx, Clear, layout.Inset{Top: SpaceM, Bottom: SpaceM, Left: SpaceL, Right: SpaceM}, func(gtx layout.Context) layout.Dimensions {
+			lead := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon20, fg) }
 			if t.Busy {
-				lead = func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }
+				lead = func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, icon20) }
 			}
 			return th.news(gtx, lead, t.Title, t.Text, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
 				return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
@@ -286,8 +285,6 @@ func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 		})
 	}
 }
-
-const toastBellHeight = 24
 
 // ToastBell is the window bar's item for the stack: the count of toasts,
 // in red when one is an error; a click shows or hides the stack.
@@ -307,12 +304,12 @@ func (th *Theme) ToastBell(gtx layout.Context, ts *Toasts) layout.Dimensions {
 	if ts.Off {
 		tip = "Show notifications"
 	}
-	gtx.Constraints.Min.Y = gtx.Dp(toastBellHeight)
+	gtx.Constraints.Min.Y = gtx.Dp(SmallHeight - SpaceXS)
 	d := th.press(gtx, b, semantic.Button, tip, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		return th.BarItem(gtx, b.Hovered(), func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "alert", 16, fg) }),
-				layout.Rigid(layout.Spacer{Width: 4}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "alert", icon16, fg) }),
+				layout.Rigid(layout.Spacer{Width: SpaceXS}.Layout),
 				layout.Rigid(th.Line(Caption, fg, fmt.Sprint(len(ts.List))).Layout))
 		})
 	})

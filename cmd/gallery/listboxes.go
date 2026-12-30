@@ -23,7 +23,7 @@ func (g *gallery) listboxes() []row {
 	box := func(l *rime.Listbox, items []rime.MenuItem) layout.Widget {
 		return wide(260, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.Y = gtx.Dp(196)
-			return rime.Panel(gtx, g.th.Bg2, g.th.Stroke2, rime.RadiusL, layout.UniformInset(6), func(gtx layout.Context) layout.Dimensions {
+			return rime.Panel(gtx, g.th.Bg2, g.th.Stroke2, rime.RadiusL, layout.UniformInset(rime.SpaceSNudge), func(gtx layout.Context) layout.Dimensions {
 				d, _ := g.th.Listbox(gtx, l, items)
 				return d
 			})

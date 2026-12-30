@@ -226,7 +226,7 @@ func (l *Listbox) keys(gtx layout.Context, items []MenuItem, can []int) {
 func (th *Theme) listboxRow(gtx layout.Context, c *gesture.Click, it MenuItem, picked bool, back func(gtx layout.Context, size image.Point)) layout.Dimensions {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	if it.Heading {
-		return layout.Inset{Top: 8, Bottom: 4, Left: menuPad}.Layout(gtx, th.Strong(Caption, th.Fg3, it.Label).Layout)
+		return layout.Inset{Top: SpaceS, Bottom: SpaceXS, Left: SpaceMNudge}.Layout(gtx, th.Strong(Caption, th.Fg3, it.Label).Layout)
 	}
 	if it.Off && gtx.Enabled() {
 		gtx = gtx.Disabled()
@@ -238,12 +238,12 @@ func (th *Theme) listboxRow(gtx layout.Context, c *gesture.Click, it MenuItem, p
 			fg = th.Danger
 		}
 		m := op.Record(gtx.Ops)
-		d := layout.Inset{Top: 7, Bottom: 8, Left: menuPad, Right: menuPad}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		d := tall(ControlHeight, menuIn(it), func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuLead(gtx, it, fg) }),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.menuText(gtx, it, fg) }),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuKey(gtx, it) }))
-		})
+		})(gtx)
 		face := m.Stop()
 		back(gtx, d.Size)
 		face.Add(gtx.Ops)

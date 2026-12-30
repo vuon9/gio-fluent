@@ -41,7 +41,7 @@ func (g *gallery) codePage(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.Segmented(gtx, names, fileNames, fileNames, g.file)
 		}),
-		layout.Rigid(layout.Spacer{Width: 6}.Layout),
+		layout.Rigid(layout.Spacer{Width: rime.SpaceSNudge}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.SmallIconButton(gtx, g.btn("copy file"), "copy", "Copy", true)
 		}))

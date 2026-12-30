@@ -49,7 +49,7 @@ func (th *Theme) Line(size unit.Sp, c color.NRGBA, s string) material.LabelStyle
 // Editor is a text box's text in the theme.
 func (th *Theme) Editor(ed *widget.Editor, hint string) material.EditorStyle {
 	e := material.Editor(th.mat, ed, hint)
-	e.Font, e.Color, e.HintColor, e.SelectionColor = th.Face, th.Fg1, th.Fg3, th.Select
+	e.Font, e.TextSize, e.Color, e.HintColor, e.SelectionColor = th.Face, Body, th.Fg1, th.Fg3, th.Select
 	return e
 }
 
@@ -71,7 +71,7 @@ func Panel(gtx layout.Context, bg, border color.NRGBA, r unit.Dp, in layout.Inse
 
 // Card is a raised surface: the page color, a light border, large corners.
 func (th *Theme) Card(gtx layout.Context, w layout.Widget) layout.Dimensions {
-	return Panel(gtx, th.Bg1, th.Stroke2, RadiusL, layout.UniformInset(16), w)
+	return Panel(gtx, th.Bg1, th.Stroke2, RadiusL, layout.UniformInset(SpaceL), w)
 }
 
 // CardButton is a card to press, one of a few to choose from: w on a soft
@@ -88,7 +88,7 @@ func (th *Theme) CardButton(gtx layout.Context, c *widget.Clickable, name string
 		if picked {
 			edge = th.BrandFg
 		}
-		return Panel(gtx, bg, edge, RadiusL, layout.UniformInset(16), w)
+		return Panel(gtx, bg, edge, RadiusL, layout.UniformInset(SpaceL), w)
 	})
 }
 
@@ -100,12 +100,6 @@ const (
 	Primary              // the accent fill, for the one main action
 	Subtle               // no fill until hovered
 	Danger               // the error fill, for what cannot be undone
-)
-
-// The heights of controls: one on its own, and one in a slim bar or a row.
-const (
-	ControlHeight unit.Dp = 32
-	SmallHeight   unit.Dp = 28
 )
 
 // box draws w in the middle of a shape h high, with room at its sides, and
@@ -124,6 +118,21 @@ func box(gtx layout.Context, h, side, r unit.Dp, bg color.NRGBA, w layout.Widget
 	return layout.Dimensions{Size: size}
 }
 
+// tall lays out w with in around it, in the middle of at least h.
+func tall(h unit.Dp, in layout.Inset, w layout.Widget) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		least := max(gtx.Dp(h), gtx.Constraints.Min.Y)
+		gtx.Constraints.Min.Y = 0
+		m := op.Record(gtx.Ops)
+		d := in.Layout(gtx, w)
+		call := m.Stop()
+		over := max(least-d.Size.Y, 0)
+		defer op.Offset(image.Pt(0, over/2)).Push(gtx.Ops).Pop()
+		call.Add(gtx.Ops)
+		return layout.Dimensions{Size: image.Pt(d.Size.X, d.Size.Y+over), Baseline: d.Baseline + over - over/2}
+	}
+}
+
 // Button is a button with an icon, a label or both. In a disabled gtx it is
 // dim.
 func (th *Theme) Button(gtx layout.Context, c *widget.Clickable, kind Kind, icon, label string) layout.Dimensions {
@@ -139,9 +148,9 @@ func (th *Theme) button(gtx layout.Context, c *widget.Clickable, kind Kind, icon
 			return th.iconOver(gtx, icon, label, bg, fg)
 		}
 		if label == "" {
-			return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 18, fg) })
+			return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon18, fg) })
 		}
-		return box(gtx, ControlHeight, 16, RadiusC, bg, th.iconLabel(icon, 16, th.Label(Body, fg, label), fg))
+		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel(icon, icon16, th.Label(Body, fg, label), fg))
 	})
 }
 
@@ -153,7 +162,7 @@ func (th *Theme) iconLabel(icon string, size unit.Dp, l material.LabelStyle, c c
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, size, c) }),
-			layout.Rigid(layout.Spacer{Width: 7}.Layout),
+			layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 			layout.Rigid(l.Layout))
 	}
 }
@@ -200,7 +209,7 @@ func (th *Theme) IconButton(gtx layout.Context, c *widget.Clickable, kind Kind, 
 func (th *Theme) SmallButton(gtx layout.Context, c *widget.Clickable, kind Kind, label string) layout.Dimensions {
 	return th.press(gtx, c, semantic.Button, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
 		bg, fg := th.buttonPaint(gtx, c, kind)
-		return box(gtx, SmallHeight, 12, RadiusC, bg, th.Label(Body, fg, label).Layout)
+		return box(gtx, SmallHeight, SpaceM, RadiusC, bg, th.Label(Body, fg, label).Layout)
 	})
 }
 
@@ -211,7 +220,7 @@ func (th *Theme) SmallIconButton(gtx layout.Context, c *widget.Clickable, icon, 
 
 // SmallIconOff is a SmallIconButton that has nothing to do now.
 func (th *Theme) SmallIconOff(gtx layout.Context, icon string) layout.Dimensions {
-	return box(gtx, SmallHeight, 0, RadiusC, transparent, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, th.Disabled) })
+	return box(gtx, SmallHeight, 0, RadiusC, transparent, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon16, th.Disabled) })
 }
 
 // SmallIconToggle is a SmallIconButton that shows whether what it
@@ -226,7 +235,7 @@ func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, 
 		if on {
 			bg, fg = th.Picked, th.Fg1
 		}
-		return box(gtx, SmallHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
+		return box(gtx, SmallHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon16, fg) })
 	})
 	th.TipFor(gtx, c, d, title, end)
 	return d
@@ -249,11 +258,11 @@ func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label str
 		if over {
 			return th.iconOver(gtx, icon, label, bg, fg)
 		}
-		return box(gtx, ControlHeight, 16, RadiusC, bg, th.iconLabel(icon, 16, th.Label(Body, fg, label), fg))
+		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel(icon, icon16, th.Label(Body, fg, label), fg))
 	})
 }
 
-// Meter is a 6 dp bar filled to frac (0 to 1), in the warning color from
+// Meter is a thin bar filled to frac (0 to 1), in the warning color from
 // 0.8 on. For a bar where full is not a warning, such as a share of a total,
 // use MeterIn.
 func (th *Theme) Meter(gtx layout.Context, frac float32) layout.Dimensions {
@@ -263,7 +272,7 @@ func (th *Theme) Meter(gtx layout.Context, frac float32) layout.Dimensions {
 // MeterIn is a Meter in a color of your own at any frac, such as Fg2 for a
 // share of a total or BrandFg for a download.
 func (th *Theme) MeterIn(gtx layout.Context, frac float32, c color.NRGBA) layout.Dimensions {
-	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(6))
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(barHigh))
 	th.bar(gtx, size, 0, int(float32(size.X)*min(max(frac, 0), 1)), c)
 	return layout.Dimensions{Size: size}
 }
@@ -358,14 +367,14 @@ func (th *Theme) tip(gtx layout.Context, keys event.Tag, d layout.Dimensions, ti
 	macro := op.Record(gtx.Ops)
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(320), gtx.Dp(200))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tipWide), gtx.Dp(tipHigh))}
 	td := Appear(g, l.tipAt.Add(tipDelay), func(gtx layout.Context) layout.Dimensions { return th.tipCard(gtx, title) })
 	tip := rec.Stop()
 	x := 0
 	if end {
 		x = d.Size.X - td.Size.X
 	}
-	y, flipY := d.Size.Y+gtx.Dp(4), -td.Size.Y-gtx.Dp(4)
+	y, flipY := d.Size.Y+gtx.Dp(SpaceXS), -td.Size.Y-gtx.Dp(SpaceXS)
 	if up {
 		y, flipY = flipY, y
 	}
@@ -388,14 +397,14 @@ func (th *Theme) tipCard(gtx layout.Context, title string) layout.Dimensions {
 	return th.popup(gtx, func(gtx layout.Context) layout.Dimensions {
 		if card, ok := strings.CutPrefix(title, "\x01"); ok { // a hover card: a bold head over dim lines
 			head, rest, _ := strings.Cut(card, "\n")
-			return layout.UniformInset(6).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.UniformInset(SpaceSNudge).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(th.Strong(Body, th.Fg1, head).Layout),
-					layout.Rigid(layout.Spacer{Height: 4}.Layout),
+					layout.Rigid(layout.Spacer{Height: SpaceXS}.Layout),
 					layout.Rigid(th.Text(Caption, th.Fg2, rest).Layout))
 			})
 		}
-		return layout.Inset{Top: 2, Bottom: 2, Left: 4, Right: 4}.Layout(gtx, th.Text(Caption, th.Fg1, title).Layout)
+		return layout.Inset{Top: SpaceXXS, Bottom: SpaceXXS, Left: SpaceXS, Right: SpaceXS}.Layout(gtx, th.Text(Caption, th.Fg1, title).Layout)
 	})
 }
 
@@ -408,31 +417,28 @@ func (th *Theme) NavItem(gtx layout.Context, c *widget.Clickable, icon, label, e
 		semantic.SelectedOp(picked).Add(gtx.Ops)
 		return th.Row(gtx, c.Hovered(), picked, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 18, th.Fg2) }),
-				layout.Rigid(layout.Spacer{Width: 11}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon18, th.Fg2) }),
+				layout.Rigid(layout.Spacer{Width: SpaceMNudge}.Layout),
 				layout.Flexed(1, th.Line(Body, th.Fg1, label).Layout),
 				layout.Rigid(th.Line(Caption, th.Fg3, end).Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if !alert {
 						return layout.Dimensions{}
 					}
-					s := gtx.Dp(7)
-					defer op.Offset(image.Pt(gtx.Dp(6), 0)).Push(gtx.Ops).Pop()
-					Fill(gtx, image.Pt(s, s), 4, th.Danger)
-					return layout.Dimensions{Size: image.Pt(s+gtx.Dp(6), s)}
+					s := gtx.Dp(smallDot)
+					defer op.Offset(image.Pt(gtx.Dp(SpaceSNudge), 0)).Push(gtx.Ops).Pop()
+					Fill(gtx, image.Pt(s, s), smallDot/2, th.Danger)
+					return layout.Dimensions{Size: image.Pt(s+gtx.Dp(SpaceSNudge), s)}
 				}),
 			)
 		})
 	})
 }
 
-// RowHeight is the height of a Row.
-const RowHeight unit.Dp = 36
-
 // Row is one line of a list you pick from: RowHeight high and as wide as
 // the list, with a soft fill when hovered and a stronger one when picked.
 func (th *Theme) Row(gtx layout.Context, hovered, picked bool, w layout.Widget) layout.Dimensions {
-	h, pad := gtx.Dp(RowHeight), gtx.Dp(12)
+	h, pad := gtx.Dp(RowHeight), gtx.Dp(SpaceM)
 	size := image.Pt(gtx.Constraints.Max.X, h)
 	switch {
 	case picked:
@@ -456,7 +462,7 @@ func Middle(gtx layout.Context, w layout.Widget) layout.Dimensions {
 
 // Badge is a small pill with a word or a count.
 func (th *Theme) Badge(gtx layout.Context, label string, bg, fg color.NRGBA) layout.Dimensions {
-	return Panel(gtx, bg, color.NRGBA{}, pill, layout.Inset{Top: 2, Bottom: 3, Left: 9, Right: 9}, th.Label(Caption, fg, label).Layout)
+	return Panel(gtx, bg, color.NRGBA{}, pill, layout.Inset{Top: SpaceXXS, Bottom: SpaceXXS, Left: SpaceS, Right: SpaceS}, th.Label(Caption, fg, label).Layout)
 }
 
 // Switch is an on and off toggle. In a disabled gtx it is dim.
@@ -464,7 +470,7 @@ func (th *Theme) Switch(gtx layout.Context, c *widget.Clickable, on bool) layout
 	defer th.dim(gtx)()
 	return th.press(gtx, c, semantic.Switch, "", pill, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
-		size, knob, gap := image.Pt(gtx.Dp(44), gtx.Dp(24)), image.Pt(gtx.Dp(27), gtx.Dp(20)), gtx.Dp(2)
+		size, knob, gap := image.Pt(gtx.Dp(switchWide), gtx.Dp(switchHigh)), image.Pt(gtx.Dp(knobLong), gtx.Dp(knobHigh)), gtx.Dp((switchHigh-knobHigh)/2)
 		track, x := th.Pressed, gap
 		if on {
 			track, x = th.Brand, size.X-knob.X-gap
@@ -478,8 +484,8 @@ func (th *Theme) Switch(gtx layout.Context, c *widget.Clickable, on bool) layout
 
 // knob is the white handle of a switch or a slider.
 func (th *Theme) knob(gtx layout.Context, size image.Point) {
-	th.Shadow(gtx, size, 10, 1.5)
-	Fill(gtx, size, 10, white)
+	th.Shadow(gtx, size, knobHigh/2, knobShadow)
+	Fill(gtx, size, knobHigh/2, white)
 }
 
 // Divider is a 1dp line across the space given, or down it.
@@ -534,9 +540,6 @@ func strokeArc(gtx layout.Context, px int, from, span float64, c color.NRGBA) {
 	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: w}.Op())
 }
 
-// segmentGap is the track around the choices of a segmented switch.
-const segmentGap unit.Dp = 3
-
 // Segmented is a small switch between a few views, ControlHeight high: a
 // tinted track around its choices, the picked one a raised card. tips
 // are the hover titles, nil for none. The arrow keys pick the next one. In a
@@ -555,7 +558,7 @@ func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, t
 			return d
 		})
 	}
-	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(segmentGap), func(gtx layout.Context) layout.Dimensions {
+	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	})
 }

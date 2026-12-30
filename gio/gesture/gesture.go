@@ -121,6 +121,7 @@ type Scroll struct {
 	last      int
 	// Leftover scroll.
 	scroll float32
+	glide  Glide
 }
 
 type ScrollState uint8
@@ -259,6 +260,29 @@ func (s *Scroll) Add(ops *op.Ops) {
 // Stop any remaining fling movement.
 func (s *Scroll) Stop() {
 	s.flinger = fling.Animation{}
+	s.glide = Glide{}
+}
+
+// Glide scrolls by d more over the next frames.
+func (s *Scroll) Glide(now time.Time, d float32) {
+	s.glide.Add(now, d)
+}
+
+// Take scrolls by e, a scroll event that came to something else, such as
+// a scrollbar.
+func (s *Scroll) Take(now time.Time, axis Axis, e pointer.Event) {
+	d := e.Scroll.Y
+	switch axis {
+	case Horizontal:
+		d = e.Scroll.X
+	case Both:
+		d += e.Scroll.X
+	}
+	if e.Steps {
+		s.glide.Add(now, d)
+	} else {
+		s.scroll += d
+	}
 }
 
 // Update state and report the scroll distance along axis.
@@ -308,17 +332,7 @@ func (s *Scroll) Update(cfg unit.Metric, q input.Source, t time.Time, axis Axis,
 		case pointer.Cancel:
 			s.dragging = false
 		case pointer.Scroll:
-			switch axis {
-			case Horizontal:
-				s.scroll += e.Scroll.X
-			case Vertical:
-				s.scroll += e.Scroll.Y
-			case Both:
-				s.scroll += e.Scroll.X + e.Scroll.Y
-			}
-			iscroll := int(s.scroll)
-			s.scroll -= float32(iscroll)
-			total += iscroll
+			s.Take(t, axis, e)
 		case pointer.Drag:
 			if !s.dragging || s.pid != e.PointerID {
 				continue
@@ -338,8 +352,12 @@ func (s *Scroll) Update(cfg unit.Metric, q input.Source, t time.Time, axis Axis,
 			}
 		}
 	}
+	s.scroll += s.glide.Tick(t)
+	iscroll := int(math.Round(float64(s.scroll)))
+	s.scroll -= float32(iscroll)
+	total += iscroll
 	total += s.flinger.Tick(t)
-	if s.flinger.Active() {
+	if s.flinger.Active() || s.glide.Left() != 0 {
 		q.Execute(op.InvalidateCmd{})
 	}
 	return total

@@ -220,7 +220,7 @@ func (th *Theme) menuHover(gtx layout.Context, m *Menu) {
 // menuSubs draws the open sub menus of m, whose own panel is at box, each
 // beside the item it is of.
 func (th *Theme) menuSubs(gtx layout.Context, m *Menu, items []MenuItem, box image.Rectangle) {
-	gap, left := gtx.Dp(4), m.Right
+	gap, left := gtx.Dp(SpaceXS), m.Right
 	top := m.top
 	for i := range m.subs {
 		s := &m.subs[i]
@@ -231,8 +231,8 @@ func (th *Theme) menuSubs(gtx layout.Context, m *Menu, items []MenuItem, box ima
 		}
 		rec := op.Record(gtx.Ops)
 		g := gtx
-		g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(360), gtx.Dp(440))}
-		g.Constraints.Max.X = th.menuWidth(g, items, gtx.Dp(160), len(items) >= searchFrom)
+		g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(menuWide), gtx.Dp(menuHigh))}
+		g.Constraints.Max.X = th.menuWidth(g, items, gtx.Dp(menuLeast), len(items) >= searchFrom)
 		d := th.popup(g, func(gtx layout.Context) layout.Dimensions {
 			s.high = make([]rowHigh, len(items))
 			kids := make([]layout.FlexChild, len(items))

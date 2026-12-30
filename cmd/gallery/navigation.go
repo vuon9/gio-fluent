@@ -74,7 +74,7 @@ func (g *gallery) navigationRow() row {
 					return th.Toolbar(gtx, &n.bar, link("Overview"), parts, learn, link("Contact"))
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: 14, Bottom: 10, Left: 12}.Layout(gtx, th.Text(rime.Body, th.Fg2, "You are at "+n.at+".").Layout)
+					return layout.Inset{Top: rime.SpaceM, Bottom: rime.SpaceMNudge, Left: rime.SpaceM}.Layout(gtx, th.Text(rime.Body, th.Fg2, "You are at "+n.at+".").Layout)
 				}))
 		})
 	})}}

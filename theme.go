@@ -12,7 +12,6 @@ import (
 	"gioui.org/font/gofont"
 	"gioui.org/op/paint"
 	"gioui.org/text"
-	"gioui.org/unit"
 	"gioui.org/widget/material"
 )
 
@@ -65,15 +64,6 @@ type Accent struct {
 	Select            color.NRGBA // selected text
 	Bubble            color.NRGBA // your messages
 }
-
-// Type sizes of the Fluent type ramp.
-const (
-	Caption  unit.Sp = 12
-	List     unit.Sp = 13 // the rows of a list you pick from
-	Body     unit.Sp = 14
-	Subtitle unit.Sp = 16
-	Title    unit.Sp = 20
-)
 
 // tint is c, white or black, clear enough to look percent strong over the
 // theme's pane color: screens blend by eye, but Gio blends light itself,
@@ -154,7 +144,7 @@ func New(dark bool, shaper *text.Shaper, accent Accent) *Theme {
 	}
 	th.tints = [4]uint8{th.Haze.A, th.Pane.A, th.Frosted.A, th.Page.A}
 	th.mat = material.NewTheme()
-	th.mat.Shaper, th.mat.Face, th.mat.TextSize = shaper, th.Face.Typeface, Body
+	th.mat.Shaper, th.mat.Face = shaper, th.Face.Typeface
 	th.mat.Fg, th.mat.Bg, th.mat.ContrastBg = th.Fg1, th.Bg1, th.Brand
 	return th
 }

@@ -33,9 +33,6 @@ type Toolbar struct {
 	wide int       // the buttons with a text, when it is upright
 }
 
-// barGap is the room between two controls.
-const barGap = 4
-
 // Toolbar lays out ws in t, with a little room between them. A nil one is a line
 // that sets groups apart.
 func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) layout.Dimensions {
@@ -70,7 +67,7 @@ func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) la
 }
 
 func (t *Toolbar) layout(gtx layout.Context, th *Theme, ws []layout.Widget) layout.Dimensions {
-	const gap, short = barGap, 18
+	gap := SpaceXS
 	kids := make([]layout.FlexChild, 0, 2*len(ws))
 	for i, w := range ws {
 		if i > 0 {
@@ -82,9 +79,9 @@ func (t *Toolbar) layout(gtx layout.Context, th *Theme, ws []layout.Widget) layo
 				if t.Upright {
 					in = layout.Inset{Top: gap, Bottom: gap}
 				}
-				long := gtx.Dp(short)
+				long := gtx.Dp(icon18)
 				if t.wide > 0 {
-					long = t.wide - gtx.Dp(16)
+					long = t.wide - gtx.Dp(SpaceL)
 				}
 				gtx.Constraints = layout.Constraints{Max: image.Pt(long, long)}
 				return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, !t.Upright) })
@@ -115,17 +112,17 @@ func (th *Theme) iconOver(gtx layout.Context, icon, label string, bg, fg color.N
 	gtx.Constraints.Min = image.Point{}
 	m := op.Record(gtx.Ops)
 	d := layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 20, fg) }),
-		layout.Rigid(layout.Spacer{Height: 3}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon20, fg) }),
+		layout.Rigid(layout.Spacer{Height: SpaceXXS}.Layout),
 		layout.Rigid(th.Label(Caption, fg, label).Layout))
 	face := m.Stop()
-	needs := max(d.Size.X+gtx.Dp(16), gtx.Dp(52))
+	needs := max(d.Size.X+gtx.Dp(SpaceL), gtx.Dp(iconOverWide))
 	th.l.bar.most = max(th.l.bar.most, needs)
-	size := image.Pt(max(needs, th.l.bar.wide), d.Size.Y+gtx.Dp(13))
+	size := image.Pt(max(needs, th.l.bar.wide), d.Size.Y+gtx.Dp(2*SpaceSNudge))
 	if bg.A > 0 {
 		Fill(gtx, size, RadiusM, bg)
 	}
-	defer op.Offset(image.Pt((size.X-d.Size.X)/2, gtx.Dp(6))).Push(gtx.Ops).Pop()
+	defer op.Offset(image.Pt((size.X-d.Size.X)/2, gtx.Dp(SpaceSNudge))).Push(gtx.Ops).Pop()
 	face.Add(gtx.Ops)
 	return layout.Dimensions{Size: size}
 }
