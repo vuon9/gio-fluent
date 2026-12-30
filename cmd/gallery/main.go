@@ -119,6 +119,7 @@ type gallery struct {
 	lookup   lookup
 	boxes    boxes
 	areas    areas
+	people   people
 	bars     bars
 	work     work
 	upload   upload
@@ -148,6 +149,7 @@ func newGallery() *gallery {
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
 		areas:      newAreas(),
+		people:     newPeople(),
 		bars:       newBars(),
 		alerts:     newAlerts(),
 		charts:     newCharts(),

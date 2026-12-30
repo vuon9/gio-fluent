@@ -36,7 +36,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **`pane.go`, `tablook.go`, `group.go`, `item.go`, `table.go`**: title bars, tabs, settings groups and their rows, and tables.
 - **`tree.go`**: rows in rows that open, such as files in folders.
 - **`chart.go`**: bars and lines.
-- **`progress.go`**: how far some work is.
+- **`progress.go`**: how far some work is. **`avatar.go`**: people, in small round pictures.
 - **`dialog.go`, `alert.go`, `toast.go`, `note.go`, `palette.go`, `layer.go`**: what lies over the window.
 - **`chat.go`**: the parts of a chat. **`code.go`**: code to read, which draws its own text.
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
