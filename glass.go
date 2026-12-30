@@ -149,9 +149,9 @@ func stretch(gtx layout.Context, img paint.ImageOp, r image.Rectangle) {
 }
 
 // Sheet is a clear pane of size: a tint the room shows through, with round
-// corners unless borders are thin. Edges is its edge, Under its shadow.
+// corners unless it is square. Edges is its edge, Under its shadow.
 func (th *Theme) Sheet(gtx layout.Context, size image.Point, tint color.NRGBA) {
-	if th.Thin {
+	if th.square() {
 		paint.FillShape(gtx.Ops, tint, clip.Rect{Max: size}.Op())
 		return
 	}
@@ -195,12 +195,21 @@ func (th *Theme) Rim(gtx layout.Context, size image.Point, r unit.Dp) {
 	})
 }
 
-// Edges draws the edge of a Sheet of size, over what was drawn on it.
+// Edges draws the edge of a Sheet of size, over what was drawn on it. With no
+// gap that is a line to the next pane, at the right and under it.
 func (th *Theme) Edges(gtx layout.Context, size image.Point) {
-	if !th.Thin {
+	switch line := gtx.Dp(1); {
+	case th.Thin:
+	case paneGap == 0:
+		paint.FillShape(gtx.Ops, th.Stroke1, clip.Rect{Min: image.Pt(size.X-line, 0), Max: size}.Op())
+		paint.FillShape(gtx.Ops, th.Stroke1, clip.Rect{Min: image.Pt(0, size.Y-line), Max: image.Pt(size.X-line, size.Y)}.Op())
+	default:
 		th.Rim(gtx, size, RadiusX)
 	}
 }
+
+// square says whether panes have no round corners and no shadow.
+func (th *Theme) square() bool { return th.Thin || paneGap == 0 }
 
 // inParts draws in shape, a rounded rectangle r with corners of radius, or
 // with w its edge that wide. Only the corners are drawn through the shape:
@@ -362,7 +371,7 @@ func (th *Theme) Gap() unit.Dp {
 
 // Corner is the radius of a pane's corners.
 func (th *Theme) Corner() unit.Dp {
-	if th.Thin {
+	if th.square() {
 		return 0
 	}
 	return RadiusX
@@ -371,7 +380,7 @@ func (th *Theme) Corner() unit.Dp {
 // Under is the shadow of a Sheet as large as it can be. It is drawn before
 // the panes next to it too, to not fall on them.
 func (th *Theme) Under(gtx layout.Context) layout.Dimensions {
-	if !th.Thin {
+	if !th.square() {
 		th.Shadow(gtx, gtx.Constraints.Max, RadiusX, paneShadow)
 	}
 	return layout.Dimensions{Size: gtx.Constraints.Max}

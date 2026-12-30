@@ -53,7 +53,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **Glass is neutral.** The app's accent is only for the main button, what is on, and small touches.
 - **Two corner rules.** What is small and pressed is a pill. Rows and surfaces are soft, and what sits in a surface takes its radius less the gap between them. Use `RadiusC`, `RadiusM`, `RadiusL`, and `RadiusX`, never a number.
 - **Every size has a name in `size.go`.** Heights are `ControlHeight`, `RowHeight`, and such. The room in and between parts is one of the steps from `SpaceXXS` to `SpaceXL`. What belongs to one drawing, such as the knob of a switch, has a name there too. `TestSizesHaveNames` fails for a number anywhere else.
-- **Check a change in every size.** It is roomy at first, and an app can pick compact or dense. `SIZE=dense` before the command for the pictures draws them in that size.
+- **Check a change in every size.** It is roomy at first, and an app can pick compact or dense, where the panes touch and are square. `SIZE=dense` before the command for the pictures draws them in that size.
 - **Nothing moves when its state changes.** Picked, hovered, and focused change color, not text weight or size.
 - **Colors come from the theme.** Use `tint` for a new see-through shade: Gio blends in linear light, so a CSS alpha comes out wrong.
 - **It behaves like macOS** where platforms differ.

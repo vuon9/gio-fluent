@@ -17,10 +17,11 @@ var (
 // PaneGap is the room between the window's panes. Set it with SetGap.
 type PaneGap string
 
-// AllGaps are the choices and their names. The first one goes with the size.
+// AllGaps are the choices and their names. The first one goes with the size. With
+// "none" the panes fill the window with square corners, and a line between two.
 var (
-	AllGaps  = []PaneGap{"", "wide", "narrow", "slim"}
-	GapNames = []string{"As the size", "Wide", "Narrow", "Slim"}
+	AllGaps  = []PaneGap{"", "wide", "narrow", "slim", "none"}
+	GapNames = []string{"As the size", "Wide", "Narrow", "Slim", "None"}
 )
 
 // The room in and between parts, in steps named as in Fluent 2. An app uses them
@@ -66,7 +67,7 @@ var (
 	RadiusC unit.Dp // controls: buttons, tabs, one-line fields, switches between views
 	RadiusM unit.Dp // rows
 	RadiusL unit.Dp // cards, menus, toasts, fields of many lines
-	RadiusX unit.Dp // the window's panes
+	RadiusX unit.Dp // dialogs, and the window's panes when there is a gap between them
 )
 
 // sizeSet is what one Size sets.
@@ -100,7 +101,7 @@ var sizes = map[Size]sizeSet{
 		control: 22, small: 20, row: 24, title: 32,
 		twoLines: 34, tableRow: 24, tableHead: 24, day: 28,
 		caption: 11, list: 12, body: 13, subtitle: 15, heading: 18, codeHeight: 17,
-		round: .5, gap: "slim",
+		round: .5, gap: "none",
 	},
 }
 
@@ -110,6 +111,7 @@ var gaps = map[PaneGap]struct{ room, round unit.Dp }{
 	"wide":   {12, 1},
 	"narrow": {6, .75},
 	"slim":   {4, .5},
+	"none":   {0, 1}, // panes are square then, and this is for dialogs
 }
 
 // radii are the four of each Corners, RadiusC to RadiusX.
@@ -157,7 +159,7 @@ func measure() {
 	}
 	paneGap = gap.room
 	r := radii[picked.corners]
-	RadiusC, RadiusM, RadiusL, RadiusX = r[0]*s.round, r[1]*s.round, r[2]*s.round, r[3]*gap.round
+	RadiusC, RadiusM, RadiusL, RadiusX = r[0]*s.round, r[1]*s.round, r[2]*s.round, r[3]*min(s.round, gap.round)
 }
 
 // What is the same in every size: what one drawing is made of, and how far a card

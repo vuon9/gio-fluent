@@ -48,7 +48,7 @@ func (th *Theme) Avatar(gtx layout.Context, a *Avatar, size unit.Dp) layout.Dime
 // and no more than most of them, with how many more there are at the end.
 func (th *Theme) AvatarStack(gtx layout.Context, as []*Avatar, size unit.Dp, most int) layout.Dimensions {
 	px := gtx.Dp(size)
-	step, gap, more := px*17/20, gtx.Dp(2), 0
+	step, gap, more := px*17/20, gtx.Dp(SpaceXXS), 0
 	if len(as) > most {
 		most = max(most-1, 1) // the last place is for the rest
 		more, as = len(as)-most, as[:most]

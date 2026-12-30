@@ -105,8 +105,9 @@ func TestSetSize(t *testing.T) {
 	}{
 		{"", "", 32, 12},
 		{"compact", "", 26, 6},
-		{"dense", "", 22, 4},
+		{"dense", "", 22, 0},
 		{"", "slim", 32, 4},
+		{"", "none", 32, 0},
 		{"dense", "wide", 22, 12},
 	} {
 		t.Run(cmp.Or(string(tt.size), "roomy")+" "+string(tt.gap), func(t *testing.T) {
@@ -114,6 +115,9 @@ func TestSetSize(t *testing.T) {
 			SetGap(tt.gap)
 			if th.Gap() != tt.between {
 				t.Errorf("the panes are %v apart, want %v", th.Gap(), tt.between)
+			}
+			if square := th.Corner() == 0; square != (tt.between == 0) {
+				t.Errorf("a pane has corners of %v, with a gap of %v", th.Corner(), tt.between)
 			}
 			for name, w := range map[string]layout.Widget{
 				"Button": func(gtx layout.Context) layout.Dimensions {
