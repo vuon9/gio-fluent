@@ -569,3 +569,27 @@ func listbox(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:toolbar
+var tools = rime.Toolbar{Title: "Files"} // one stop for Tab, with the arrow keys in it
+var newFile, copyFile widget.Clickable
+var order = rime.Menu{Title: "Sort by"}
+var search = rime.Search{Title: "Find"} // an icon that opens into a field
+
+func toolbar(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return th.Toolbar(gtx, &tools, // any control can be in it
+		func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, &newFile, rime.Subtle, "add", "New", false)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, &copyFile, rime.Subtle, "copy", "Copy", false)
+		},
+		nil, // a line
+		func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.Menu(gtx, &order, "", "Sort", []rime.MenuItem{{Label: "Name", Checked: true}, {Label: "Date"}}, false)
+			return d
+		},
+		func(gtx layout.Context) layout.Dimensions { return th.Search(gtx, &search) })
+}
+
+//doc:end

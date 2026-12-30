@@ -4,6 +4,7 @@ package input
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"gioui.org/f32"
@@ -364,5 +365,66 @@ func TestSourceFocusBounds(t *testing.T) {
 	frame()
 	if got, want := r.Source().FocusBounds(), image.Rect(30, 40, 40, 60); got != want {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestSourceStopsIn(t *testing.T) {
+	r, ops := new(Router), new(op.Ops)
+	group, tags := new(int), make([]int, 5)
+	frame := func(from, to int) { // those tags are in the group
+		ops.Reset()
+		stop := func(i int) {
+			r.Source().Event(key.FocusFilter{Target: &tags[i]})
+			defer clip.Rect(image.Rect(0, 0, 10, 10)).Push(ops).Pop()
+			event.Op(ops, &tags[i])
+		}
+		for i := range from {
+			stop(i)
+		}
+		area := clip.Rect(image.Rect(0, 0, 100, 100)).Push(ops)
+		event.Op(ops, group)
+		for i := from; i < to; i++ {
+			stop(i)
+		}
+		area.Pop()
+		for i := to; i < len(tags); i++ {
+			stop(i)
+		}
+		r.Frame(ops)
+	}
+	if got := r.Source().StopsIn(group); len(got.In) > 0 {
+		t.Errorf("before any frame: %v", got)
+	}
+	for _, tc := range []struct{ from, to, before, after int }{
+		{1, 3, 0, 3},
+		{0, 2, 4, 2}, // Tab goes around
+		{3, 5, 2, 0},
+		{0, 5, -1, -1},
+		{2, 2, -1, -1},
+	} {
+		frame(tc.from, tc.to)
+		got := r.Source().StopsIn(group)
+		in := []event.Tag{}
+		for i := tc.from; i < tc.to; i++ {
+			in = append(in, &tags[i])
+		}
+		tag := func(i int) event.Tag {
+			if i < 0 {
+				return nil
+			}
+			return &tags[i]
+		}
+		if !slices.Equal(got.In, in) || got.Before != tag(tc.before) || got.After != tag(tc.after) {
+			t.Errorf("%d to %d: %+v", tc.from, tc.to, got)
+		}
+	}
+	frame(1, 3)
+	r.MoveFocus(key.FocusForward)
+	if got := r.Source().StopsIn(group); !got.Tabbed {
+		t.Error("Tab did not count as Tab")
+	}
+	r.Source().Execute(key.FocusCmd{Tag: &tags[3]})
+	if got := r.Source().StopsIn(group); got.Tabbed {
+		t.Error("a FocusCmd counts as Tab")
 	}
 }

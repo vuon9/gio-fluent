@@ -215,6 +215,54 @@ func (s Source) Focus() event.Tag {
 	return s.r.state().keyState.focus
 }
 
+// Stops is what Tab stops at in a part of the window.
+type Stops struct {
+	// In is the tags in it, in the order Tab goes to them.
+	In []event.Tag
+	// Before and After are where Tab goes from it, backward and forward. They
+	// are nil when there is no other stop in the window.
+	Before, After event.Tag
+	// Tabbed says that the focused tag got the focus with Tab, and not with a
+	// FocusCmd or a press.
+	Tabbed bool
+}
+
+// StopsIn is the stops in the area of tag in the last frame.
+func (s Source) StopsIn(tag event.Tag) Stops {
+	var st Stops
+	if s.r == nil {
+		return st
+	}
+	q, areas := &s.r.key.queue, s.r.pointer.queue.areas
+	h, ok := s.r.handlers[tag]
+	if !ok || h.pointer.areaPlusOne == 0 {
+		return st
+	}
+	in := func(tag event.Tag) bool {
+		a := s.r.handlers[tag].pointer.areaPlusOne - 1
+		for a >= 0 && a != h.pointer.areaPlusOne-1 {
+			a = areas[a].parent
+		}
+		return a >= 0
+	}
+	first, last := -1, -1
+	for i, t := range q.order {
+		if t != tag && in(t) {
+			if first < 0 {
+				first = i
+			}
+			last = i
+			st.In = append(st.In, t)
+		}
+	}
+	if n := len(q.order); len(st.In) > 0 && len(st.In) < n {
+		st.Before, st.After = q.order[(first+n-1)%n], q.order[(last+1)%n]
+	}
+	focus := s.r.state().keyState.focus
+	st.Tabbed = focus != nil && focus == q.tabbed
+	return st
+}
+
 // FocusBounds is where the focused tag was in the window in the last frame, or
 // the empty rectangle.
 func (s Source) FocusBounds() image.Rectangle {
@@ -574,6 +622,7 @@ func (q *Router) executeCommand(c Command) stateChange {
 		state.keyState = q.key.queue.setSelection(state.keyState, req)
 	case key.FocusCmd:
 		state.keyState, evts = q.key.queue.Focus(q.handlers, state.keyState, req.Tag)
+		q.key.queue.tabbed = nil
 	case key.SoftKeyboardCmd:
 		state.keyState = state.keyState.softKeyboard(req.Show)
 	case key.SnippetCmd:
@@ -644,6 +693,7 @@ func rangeNorm(r key.Range) key.Range {
 func (q *Router) MoveFocus(dir key.FocusDirection) {
 	state := q.lastState()
 	kstate, evts := q.key.queue.MoveFocus(q.handlers, state.keyState, dir)
+	q.key.queue.tabbed = kstate.focus
 	state.keyState = kstate
 	q.changeState(nil, state, evts)
 }

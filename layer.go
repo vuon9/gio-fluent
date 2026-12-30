@@ -45,6 +45,16 @@ type layer struct {
 	press            bool              // a press came in this frame, at ptr
 	lists            bool              // a field had its list open in the last frame
 	list             bool              // and in this one
+	bar              barIn             // the Toolbar that is laid out
+	tabTo            event.Tag         // where Tab went from a Toolbar
+}
+
+// barIn is what the controls in a Toolbar go by.
+type barIn struct {
+	on      bool // they are in one, whose arrow keys go to all in it
+	upright bool // it goes from the top down
+	wide    int  // its buttons with a text, when it is upright
+	most    int  // what the widest of them needs
 }
 
 // edge is the room a popup keeps from the window's edge.
@@ -60,6 +70,9 @@ func (th *Theme) Begin(gtx layout.Context) {
 	l := &th.l
 	l.win, l.press = gtx.Constraints.Max, false
 	l.lists, l.list = l.list, false
+	if gtx.Source.Focus() != l.tabTo {
+		l.tabTo = nil
+	}
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: l, Kinds: pointer.Move | pointer.Press | pointer.Drag | pointer.Release | pointer.Enter})
 		if !ok {

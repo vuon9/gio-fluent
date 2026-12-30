@@ -132,8 +132,12 @@ func (th *Theme) Button(gtx layout.Context, c *widget.Clickable, kind Kind, icon
 
 // button is a Button with a name for screen readers, for one without a label.
 func (th *Theme) button(gtx layout.Context, c *widget.Clickable, kind Kind, icon, label, name string) layout.Dimensions {
-	return th.press(gtx, c, semantic.Button, name, RadiusC, func(gtx layout.Context) layout.Dimensions {
+	r, over := th.barButton(icon, label)
+	return th.press(gtx, c, semantic.Button, name, r, func(gtx layout.Context) layout.Dimensions {
 		bg, fg := th.buttonPaint(gtx, c, kind)
+		if over {
+			return th.iconOver(gtx, icon, label, bg, fg)
+		}
 		if label == "" {
 			return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 18, fg) })
 		}
@@ -231,7 +235,8 @@ func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, 
 // Toggle is a button that stays on: tinted in the accent color while on. For a
 // few of them where any can be on, call Arrows before them.
 func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label string, on bool) layout.Dimensions {
-	return th.press(gtx, c, semantic.Button, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
+	r, over := th.barButton(icon, label)
+	return th.press(gtx, c, semantic.Button, "", r, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		defer th.dim(gtx)()
 		bg, fg := th.Control, th.Fg1
@@ -240,6 +245,9 @@ func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label str
 			bg, fg = th.BrandBg, th.BrandFg
 		case c.Hovered():
 			bg = th.Picked
+		}
+		if over {
+			return th.iconOver(gtx, icon, label, bg, fg)
 		}
 		return box(gtx, ControlHeight, 16, RadiusC, bg, th.iconLabel(icon, 16, th.Label(Body, fg, label), fg))
 	})

@@ -316,7 +316,7 @@ func (g *gallery) buttons() []row {
 			return th.SmallIconToggle(gtx, g.btn(key), "pin", title, false, g.on[key])
 		}
 	}
-	return []row{
+	return append([]row{
 		{name: "Button", states: full}, {name: "With an icon", under: true, states: withIcon}, {name: "Disabled", under: true, states: disabled},
 		{name: "IconButton", states: icon},
 		{name: "SmallButton", states: small},
@@ -327,7 +327,7 @@ func (g *gallery) buttons() []row {
 			func(gtx layout.Context) layout.Dimensions { return th.SmallIconOff(gtx, "copy") },
 		}},
 		{name: "SmallIconToggle", states: []layout.Widget{toggle("toggle off", "Pin"), toggle("toggle on", "Unpin")}},
-	}
+	}, g.toolbars()...)
 }
 
 func (g *gallery) choices() []row {

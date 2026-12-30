@@ -137,9 +137,13 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	if label == "" {
 		name = m.Title
 	}
-	d := th.press(gtx, &m.button, semantic.Button, name, RadiusC, func(gtx layout.Context) layout.Dimensions {
+	r, over := th.barButton(icon, label)
+	d := th.press(gtx, &m.button, semantic.Button, name, r, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
 		bg, fg := th.menuPaint(m, items)
+		if over {
+			return th.iconOver(gtx, icon, label, bg, fg)
+		}
 		var several []string // those picked, for the button to say
 		if m.Field && label == "" {
 			for _, it := range items {
@@ -738,7 +742,8 @@ func (m *Menu) start(gtx layout.Context, th *Theme, at image.Point) {
 	m.closeSubs(0)
 }
 
-// MenuOpen says whether a menu is open, or the list of a field, which takes Esc.
+// MenuOpen says whether a menu is open, or the list of a field or a Search, which
+// takes Esc.
 func (th *Theme) MenuOpen() bool { return th.l.lists || th.l.open != nil && th.l.open.Open }
 
 // closed gives the keys back after m closed.
@@ -1069,9 +1074,12 @@ func (th *Theme) popup(gtx layout.Context, w layout.Widget) layout.Dimensions {
 // Float is a card that floats over the window: w on frosted glass, tinted
 // unless Clear.
 func (th *Theme) Float(gtx layout.Context, tint color.NRGBA, in layout.Inset, w layout.Widget) layout.Dimensions {
+	bar := th.l.bar
+	th.l.bar = barIn{} // what opens from a Toolbar is not in it
 	m := op.Record(gtx.Ops)
 	d := in.Layout(gtx, w)
 	call := m.Stop()
+	th.l.bar = bar
 	th.Frost(gtx, d.Size, RadiusL)
 	Fill(gtx, d.Size, RadiusL, tint)
 	call.Add(gtx.Ops)
