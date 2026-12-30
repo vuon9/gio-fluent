@@ -337,6 +337,12 @@ func (g *gallery) text() []row {
 			th.Text(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Text(rime.Title, th.Fg1, "Title").Layout,
 		}},
 		{name: "Selectable", states: []layout.Widget{wide(420, g.reads(&g.parts.passage, th.Text(rime.Body, th.Fg1, "Drag over this text to select a part of it. Two clicks select a word, and three a line. Cmd-C or Ctrl-C copies it.")))}},
+		{name: "Find", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			if g.btn("find").Clicked(gtx) {
+				g.finder.Open = true
+			}
+			return th.Button(gtx, g.btn("find"), rime.Standard, "search", "Find in this window")
+		}, th.Text(rime.Caption, th.Fg3, "Or press Cmd-F or Ctrl-F on any page").Layout}},
 		{name: "Strong", states: []layout.Widget{
 			th.Strong(rime.Caption, th.Fg1, "Caption").Layout, th.Strong(rime.Body, th.Fg1, "Body").Layout,
 			th.Strong(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Strong(rime.Title, th.Fg1, "Title").Layout,
@@ -798,7 +804,7 @@ func (g *gallery) cards() []row {
 func (g *gallery) sideRows() []row {
 	th := g.th
 	return []row{
-		{name: "SideColumn", states: []layout.Widget{wide(360, th.Text(rime.Body, th.Fg2, "It is the column at the left. Drag the gap beside it, or make the window narrow to fold it away.").Layout)}},
+		{name: "SideColumn", states: []layout.Widget{wide(360, th.Text(rime.Body, th.Fg2, "It is the column at the left. Drag the gap beside it, or close it with the button at the top of this page.").Layout)}},
 		{name: "NavItem", states: []layout.Widget{wide(240, func(gtx layout.Context) layout.Dimensions {
 			names, icons := []string{"Sessions", "Activity", "Settings"}, []string{"chat", "pulse", "settings"}
 			p := g.picked["nav"]

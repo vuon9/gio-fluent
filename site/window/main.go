@@ -177,7 +177,7 @@ func (u *ui) page(gtx layout.Context) layout.Dimensions {
 	th, runs := u.th, u.shown()
 	return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { // while the column is folded, its button is in here
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { // the button of the side column is in here
 				return th.TitleBar(gtx, th.PaneTitle("Runs"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Search(gtx, &u.search)
 				}))

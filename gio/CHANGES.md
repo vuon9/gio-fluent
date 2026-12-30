@@ -27,6 +27,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | `Selectable.SkipTab`: Tab goes past a text that can be selected, which a press still gives the focus | `widget/selectable.go` | Has a test, `TestSelectableSkipTab` |
 | `Clickable.History` has presses with Enter and Space too, so that a tooltip goes when its button is pressed | `widget/button.go` | Has a test, `TestClickableHistory` |
 | `Source.Focus`: which tag has the keys, to give them back later | `io/input/router.go` | Has a test, `TestSourceFocus` |
+| `Source.Bounds`: where the area of any tag is in the window, to scroll to a text that was found | `io/input/router.go` | Has a test, `TestSourceBounds` |
 | `Source.FocusBounds`: where that tag is in the window, to put a popup beside it | `io/input/router.go` | Has a test, `TestSourceFocusBounds` |
 | `Source.StopsIn`: what Tab stops at in an area, and before and after it, for a toolbar that is one stop | `io/input/router.go`, `io/input/key.go` | Has a test, `TestSourceStopsIn` |
 | The steps of a mouse wheel glide (macOS), with `pointer.Event.Steps` and `gesture.Glide`, unless `gesture.Smooth` is off. `List.Glide`, `List.Stop`, and `List.Take` scroll a list the same way from outside | `gesture/glide.go`, `gesture/gesture.go`, `layout/list.go`, `io/pointer/pointer.go`, `app/os_macos.go` | Has a test, `TestScrollSteps`. Set `Steps` on the other systems too |

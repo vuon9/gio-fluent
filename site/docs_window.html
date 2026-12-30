@@ -14,6 +14,7 @@
 		<li><code>th.Backdrop</code>, which paints what is behind the glass.</li>
 		<li>The panes. <a href="/docs/components/#sidecolumn"><code>th.SideColumn</code></a> lays out the column and the page. <a href="/docs/components/#glass"><code>th.Glass</code></a> makes any other pane.</li>
 		<li><a href="/docs/components/#drawer"><code>th.Drawer</code></a>, once for each drawer. One that opens over another comes after it.</li>
+		<li><a href="/docs/components/#find-text"><code>th.Find</code></a>, for the bar that Cmd-F opens. The example app does not have it.</li>
 		<li><a href="/docs/components/#toasts"><code>th.ToastStack</code></a>, for notifications.</li>
 		<li><a href="/docs/components/#dialog"><code>th.Dialog</code></a>, once for each dialog.</li>
 		<li><a href="/docs/components/#palette"><code>th.Palette</code></a>, for the command palette.</li>
@@ -21,8 +22,9 @@
 	</ol>
 	<p>Menus, popovers and tooltips need no place in this list. Lay them out where their button is, and they show over the rest.</p>
 
-	<h2 id="narrow">In a narrow window</h2>
-	<p>A <code>SideColumn</code> folds away when it leaves too little room for the page. <code>Page</code> is that least room. The first <a href="/docs/components/#titlebar"><code>th.TitleBar</code></a> of the page then has a button that opens the column over the page. Set <code>Open</code> to false when something in the column is picked, so that the person sees the page again.</p>
+	<h2 id="narrow">The side column, and a narrow window</h2>
+	<p>The first <a href="/docs/components/#titlebar"><code>th.TitleBar</code></a> of the page has the button of the <code>SideColumn</code>. It closes the column, so that the page has all the room, and opens it again. <code>Closed</code> says which of the two it is. Keep it, and set it at the next start of your app.</p>
+	<p>The column folds away when it leaves too little room for the page. <code>Page</code> is that least room. The button then opens the column over the page. Set <code>Open</code> to false when something in the column is picked, so that the person sees the page again.</p>
 	<p>A drawer with <code>Beside</code> leaves the window usable. <code>Room</code> says how much of the window it takes, so that the page can make place for it. In a narrow window, leave that out, and the drawer lies over the page.</p>
 
 	<h2 id="keys">The keyboard</h2>

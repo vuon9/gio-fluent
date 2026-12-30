@@ -263,6 +263,19 @@ func (s Source) StopsIn(tag event.Tag) Stops {
 	return st
 }
 
+// Bounds is where the area of tag was in the window in the last frame, or the empty
+// rectangle. What is around it may cut it off.
+func (s Source) Bounds(tag event.Tag) image.Rectangle {
+	if s.r == nil {
+		return image.Rectangle{}
+	}
+	h, ok := s.r.handlers[tag]
+	if !ok || h.pointer.areaPlusOne == 0 {
+		return image.Rectangle{}
+	}
+	return s.r.pointer.queue.areas[h.pointer.areaPlusOne-1].bounds()
+}
+
 // FocusBounds is where the focused tag was in the window in the last frame, or
 // the empty rectangle.
 func (s Source) FocusBounds() image.Rectangle {

@@ -17,7 +17,7 @@ func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout
 	paint.FillShape(gtx.Ops, th.Stroke2, clip.Rect{Min: image.Pt(0, h), Max: image.Pt(w, h+gtx.Dp(1))}.Op())
 	in := layout.Inset{Left: SpaceXL, Right: SpaceM}
 	var kids []layout.FlexChild
-	if s := th.l.side; s != nil { // it is the first one beside a folded SideColumn
+	if s := th.l.side; s != nil { // it is the first one beside a SideColumn
 		th.l.side, in.Left = nil, SpaceM
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = image.Point{}

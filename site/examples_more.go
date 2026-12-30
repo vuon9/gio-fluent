@@ -694,7 +694,7 @@ func sideColumn(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		})
 	}, func(gtx layout.Context) layout.Dimensions {
 		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-			return th.TitleBar(gtx, th.PaneTitle(names[openRun])) // the first one has the button of a folded column
+			return th.TitleBar(gtx, th.PaneTitle(names[openRun])) // the first one has the button of the column
 		})
 	})
 }
@@ -1084,3 +1084,35 @@ func oneSize(gtx layout.Context, th *rime.Theme, i int) layout.Dimensions {
 			return th.Button(gtx, &c[3], rime.Primary, "", "Save")
 		})
 }
+
+//doc:find-text
+var finder = rime.Find{Open: true} // Cmd-F or Ctrl-F opens it. The app can too
+var paragraphs = []string{
+	"A pane is glass: what is behind it shows through, blurred. The glass is neutral, and the accent is only for the main button and for what is on.",
+	"How solid the glass is, is a setting of the theme. Text on it stays easy to read, in dark and in light.",
+}
+var reads [2]rime.Selectable // it finds in every Selectable, dialog and alert
+
+func findText(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	d := layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
+			return column(gtx, 56,
+				func(gtx layout.Context) layout.Dimensions { return th.TitleBar(gtx, th.PaneTitle("Guide")) },
+				func(gtx layout.Context) layout.Dimensions {
+					return layout.Inset{Left: rime.SpaceXL, Right: rime.SpaceXL}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						return column(gtx, rime.SpaceM,
+							func(gtx layout.Context) layout.Dimensions {
+								return th.Selectable(gtx, &reads[0], th.Text(rime.Body, th.Fg1, paragraphs[0]))
+							},
+							func(gtx layout.Context) layout.Dimensions {
+								return th.Selectable(gtx, &reads[1], th.Text(rime.Body, th.Fg1, paragraphs[1]))
+							})
+					})
+				})
+		})
+	})
+	th.Find(gtx, &finder) // after what is in the window, and before its dialogs
+	return d
+}
+
+//doc:end

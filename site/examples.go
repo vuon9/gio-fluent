@@ -24,6 +24,7 @@ type example struct {
 	hover     image.Point // where the pointer is, in dp
 	click     bool        // it presses there, to open what opens
 	then      image.Point // where the pointer goes after that
+	types     string      // it types this in what has the keys
 }
 
 // group is the examples about one kind of thing.
@@ -96,6 +97,7 @@ var groups = []group{
 	}},
 	{"content", "Content", []example{
 		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
+		{id: "find-text", title: "Find in the window", names: "Find Theme.Find", size: image.Pt(640, 260), draw: findText, window: true, types: "glass"},
 		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView CodeToken CodeKind", size: image.Pt(640, 212), draw: codeBlock},
 		{id: "messages", title: "Messages", names: "Theme.Message Theme.Step", size: image.Pt(640, 212), draw: messages},
 		{id: "composer", title: "Chat box", names: "Composer Theme.Composer", size: image.Pt(640, 174), draw: composer},
@@ -111,6 +113,7 @@ var finds = []struct{ Name, Part, ID string }{
 	{"Data grid", "Table", "table"},
 	{"Disabled", "gtx.Disabled", "disabled"},
 	{"Dropdown menu", "Menu", "menu"},
+	{"Find in page, Ctrl-F", "Find", "find-text"},
 	{"Graph", "BarChart, LineChart", "bars"},
 	{"Hover card, preview card", "Popover with Preview", "preview"},
 	{"Modal", "Dialog", "dialog"},

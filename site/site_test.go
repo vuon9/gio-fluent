@@ -289,6 +289,9 @@ func TestPictures(t *testing.T) {
 						r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: layout.FPt(e.hover.Mul(scale))})
 					}
 				}
+				if e.types != "" && i == 1 { // over what is there from the other theme
+					r.Queue(key.EditEvent{Range: key.Range{End: 1000}, Text: e.types})
+				}
 				if e.then != (image.Point{}) && i > 0 {
 					over = []event.Event{pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(e.then.Mul(scale))}}
 				}

@@ -6,6 +6,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -21,6 +22,12 @@ import (
 type Selectable struct {
 	widget.Selectable
 	in struct{ _ byte } // the tag of a press on it
+
+	take   bool      // it gets the keys in the next frame
+	all    [][2]int  // where what a Find looks for is, in runes
+	of     [2]string // in what, and what it is
+	found  [][2]int  // those of all that show
+	within []shower  // what it scrolls in, from the outside in
 }
 
 // Selectable lays out l, such as a Text, so that it can be selected.
@@ -36,7 +43,15 @@ func (th *Theme) Selectable(gtx layout.Context, s *Selectable, l material.LabelS
 		s.ClearSelection()
 	}
 	s.SkipTab, l.State = true, &s.Selectable
+	if s.take {
+		s.take = false
+		gtx.Execute(key.FocusCmd{Tag: &s.Selectable})
+	}
+	m := op.Record(gtx.Ops)
 	d := l.Layout(gtx)
+	text := m.Stop()
+	th.marks(gtx, s, l.Text)
+	text.Add(gtx.Ops)
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	semantic.LabelOp(l.Text).Add(gtx.Ops)
