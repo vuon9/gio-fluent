@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"slices"
@@ -27,6 +28,7 @@ import (
 // MenuItem is one row of a menu.
 type MenuItem struct {
 	Icon, Label, Hint string
+	ID                string // what it is in Picked of a Combobox and a Listbox, where two have the same Label
 	Checked, Danger   bool
 	Off               bool       // it cannot be picked now: dim, and the keys go past it
 	Stay              bool       // a pick leaves the menu open, for one of a few with a tick
@@ -41,6 +43,9 @@ type MenuItem struct {
 
 	bare bool // no item of its menu has an icon: no room for one
 }
+
+// id is what it is picked as.
+func (it MenuItem) id() string { return cmp.Or(it.ID, it.Label) }
 
 // Menu is a popup list over everything else, opened by its button. A click
 // outside closes it. Up, Down, Home and End go through its items, and so does

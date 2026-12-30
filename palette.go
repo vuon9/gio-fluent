@@ -37,6 +37,7 @@ type finder struct {
 	rows []widget.Clickable // of all the items
 	at   int                // the picked one of those that can be, or -1
 	ptr  image.Point
+	cols int // how many are in a row, 0 for one
 }
 
 // Show opens it, with nothing typed.
@@ -192,11 +193,11 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 	if p.at >= 0 && p.at < len(can) {
 		picked = can[p.at]
 	}
-	if row := slices.Index(found, picked); picked >= 0 && row >= 0 {
+	rows := inRows(cmds, found, p.cols)
+	if row := slices.IndexFunc(rows, func(r []int) bool { return slices.Contains(r, picked) }); picked >= 0 && row >= 0 {
 		intoView(&p.list.List, row, p.at == 0)
 	}
-	d := th.rowList(gtx, &p.list.List, len(found), thumbLane, func(gtx layout.Context, row int) layout.Dimensions {
-		i := found[row]
+	one := func(gtx layout.Context, i int) layout.Dimensions {
 		if cmds[i].Heading {
 			return th.menuItem(gtx, &p.rows[i], cmds[i], false)
 		}
@@ -210,10 +211,37 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, th.menuRow(&p.rows[i], cmds[i], th.Fg1, func(w layout.Widget) layout.FlexChild { return layout.Flexed(1, w) })...)
 			})
 		})
+	}
+	d := th.rowList(gtx, &p.list.List, len(rows), thumbLane, func(gtx layout.Context, row int) layout.Dimensions {
+		if p.cols <= 1 || cmds[rows[row][0]].Heading {
+			return one(gtx, rows[row][0])
+		}
+		kids := make([]layout.FlexChild, p.cols)
+		for col := range kids {
+			kids[col] = layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				if col >= len(rows[row]) {
+					return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+				}
+				return one(gtx, rows[row][col])
+			})
+		}
+		return layout.Flex{}.Layout(gtx, kids...)
 	})
 	d.Size.X = gtx.Constraints.Max.X
-	th.scrollThumb(gtx, &p.list.List, len(found), d.Size)
+	th.scrollThumb(gtx, &p.list.List, len(rows), d.Size)
 	return d
+}
+
+// inRows puts found in rows of cols, with a Heading in a row of its own.
+func inRows(items []MenuItem, found []int, cols int) (rows [][]int) {
+	for _, i := range found {
+		if last := len(rows) - 1; last >= 0 && len(rows[last]) < cols && !items[i].Heading && !items[rows[last][0]].Heading {
+			rows[last] = append(rows[last], i)
+			continue
+		}
+		rows = append(rows, []int{i})
+	}
+	return rows
 }
 
 // intoView scrolls l to a row that is not all in view. The first one that can be

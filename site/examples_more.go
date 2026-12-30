@@ -540,7 +540,7 @@ func popover(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:autocomplete
 var city = rime.Autocomplete{Field: rime.Field{Label: "Where to", Hint: "Find a city", Icon: "search"},
-	Nothing: "No such city", Clear: true, OnClick: true} // with Fuzzy, "hni" finds Hanoi too
+	Nothing: "No such city", Clear: true, OnClick: true} // with Fuzzy, "hni" finds Hanoi too. Fill, Always and Columns are options too
 var towns = []rime.MenuItem{
 	{Label: "Asia", Heading: true}, {Label: "Hanoi", Hint: "Vietnam"}, {Label: "Osaka", Hint: "Japan"},
 	{Label: "Europe", Heading: true}, {Label: "Hamburg", Hint: "Germany"}, {Label: "Oslo", Hint: "Norway"},
