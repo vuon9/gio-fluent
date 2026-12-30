@@ -86,7 +86,7 @@ func small(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:views
-var files rime.Tabs
+var files rime.Tabs // with Upright they go from the top down
 var file int
 var view, filter [3]widget.Clickable
 var viewOn, filterOn int

@@ -20,7 +20,7 @@ type bars struct {
 
 func newBars() bars {
 	return bars{
-		across:  rime.Toolbar{Title: "Files"},
+		across:  rime.Toolbar{Title: "Files", OffToo: true},
 		named:   rime.Toolbar{Title: "Project"},
 		slim:    rime.Toolbar{Title: "Notes"},
 		right:   rime.Toolbar{Title: "Note"},
@@ -95,6 +95,7 @@ func (g *gallery) toolbars() []row {
 	}
 	return []row{
 		{name: "Toolbar", states: []layout.Widget{card(across)}},
+		{name: "Stops at the ends", under: true, states: []layout.Widget{g.flip("noloop"), th.Text(rime.Caption, th.Fg3, "The arrow keys do not go around, in all of the gallery").Layout}},
 		{name: "With text", under: true, states: []layout.Widget{card(named)}},
 		{name: "A search that opens", under: true, states: []layout.Widget{card(slim)}},
 		{name: "And to the left", under: true, states: []layout.Widget{card(right)}},

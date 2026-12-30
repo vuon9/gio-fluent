@@ -49,7 +49,10 @@ type Theme struct {
 	AmPm     bool         // times are in 12 hours with AM and PM, not in 24
 
 	Waits Waits // how long the pointer rests until something opens
-	Glide bool  // a card that opens in place of another one glides there from it: the titles of controls, popovers under the pointer, and the menus of a Menubar
+	// NoLoop makes the arrow keys stop at the first and the last control of a
+	// Toolbar, a Menubar, a row of tabs or a few to choose from. Else they go around.
+	NoLoop bool
+	Glide  bool // a card that opens in place of another one glides there from it: the titles of controls, popovers under the pointer, and the menus of a Menubar
 
 	// Back is the tag the keys go to when a popup closes, such as the chat
 	// box. With nil they go back to what had them before.

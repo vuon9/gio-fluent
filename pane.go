@@ -45,7 +45,10 @@ type Tab struct {
 // fit scroll sideways, and the picked one scrolls into view.
 type Tabs struct {
 	// Wrap, when set, lays out tab i through it, for a right-click menu.
-	Wrap         func(gtx layout.Context, i int, w layout.Widget) layout.Dimensions
+	Wrap func(gtx layout.Context, i int, w layout.Widget) layout.Dimensions
+	// Upright puts them from the top down, each as wide as the room. At is then of
+	// the pointer's Y.
+	Upright      bool
 	tabs, closes []widget.Clickable
 	off          []bool // those that were Off last frame
 	list         layout.List
@@ -61,6 +64,24 @@ type Tabs struct {
 	first        int         // the first tab shown
 	lifted       bool        // the dragged tab moves along its own row
 	place        int         // where the lifted tab goes: the tab it goes before, as for At
+}
+
+// along is what p is in the way the tabs go, and across in the other.
+func (ts *Tabs) along(p image.Point) int {
+	if ts.Upright {
+		return p.Y
+	}
+	return p.X
+}
+
+func (ts *Tabs) across(p image.Point) int { return p.X + p.Y - ts.along(p) }
+
+// pt is the point at along and across.
+func (ts *Tabs) pt(along, across int) image.Point {
+	if ts.Upright {
+		return image.Pt(across, along)
+	}
+	return image.Pt(along, across)
 }
 
 // Lifted says a tab is being dragged along its own row: it follows the
@@ -82,13 +103,13 @@ func (ts *Tabs) lift(th *Theme, h, width int) (x int, shift []int) {
 	held := ts.held - 1
 	rel := th.l.ptr.Sub(ts.org)
 	pi := held - ts.first
-	ts.lifted = ts.dragging && held >= 0 && pi >= 0 && 2*pi+1 < len(ts.xs) && rel.Y > -h/2 && rel.Y < h
+	ts.lifted = ts.dragging && held >= 0 && pi >= 0 && 2*pi+1 < len(ts.xs) && ts.across(rel) > -h/2 && ts.across(rel) < h
 	if !ts.lifted {
 		return 0, nil
 	}
 	x0, x1 := ts.xs[2*pi], ts.xs[2*pi+1]
 	w := x1 - x0
-	x = min(max(x0+th.l.ptr.X-ts.from.X, 0), max(width-w, 0))
+	x = min(max(x0+ts.along(th.l.ptr.Sub(ts.from)), 0), max(width-w, 0))
 	edge := x // its place among the others: the tabs whose middle its leading edge passed
 	if x > x0 {
 		edge = x + w
@@ -150,7 +171,7 @@ func (ts *Tabs) Drag(gtx layout.Context, th *Theme) (int, bool) {
 // At is the tab under x in the window, -1 for none, len(tabs) past the
 // last one.
 func (ts *Tabs) At(x int) int {
-	x -= ts.org.X
+	x -= ts.along(ts.org)
 	for i := 0; i+1 < len(ts.xs); i += 2 {
 		if x < ts.xs[i+1] {
 			return ts.first + i/2
@@ -229,11 +250,17 @@ func (th *Theme) TabRow(gtx layout.Context, ts *Tabs, tabs []Tab, picked int) la
 	}
 	th.tabKeys(gtx, ts, picked)
 	th.tabRevealNew(ts, picked)
-	ts.list.Alignment = layout.Middle
+	ts.list.Alignment, ts.list.Axis = layout.Middle, layout.Horizontal
+	if ts.Upright {
+		ts.list.Axis = layout.Vertical
+		bar := th.l.bar
+		th.l.bar.upright = true // the titles do not cover the next tab
+		defer func() { th.l.bar = bar }()
+	}
 	gtx.Constraints.Min = image.Point{}
 	th.tabHear(gtx, ts)
 	ws := make([]int, len(tabs))
-	liftX, shift := ts.lift(th, gtx.Constraints.Max.Y, gtx.Constraints.Max.X)
+	liftX, shift := ts.lift(th, ts.across(gtx.Constraints.Max), ts.along(gtx.Constraints.Max))
 	var lifted op.CallOp // the dragged tab, drawn over the others
 	m := op.Record(gtx.Ops)
 	d := ts.list.Layout(gtx, len(tabs), func(gtx layout.Context, i int) layout.Dimensions {
@@ -294,14 +321,14 @@ func (th *Theme) tabHear(gtx layout.Context, ts *Tabs) {
 
 func (th *Theme) tabSlot(gtx layout.Context, ts *Tabs, tabs []Tab, picked, i int, shift, ws []int, lifted *op.CallOp) layout.Dimensions {
 	w := func(gtx layout.Context) layout.Dimensions {
-		return th.tab(gtx, &ts.tabs[i], &ts.closes[i], tabs[i], i == picked)
+		return th.tab(gtx, &ts.tabs[i], &ts.closes[i], tabs[i], i == picked, ts.Upright)
 	}
 	up := ts.lifted && i == ts.held-1
 	var lm op.MacroOp
 	if up {
 		lm = op.Record(gtx.Ops)
 	} else if k := i - ts.first; k >= 0 && k < len(shift) {
-		defer op.Offset(image.Pt(shift[k], 0)).Push(gtx.Ops).Pop()
+		defer op.Offset(ts.pt(shift[k], 0)).Push(gtx.Ops).Pop()
 	}
 	var d layout.Dimensions
 	if ts.Wrap != nil {
@@ -312,7 +339,7 @@ func (th *Theme) tabSlot(gtx layout.Context, ts *Tabs, tabs []Tab, picked, i int
 	if up {
 		*lifted = lm.Stop()
 	}
-	ws[i] = d.Size.X
+	ws[i] = ts.along(d.Size)
 	return d
 }
 
@@ -322,8 +349,8 @@ func (th *Theme) tabPlaces(ts *Tabs, tabs []Tab, ws []int, d layout.Dimensions) 
 	for i := ts.list.Position.First; i < len(tabs) && i < ts.list.Position.First+ts.list.Position.Count; i++ {
 		ts.xs, x = append(ts.xs, x, x+ws[i]), x+ws[i]
 	}
-	if d.Size.X != ts.room { // a row that got shorter may cut the picked tab
-		ts.room, ts.reveal = d.Size.X, true
+	if room := ts.along(d.Size); room != ts.room { // a row that got shorter may cut the picked tab
+		ts.room, ts.reveal = room, true
 	}
 }
 
@@ -335,10 +362,10 @@ func (th *Theme) tabShowPicked(gtx layout.Context, ts *Tabs, picked int, d layou
 	switch {
 	case pi < 0 || 2*pi+1 >= len(ts.xs): // out of the row
 		ts.list.ScrollTo(picked)
-	case ts.xs[2*pi] < 0 && ts.xs[2*pi+1] < d.Size.X: // and all of it, not cut at the start
+	case ts.xs[2*pi] < 0 && ts.xs[2*pi+1] < ts.along(d.Size): // and all of it, not cut at the start
 		ts.list.ScrollTo(picked)
-	case ts.xs[2*pi+1] > d.Size.X: // nor at the end
-		ts.list.Position.Offset += ts.xs[2*pi+1] - d.Size.X
+	case ts.xs[2*pi+1] > ts.along(d.Size): // nor at the end
+		ts.list.Position.Offset += ts.xs[2*pi+1] - ts.along(d.Size)
 	default:
 		ts.reveal = false
 		return
@@ -351,18 +378,22 @@ func (th *Theme) tabLiftDraw(gtx layout.Context, ts *Tabs, liftX int, d layout.D
 	if !ts.lifted || pi < 0 || 2*pi >= len(ts.xs) {
 		return
 	}
-	defer op.Offset(image.Pt(liftX, 0)).Push(gtx.Ops).Pop()
-	size := image.Pt(ts.xs[2*pi+1]-ts.xs[2*pi]-gtx.Dp(SpaceXXS), d.Size.Y) // a solid pill under it, so it covers the tabs it passes
+	defer op.Offset(ts.pt(liftX, 0)).Push(gtx.Ops).Pop()
+	size := ts.pt(ts.xs[2*pi+1]-ts.xs[2*pi]-gtx.Dp(SpaceXXS), ts.across(d.Size)) // a solid pill under it, so it covers the tabs it passes
 	Fill(gtx, size, RadiusC, th.Bg4)
 	lifted.Add(gtx.Ops)
 }
 
-func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool) layout.Dimensions {
+func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked, upright bool) layout.Dimensions {
 	if t.Off {
 		gtx = gtx.Disabled()
 	}
 	defer th.dim(gtx)()
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tabWidest))
+	if upright {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	} else {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tabWidest))
+	}
 	d := th.press(gtx, c, semantic.Button, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(picked).Add(gtx.Ops)
 		bg, fg := transparent, th.Fg2
@@ -376,7 +407,7 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 		if t.Close {
 			in.Right = SpaceSNudge
 		}
-		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{}, tall(SmallHeight, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) }))
+		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{}, tall(SmallHeight, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, upright, fg) }))
 	})
 	if t.Title != "" {
 		if t.Card {
@@ -384,21 +415,29 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 		}
 		th.TipFor(gtx, c, d, t.Title, false)
 	}
-	d.Size.X += gtx.Dp(SpaceXXS)
+	if upright {
+		d.Size.Y += gtx.Dp(SpaceXXS)
+	} else {
+		d.Size.X += gtx.Dp(SpaceXXS)
+	}
 	return d
 }
 
-func (th *Theme) tabFace(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool, fg color.NRGBA) layout.Dimensions {
+func (th *Theme) tabFace(gtx layout.Context, c, x *widget.Clickable, t Tab, picked, upright bool, fg color.NRGBA) layout.Dimensions {
+	label := layout.Rigid
+	if upright { // what comes after it is at the end
+		label = func(w layout.Widget) layout.FlexChild { return layout.Flexed(1, w) }
+	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		label(func(gtx layout.Context) layout.Dimensions {
 			l := th.Label(List, fg, t.Label) // as strong when not picked: the tabs after it stay in place
 			if t.Italic {
 				l.Font.Style = font.Italic
 			}
-			if t.Close { // what the X leaves
+			if t.Close && !upright { // what the X leaves
 				gtx.Constraints.Max.X -= gtx.Dp(icon16 + SpaceXS)
 			}
-			if t.Bad > 0 {
+			if t.Bad > 0 && !upright {
 				gtx.Constraints.Max.X -= gtx.Dp(icon16 + SpaceXS)
 			}
 			return l.Layout(gtx)
@@ -534,6 +573,43 @@ func (th *Theme) ConfirmChoices(gtx layout.Context, question string, actions []s
 func mix(a, b color.NRGBA, alpha uint8) color.NRGBA {
 	f := func(x, y uint8) uint8 { return uint8((int(x)*(255-int(alpha)) + int(y)*int(alpha)) / 255) }
 	return color.NRGBA{R: f(a.R, b.R), G: f(a.G, b.G), B: f(a.B, b.B), A: 0xff}
+}
+
+// SegmentedUpright is a Segmented from the top down, as wide as its longest label.
+// The titles in tips are at the right.
+func (th *Theme) SegmentedUpright(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
+	r := min(RadiusC, ControlHeight/2) // as round as its first choice, and no oval
+	if th.l.fixed && len(bs) > 0 {
+		bs[0].SkipTab = false
+		return th.asFixed(gtx, bs[0], r, func(gtx layout.Context) layout.Dimensions { return th.SegmentedUpright(gtx, bs, labels, tips, picked) })
+	}
+	defer th.dim(gtx)()
+	th.Arrows(gtx, bs, picked, picked >= 0)
+	wide := 0
+	for _, l := range labels {
+		wide = max(wide, widthOf(wideOf(gtx), th.Label(List, th.Fg1, l).Layout)+gtx.Dp(2*SpaceM))
+	}
+	wide = min(wide, gtx.Constraints.Max.X-gtx.Dp(2*SpaceXXS))
+	bar := th.l.bar
+	th.l.bar.upright = true
+	defer func() { th.l.bar = bar }()
+	kids := make([]layout.FlexChild, len(bs))
+	for i, b := range bs {
+		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = wide
+			d := th.segment(gtx, b, labels[i], i == picked, false)
+			if i < len(tips) {
+				th.TipFor(gtx, b, d, tips[i], false)
+			}
+			return d
+		})
+	}
+	gtx.Constraints.Min = image.Point{}
+	return th.shell(gtx, th.Control, func(bg color.NRGBA) layout.Dimensions {
+		return Panel(gtx, bg, transparent, r, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+		})
+	})
 }
 
 // SegmentedFill is a Segmented whose choices share the width given, for a

@@ -92,7 +92,7 @@ func (b *Menubar) goOn(gtx layout.Context, th *Theme, all []MenubarMenu) {
 	to, keys := from, was.step != 0
 	at := was.org.Sub(b.start(gtx, from)) // the bar's place in the window
 	if keys {
-		to = (from + was.step + len(all)) % len(all)
+		to = th.step(from, was.step, len(all))
 		was.step = 0
 	} else if moved || !b.aimed.IsZero() { // else it only rests there, while the keys go on
 		for i := range all {

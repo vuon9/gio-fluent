@@ -26,6 +26,7 @@ import (
 type Toolbar struct {
 	Title   string // what it is for, for screen readers
 	Upright bool   // from the top down, with Up and Down. A button has its text under its icon there
+	OffToo  bool   // the arrow keys go to disabled buttons and menus too, so that their titles can be read
 
 	last event.Tag // the one that had the keys last
 	at   int       // its place, for one that was there instead of it, such as the icon of a Search
@@ -39,13 +40,13 @@ func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) la
 	st := gtx.Source.StopsIn(t)
 	if gtx.Enabled() {
 		t.enter(gtx, th, st)
-		t.leaveField(gtx, st)
+		t.leaveField(gtx, th, st)
 	}
 	was := th.l.bar
 	var d layout.Dimensions
 	var call op.CallOp
 	for range 2 { // again when its widest button is another
-		th.l.bar = barIn{on: true, upright: t.Upright, wide: t.wide}
+		th.l.bar = barIn{on: true, upright: t.Upright, wide: t.wide, offToo: t.OffToo && gtx.Enabled(), source: gtx.Source}
 		m := op.Record(gtx.Ops)
 		d = t.layout(gtx, th, ws)
 		call = m.Stop()
@@ -145,7 +146,7 @@ func (t *Toolbar) enter(gtx layout.Context, th *Theme, st input.Stops) {
 
 // leaveField takes the arrow keys at the ends of a field's text, before the
 // field does.
-func (t *Toolbar) leaveField(gtx layout.Context, st input.Stops) {
+func (t *Toolbar) leaveField(gtx layout.Context, th *Theme, st input.Stops) {
 	for {
 		ed, ok := gtx.Source.Focus().(*widget.Editor)
 		at := -1
@@ -175,14 +176,13 @@ func (t *Toolbar) leaveField(gtx layout.Context, st input.Stops) {
 			if e.Name == key.NameLeftArrow {
 				by = -1
 			}
-			t.to(gtx, st, at+by)
+			t.to(gtx, st, th.step(at, by, len(st.In)))
 		}
 	}
 }
 
 func (t *Toolbar) to(gtx layout.Context, st input.Stops, at int) {
-	n := len(st.In)
-	t.last = st.In[(at+n)%n]
+	t.last = st.In[at]
 	gtx.Execute(key.FocusCmd{Tag: t.last})
 	gtx.Execute(op.InvalidateCmd{})
 }
@@ -211,9 +211,9 @@ func (t *Toolbar) keys(gtx layout.Context, th *Theme, st input.Stops) {
 		}
 		switch e.Name {
 		case back:
-			t.to(gtx, st, at-1)
+			t.to(gtx, st, th.step(at, -1, len(st.In)))
 		case on:
-			t.to(gtx, st, at+1)
+			t.to(gtx, st, th.step(at, 1, len(st.In)))
 		case key.NameHome:
 			t.to(gtx, st, 0)
 		case key.NameEnd:
