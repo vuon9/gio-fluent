@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"fmt"
 	"strings"
 
 	"gioui.org/io/key"
@@ -92,8 +93,12 @@ func (f *Field) problem() string {
 			return s
 		}
 	}
-	if f.Required && strings.TrimSpace(f.said()) == "" {
+	n := len(strings.TrimSpace(f.said()))
+	if f.Required && n == 0 {
 		return "Fill this in."
+	}
+	if n > 0 && n < f.whole {
+		return fmt.Sprintf("Enter all %d characters.", f.whole)
 	}
 	return ""
 }
