@@ -133,14 +133,9 @@ func onCreate(view, controller C.CFTypeRef) {
 	w.loop = newEventLoop(w.w, w.wakeup)
 	w.w.SetDriver(w)
 	mainWindow.windows <- struct{}{}
-	dl, err := newDisplayLink(func() {
+	w.displayLink = newDisplayLink(func() {
 		w.draw(false)
 	})
-	if err != nil {
-		w.w.ProcessEvent(DestroyEvent{Err: err})
-		return
-	}
-	w.displayLink = dl
 	C.gio_viewSetHandle(view, C.uintptr_t(cgo.NewHandle(w)))
 	w.Configure(wopts.options)
 	w.ProcessEvent(UIKitViewEvent{ViewController: uintptr(controller)})

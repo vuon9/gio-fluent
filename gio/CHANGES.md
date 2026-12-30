@@ -17,6 +17,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Change | Where | Before you send it |
 |---|---|---|
 | `app.FirstClick`: the click that brings a window to the front also presses what is under it (macOS) | `app/os.go`, `app/window.go`, `app/os_macos.go`, `app/os_macos.m` | Ready to split out |
+| A window that opens while no display is on, such as with the screen locked, does not crash, and animates once there is one (macOS) | `app/os_darwin.go`, `app/os_macos.go`, `app/os_macos.m`, `app/os_ios.go` | Has a test, `TestDisplayLinkLater` |
 | Up to 120 Hz on ProMotion screens | `app/metal_darwin.go`, `app/metal_macos.go`, `app/os_macos.m` | Check a live resize, on a 60 Hz screen too |
 | Tabs in a hidden title bar drag without moving the window (`mouseDownCanMoveWindow`) | `app/os_macos.m` | Ready to split out |
 | A tab character is four spaces wide | `widget/text.go` | Has a test, `widget/tab_test.go` |

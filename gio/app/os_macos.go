@@ -1089,7 +1089,7 @@ func (w *window) init(customRenderer bool) error {
 	}
 	scale := float32(C.getViewBackingScale(view))
 	w.scale = scale
-	dl, err := newDisplayLink(func() {
+	w.displayLink = newDisplayLink(func() {
 		select {
 		case w.redraw <- struct{}{}:
 		default:
@@ -1099,11 +1099,6 @@ func (w *window) init(customRenderer bool) error {
 			C.setNeedsDisplay(w.view)
 		})
 	})
-	w.displayLink = dl
-	if err != nil {
-		C.CFRelease(view)
-		return err
-	}
 	C.gio_viewSetHandle(view, C.uintptr_t(cgo.NewHandle(w)))
 	w.view = view
 	return nil
