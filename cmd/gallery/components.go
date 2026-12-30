@@ -77,9 +77,11 @@ func newParts() parts {
 }
 
 // row is one line of the page: a control's name, as in the code, and the
-// control in its states. With no states it is a heading.
+// control in its states. With no states it is a heading. One that is under a
+// control shows another way to use it, and its name says that in plain words.
 type row struct {
 	name   string
+	under  bool
 	states []layout.Widget
 	line   layout.Alignment // of the states, in the middle unless set
 }
@@ -94,15 +96,22 @@ func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
 	if r.states == nil {
 		return layout.Inset{Top: 28, Bottom: 6}.Layout(gtx, th.Strong(rime.Subtitle, th.Fg1, r.name).Layout)
 	}
-	return layout.Inset{Top: 9, Bottom: 9}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	in, name := layout.Inset{Top: 16, Bottom: 6}, th.Strong(rime.List, th.Fg1, r.name).Layout
+	if r.under {
+		in.Top = 6
+		name = func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: 24}.Layout(gtx, th.Line(rime.Caption, th.Fg3, r.name).Layout)
+		}
+	}
+	return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		line := r.line
 		if line == layout.Start {
 			line = layout.Middle
 		}
 		return layout.Flex{Alignment: line}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(140), gtx.Dp(140)
-				return th.Line(rime.List, th.Fg3, r.name).Layout(gtx)
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(164), gtx.Dp(164)
+				return name(gtx)
 			}),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min = image.Point{}
@@ -123,7 +132,7 @@ func (g *gallery) sheet(name, icon string, rows func() []row) page {
 			return g.scrolled(gtx, g.list(name), 780, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
 				in := layout.Inset{}
 				if i == 0 {
-					in.Top = 15
+					in.Top = 8
 				}
 				return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return g.row(gtx, rows[i]) })
 			})
@@ -156,18 +165,15 @@ func (g *gallery) corners(gtx layout.Context) layout.Dimensions {
 func (g *gallery) fields() []row {
 	th, p := g.th, &g.parts
 	field := func(f *rime.Field) layout.Widget {
-		return func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Max.X = gtx.Dp(260)
-			return th.Field(gtx, f)
-		}
+		return wide(260, func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, f) })
 	}
 	return []row{
-		{name: "Field", states: []layout.Widget{field(&p.field), field(&p.bad)}, line: layout.Baseline},
-		{name: "Field, Lines", states: []layout.Widget{field(&p.many)}},
-		{name: "Field, Mono", states: []layout.Widget{field(&p.mono)}},
-		{name: "Field, MaxLines", states: []layout.Widget{field(&p.grow)}},
-		{name: "Field, Small", states: []layout.Widget{field(&p.small)}},
-		{name: "Field, disabled", states: []layout.Widget{off(field(&p.off))}},
+		{name: "Field", states: []layout.Widget{wide(200, field(&p.field)), wide(200, field(&p.bad))}, line: layout.Baseline},
+		{name: "Small, for slim bars", under: true, states: []layout.Widget{field(&p.small)}},
+		{name: "More lines", under: true, states: []layout.Widget{field(&p.many)}},
+		{name: "Grows as you type", under: true, states: []layout.Widget{field(&p.grow)}},
+		{name: "For code", under: true, states: []layout.Widget{field(&p.mono)}},
+		{name: "Disabled", under: true, states: []layout.Widget{off(field(&p.off))}},
 	}
 }
 
@@ -262,7 +268,7 @@ func (g *gallery) buttons() []row {
 		}
 	}
 	return []row{
-		{name: "Button", states: full}, {name: "Button, icon", states: withIcon}, {name: "Button, disabled", states: disabled},
+		{name: "Button", states: full}, {name: "With an icon", under: true, states: withIcon}, {name: "Disabled", under: true, states: disabled},
 		{name: "IconButton", states: icon},
 		{name: "SmallButton", states: small},
 		{name: "SmallIconButton", states: []layout.Widget{
@@ -476,13 +482,14 @@ func (g *gallery) menuRows() []row {
 	noField := g.menu("no field")
 	noField.Field = true
 	return []row{
-		{name: "Menu, Field", states: []layout.Widget{size(g.menu("size")), size(field), off(size(noField))}},
-		{name: "Menu, Hint", states: []layout.Widget{hint}},
-		{name: "Menu, several", states: []layout.Widget{days("wide", 360, nil)}},
-		{name: "Menu, less room", states: []layout.Widget{days("medium", 220, nil), days("narrow", 130, nil)}},
-		{name: "Menu, own text", states: []layout.Widget{days("count", 220, count), days("long", 160, long)}},
-		{name: "Menu, Stay", states: []layout.Widget{show}},
-		{name: "Menu, Hover", states: []layout.Widget{hover}},
+		{name: "Menu", states: []layout.Widget{size(g.menu("size"))}},
+		{name: "Ticks that stay", under: true, states: []layout.Widget{show}},
+		{name: "Opens on hover", under: true, states: []layout.Widget{hover}},
+		{name: "Menu, Field", states: []layout.Widget{size(field), off(size(noField))}},
+		{name: "With a hint", under: true, states: []layout.Widget{hint}},
+		{name: "Several picks", under: true, states: []layout.Widget{days("wide", 360, nil)}},
+		{name: "With less room", under: true, states: []layout.Widget{days("medium", 220, nil), days("narrow", 130, nil)}},
+		{name: "The app's own text", under: true, states: []layout.Widget{days("count", 220, count), days("long", 160, long)}},
 		{name: "IconMenu", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.IconMenu(gtx, more, "more_horizontal", false, menuItems)
 			return d
@@ -581,7 +588,7 @@ func (g *gallery) sideRows() []row {
 					return layout.Inset{Left: 26}.Layout(gtx, th.Text(rime.Body, th.Fg2, "What the section holds").Layout)
 				}))
 		})}},
-		{name: "Section, disabled", states: []layout.Widget{wide(300, off(func(gtx layout.Context) layout.Dimensions {
+		{name: "Disabled", under: true, states: []layout.Widget{wide(300, off(func(gtx layout.Context) layout.Dimensions {
 			return th.Section(gtx, g.btn("no section"), "Details", true)
 		}))}},
 	}
@@ -589,17 +596,21 @@ func (g *gallery) sideRows() []row {
 
 func (g *gallery) listRows() []row {
 	th := g.th
+	group := func(key, about, folder string) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return th.Group(gtx, "Backups",
+				th.Setting("Back up each night", about, g.flip(key+"backup")),
+				th.Item(rime.Item{Icon: "folder", Name: "Folder", Ends: []layout.Widget{th.Status(rime.Quiet, folder)}, Click: g.btn(key + "folder")}))
+		}
+	}
 	return []row{
 		{name: "ListItem", states: []layout.Widget{wide(340, g.listItems)}},
 		{name: "Tree", states: []layout.Widget{wide(340, func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.Tree(gtx, &g.parts.tree)
 			return d
 		})}},
-		{name: "Group, disabled", states: []layout.Widget{wide(400, off(func(gtx layout.Context) layout.Dimensions {
-			return th.Group(gtx, "Backups",
-				th.Setting("Back up each night", "Pick a folder first", g.flip("no backup")),
-				th.Item(rime.Item{Icon: "folder", Name: "Folder", Ends: []layout.Widget{th.Status(rime.Quiet, "None")}, Click: g.btn("no folder")}))
-		}))}},
+		{name: "Group", states: []layout.Widget{wide(400, group("", "Not since Monday", "Documents"))}},
+		{name: "Disabled", under: true, states: []layout.Widget{wide(400, off(group("no ", "Pick a folder first", "None")))}},
 		{name: "Confirm", states: []layout.Widget{wide(480, func(gtx layout.Context) layout.Dimensions {
 			return th.Confirm(gtx, "Remove this session?", "Remove", g.btn("yes"), g.btn("no"))
 		})}},
