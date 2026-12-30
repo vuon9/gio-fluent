@@ -1,0 +1,40 @@
+{{define "window"}}	<p>A list of runs, with views in a side column, a search, and a drawer with the details. It has most of what a desktop app needs, so it is a good start for yours.</p>
+	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/window-light.webp"><img src="/pictures/window-dark.webp" width="1100" height="560" alt="A window with a side column, a table of runs, and a drawer with the details of one"></picture>
+	<p>To try it, save the code as <code>main.go</code> in <a href="/docs/#add">an app that has rime</a>, then run <code>go mod tidy</code> and <code>go run .</code></p>
+	<details><summary>All of the code</summary><pre><code>{{code .Whole}}</code></pre></details>
+
+	<h2 id="frame">First take what happened, then draw</h2>
+	<p>A frame has two halves here. <code>update</code> takes the clicks and the keys, and changes what the app keeps. <code>layout</code> then draws all of it. This way the whole window shows the same state.</p>
+	<p>Some answers come only while the window is drawn, such as that of a dialog. What is under the dialog was drawn before that, so ask for another frame with <code>gtx.Execute(op.InvalidateCmd{})</code>.</p>
+
+	<h2 id="order">What lies over what</h2>
+	<p>Lay out the parts of a window in this order. What comes later lies over what came before.</p>
+	<ol>
+		<li><code>th.Begin</code>, with the <code>gtx</code> of the whole window.</li>
+		<li><code>th.Backdrop</code>, which paints what is behind the glass.</li>
+		<li>The panes. <a href="/docs/components/#sidecolumn"><code>th.SideColumn</code></a> lays out the column and the page. <a href="/docs/components/#glass"><code>th.Glass</code></a> makes any other pane.</li>
+		<li><a href="/docs/components/#drawer"><code>th.Drawer</code></a>, once for each drawer. One that opens over another comes after it.</li>
+		<li><a href="/docs/components/#find-text"><code>th.Find</code></a>, for the bar that Cmd-F opens. The example app does not have it.</li>
+		<li><a href="/docs/components/#toasts"><code>th.ToastStack</code></a>, for notifications.</li>
+		<li><a href="/docs/components/#dialog"><code>th.Dialog</code></a>, once for each dialog.</li>
+		<li><a href="/docs/components/#palette"><code>th.Palette</code></a>, for the command palette.</li>
+		<li><code>th.End</code>.</li>
+	</ol>
+	<p>Menus, popovers and tooltips need no place in this list. Lay them out where their button is, and they show over the rest.</p>
+
+	<h2 id="narrow">The side column, and a narrow window</h2>
+	<p>The first <a href="/docs/components/#titlebar"><code>th.TitleBar</code></a> of the page has the button of the <code>SideColumn</code>. It closes the column, so that the page has all the room, and opens it again. <code>Closed</code> says which of the two it is. Keep it, and set it at the next start of your app.</p>
+	<p>The column folds away when it leaves too little room for the page. <code>Page</code> is that least room. The button then opens the column over the page. Set <code>Open</code> to false when something in the column is picked, so that the person sees the page again.</p>
+	<p>A drawer with <code>Beside</code> leaves the window usable. <code>Room</code> says how much of the window it takes, so that the page can make place for it. In a narrow window, leave that out, and the drawer lies over the page.</p>
+
+	<h2 id="keys">The keyboard</h2>
+	<p>The controls work with the keyboard by themselves: Tab goes from one to the next, and Enter or Space presses one. These are for your app to add:</p>
+	<ul>
+		<li><b>A shortcut</b> is a <code>key.Filter</code> of Gio, as for the command palette in <code>update</code>. <code>key.ModShortcut</code> is Cmd on macOS and Ctrl elsewhere.</li>
+		<li><b><code>th.Arrows</code></b> makes a few buttons one stop for Tab, with the arrow keys between them. Call it before radio buttons and the rows of a side column. A toolbar, tabs and a segmented switch do it themselves.</li>
+		<li><b><code>th.NoLoop</code></b> makes the arrow keys stop at the first and the last one. Else they go around.</li>
+		<li><b><code>Focus</code></b> of a dialog, a drawer or a popover says what has the keys when it opens, such as the first field in it.</li>
+		<li><b><code>F10</code></b> of a <a href="/docs/components/#menubar"><code>Menubar</code></a> lets the key F10 go to the menus.</li>
+	</ul>
+	<p>When a menu, a popover or a dialog closes, the keys go back to what had them before. F6 goes to the newest notification, and back.</p>
+{{end}}

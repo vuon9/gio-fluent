@@ -11,7 +11,7 @@ Run these before you finish:
 ```bash
 gofmt -l *.go cmd site internal                 # must print nothing
 go vet . ./cmd/... ./site/... ./internal/...
-go test . ./cmd/... ./site ./internal/...
+go test . ./cmd/... ./site/... ./internal/...
 GOOS=js GOARCH=wasm go vet ./cmd/gallery        # the web page
 (cd gio && go test ./text ./app ./gpu/headless ./widget/material)   # after a change in gio/
 ```
@@ -66,7 +66,8 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **The app keeps the state.** A part is a struct the app holds and a method on `Theme` that lays it out, as `Dialog` and `th.Dialog`.
 - **Anything you press goes through `th.press`**, for its name to a screen reader and its focus ring. It works with the keyboard.
 - **Put it in the gallery**, in all its states, and in the README's list when it is new.
-- **Its comment is its docs.** The components page of the docs takes its words from the comments in the code, and lists every method of `Theme` by itself. Say what the part is for, so it reads well there. For a part that needs a picture and code, add an example in `site/examples_more.go`, and put it in one of the `groups` in `site/examples.go`.
+- **Its comment is its docs.** The components page of the docs takes its words from the comments in the code: on a part, on each of its options, and on its methods. Say what the part is for, and say behind each field what it does, so it reads well there. What no example shows is listed at the end by itself. For a part that needs a picture and code, add an example in `site/examples_more.go`, and put it in one of the `groups` in `site/examples.go`. If people know it by another name, add that to `finds` there.
+- **Two pages of the docs are written by hand.** `site/docs_look.html` is about colors, sizes and motion. `site/docs_window.html` is about how a window goes together, and its code is `site/window`, which you can run. Change them with what they are about.
 - **Run `site/pictures.sh` when the look changes.** It draws every picture of the site again.
 - **A renamed or removed name breaks the apps.** Say so in the commit, with what to use instead.
 - **No app's names here.** Examples use made-up data.

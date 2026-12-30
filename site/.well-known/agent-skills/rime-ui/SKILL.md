@@ -8,13 +8,15 @@ description: Add rime, UI components on frosted glass for desktop apps written i
 ## Read first
 
 - How to add it, a first window, and how a frame works: https://rimeui.dev/docs/index.md
-- Every component, with its code: https://rimeui.dev/docs/components/index.md
+- A whole window to start from, and the order its parts are laid out in: https://rimeui.dev/docs/window/index.md
+- Every component, with its code and all its options: https://rimeui.dev/docs/components/index.md
+- Colors, corners, sizes and motion: https://rimeui.dev/docs/look/index.md
 - Whole pages, with links to their code: https://rimeui.dev/docs/examples/index.md
 
 ## Steps
 
 1. If `go.mod` does not have rime yet, follow "Add it to an app" in the first link.
-2. Find the component that fits, and start from its code.
+2. Find the component that fits, and start from its code. The components page lists the names other sets use, such as select, modal or sidebar, and what each is here.
 3. Look names up with `go doc github.com/vuon9/rime`, such as `go doc github.com/vuon9/rime Theme.Button`. Do not guess them.
 4. Build the app, run it, and look at the window in dark and in light.
 

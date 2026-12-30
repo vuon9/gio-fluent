@@ -1,0 +1,217 @@
+// Command window is the whole window of the docs.
+package main
+
+import (
+	"image/color"
+	"log"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"gioui.org/app"
+	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/text"
+	"gioui.org/widget"
+
+	"github.com/vuon9/rime"
+)
+
+func main() {
+	go func() {
+		w := new(app.Window)
+		w.Option(app.Title("Runs"), app.Size(1100, 700), app.MinSize(420, 400))
+		u, ops := newUI(rime.NewShaper(), true), new(op.Ops)
+		for {
+			switch e := w.Event().(type) {
+			case app.DestroyEvent:
+				if e.Err != nil {
+					log.Fatal(e.Err)
+				}
+				os.Exit(0)
+			case app.FrameEvent:
+				gtx := app.NewContext(ops, e)
+				u.update(gtx)
+				u.layout(gtx)
+				e.Frame(ops)
+			}
+		}
+	}()
+	app.Main()
+}
+
+type run struct {
+	task, took string
+	failed     bool
+}
+
+// ui is all that the window keeps from one frame to the next.
+type ui struct {
+	th   *rime.Theme
+	runs []run
+	open string // the task of the run in the drawer
+
+	column rime.SideColumn
+	places [2]widget.Clickable
+	place  int // 1 for only the failed runs
+
+	search  rime.Search
+	table   rime.Table
+	details rime.Drawer
+	remove  widget.Clickable
+	sure    rime.Dialog
+	toasts  rime.Toasts
+	palette rime.Palette
+}
+
+var columns = []rime.Column{{Title: "Task"}, {Title: "State", Width: 120}, {Title: "Time", Width: 90, End: true}}
+
+func newUI(shaper *text.Shaper, dark bool) *ui {
+	th := rime.New(dark, shaper, rime.NewAccent(color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, dark))
+	th.SetRoom(rime.RoomSky)
+	return &ui{
+		th:      th,
+		runs:    []run{{"Fix the sign-in test", "4:12", false}, {"Write release notes", "1:35", false}, {"Check the links", "0:48", true}, {"Sort the list", "2:22", false}, {"Draw the icons again", "6:03", false}, {"Update the packages", "3:10", true}},
+		column:  rime.SideColumn{Title: "Views"},
+		details: rime.Drawer{Title: "Details", Beside: true, Size: 280},
+		palette: rime.Palette{Hint: "What do you want to do?"},
+	}
+}
+
+// shown are the runs in the table.
+func (u *ui) shown() []run {
+	var out []run
+	for _, r := range u.runs {
+		if (u.place == 0 || r.failed) && strings.Contains(strings.ToLower(r.task), strings.ToLower(u.search.Text())) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// update takes what was clicked and typed, before anything is drawn.
+func (u *ui) update(gtx layout.Context) {
+	for {
+		e, ok := gtx.Event(key.Filter{Required: key.ModShortcut, Name: "K"}) // Cmd-K, or Ctrl-K
+		if !ok {
+			break
+		}
+		if e, ok := e.(key.Event); ok && e.State == key.Press {
+			u.palette.Show()
+		}
+	}
+	for i := range u.places {
+		if u.places[i].Clicked(gtx) {
+			u.place, u.column.Open = i, false
+		}
+	}
+	runs := u.shown()
+	if i := u.table.Clicked(gtx, len(runs)); i >= 0 {
+		u.open, u.details.Open = runs[i].task, true
+	}
+	if u.remove.Clicked(gtx) {
+		u.sure = rime.Dialog{Title: "Delete this run?", Text: "Its log goes too.", Action: "Delete", Danger: true}
+		u.sure.Show()
+	}
+}
+
+// layout draws the window, from the back to the front.
+func (u *ui) layout(gtx layout.Context) {
+	th := u.th
+	th.Begin(gtx)
+	th.Backdrop(gtx, false)
+
+	room := u.details.Room() // the drawer is beside the page where there is room for both
+	if gtx.Constraints.Max.X < gtx.Dp(900) {
+		room = layout.Inset{}
+	}
+	room.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.SideColumn(gtx, &u.column, u.side, u.page)
+	})
+
+	th.Drawer(gtx, &u.details, u.about)
+	all := gtx
+	all.Constraints = layout.Exact(gtx.Constraints.Max)
+	layout.NE.Layout(all, func(gtx layout.Context) layout.Dimensions { return th.ToastStack(gtx, &u.toasts) })
+	if th.Dialog(gtx, &u.sure, nil) == rime.Agreed {
+		u.delete(u.open)
+		gtx.Execute(op.InvalidateCmd{}) // the page was drawn before this
+	}
+	switch th.Palette(gtx, &u.palette, []rime.MenuItem{{Icon: "list", Label: "All runs"}, {Icon: "warning", Label: "Failed runs"}}) {
+	case 0:
+		u.place = 0
+		gtx.Execute(op.InvalidateCmd{})
+	case 1:
+		u.place = 1
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	th.End(gtx)
+}
+
+func (u *ui) delete(task string) {
+	was := u.runs
+	u.runs = slices.DeleteFunc(slices.Clone(was), func(r run) bool { return r.task == task })
+	u.details.Open = false
+	u.toasts.Add(rime.Toast{Text: "Deleted " + task, Action: "Undo", Do: func() { u.runs = was }, For: 6 * time.Second})
+}
+
+// side is what is in the column at the left.
+func (u *ui) side(gtx layout.Context) layout.Dimensions {
+	th := u.th
+	th.Arrows(gtx, []*widget.Clickable{&u.places[0], &u.places[1]}, u.place, false) // the arrow keys go through them
+	return layout.UniformInset(rime.SpaceM).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.NavItem(gtx, &u.places[0], "list", "All runs", "", false, u.place == 0)
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.NavItem(gtx, &u.places[1], "warning", "Failed", "", false, u.place == 1)
+			}))
+	})
+}
+
+// page is the pane beside the column.
+func (u *ui) page(gtx layout.Context) layout.Dimensions {
+	th, runs := u.th, u.shown()
+	return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { // the button of the side column is in here
+				return th.TitleBar(gtx, th.PaneTitle("Runs"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.Search(gtx, &u.search)
+				}))
+			}),
+			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				if len(runs) == 0 {
+					return th.Empty(gtx, "search", "Nothing found", "Try another word.")
+				}
+				picked := func(row int) bool { return u.details.Open && runs[row].task == u.open }
+				return th.Table(gtx, &u.table, columns, len(runs), picked, func(gtx layout.Context, row, col int) layout.Dimensions {
+					switch r := runs[row]; {
+					case col == 0:
+						return th.Line(rime.Body, th.Fg1, r.task).Layout(gtx)
+					case col == 1 && r.failed:
+						return th.Status(rime.Error, "Failed")(gtx)
+					case col == 1:
+						return th.Status(rime.Success, "Done")(gtx)
+					default:
+						return th.Line(rime.Body, th.Fg2, r.took).Layout(gtx)
+					}
+				})
+			}))
+	})
+}
+
+// about is what is in the drawer.
+func (u *ui) about(gtx layout.Context) layout.Dimensions {
+	th := u.th
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(th.Strong(rime.Subtitle, th.Fg1, u.open).Layout),
+		layout.Rigid(layout.Spacer{Height: rime.SpaceS}.Layout),
+		layout.Rigid(th.Text(rime.Body, th.Fg2, "The table stays usable while this is open. Drag the left edge to make it wider.").Layout),
+		layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &u.remove, rime.Danger, "delete", "Delete")
+		}))
+}
