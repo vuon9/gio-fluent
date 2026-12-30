@@ -162,6 +162,7 @@ func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 	}
 	s := a.all[a.open]
 	g.agentUpdate(gtx, s)
+	th.Arrows(gtx, bs, a.open, false)
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = gtx.Dp(224)
@@ -266,8 +267,9 @@ func (g *gallery) composer(gtx layout.Context) layout.Dimensions {
 	}
 	return th.Composer(gtx, &a.box,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.IconButton(gtx, g.btn("attach"), rime.Subtle, "attach", "Attach a file", false)
+			return th.SmallIconButton(gtx, g.btn("attach"), "attach", "Attach a file", false)
 		}),
+		layout.Rigid(layout.Spacer{Width: 4}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			items := append([]rime.MenuItem{}, modes...)
 			items[a.mode].Checked = true

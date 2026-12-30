@@ -228,7 +228,7 @@ func (th *Theme) treeRow(gtx layout.Context, r *treeRow, l treeLine, picked, ope
 		return layout.Dimensions{Size: size}
 	})
 	if ring {
-		th.focusRing(gtx, size, RadiusM)
+		th.innerRing(gtx, size, RadiusM)
 	}
 	const arrow = 24
 	at := unit.Dp(4 + treeIndent*l.deep)

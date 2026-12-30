@@ -17,6 +17,11 @@ import (
 
 // Clickable represents a clickable area.
 type Clickable struct {
+	// SkipTab makes Tab go past it, for one of a group where the arrow
+	// keys go from one to the next. It still takes a FocusCmd, sent
+	// after SkipTab is false again.
+	SkipTab bool
+
 	click   gesture.Click
 	history []Press
 
@@ -147,11 +152,15 @@ func (b *Clickable) update(t event.Tag, gtx layout.Context) (Click, bool) {
 		}
 	}
 	for {
-		e, ok := gtx.Event(
-			key.FocusFilter{Target: t},
+		filters := []event.Filter{
 			key.Filter{Focus: t, Name: key.NameReturn},
 			key.Filter{Focus: t, Name: key.NameSpace},
-		)
+			key.FocusFilter{Target: t},
+		}
+		if b.SkipTab {
+			filters = filters[:2]
+		}
+		e, ok := gtx.Event(filters...)
 		if !ok {
 			break
 		}

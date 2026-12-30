@@ -145,6 +145,7 @@ func (g *gallery) formRows() []layout.Widget {
 		field(&f.name), field(&f.repo), field(&f.about),
 		func(gtx layout.Context) layout.Dimensions {
 			bs := g.choice(gtx, "who", &f.who, whos)
+			th.Arrows(gtx, bs, f.who, true)
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Left: 4, Bottom: 4}.Layout(gtx, th.Label(rime.Body, th.Fg1, "Who can see it").Layout)

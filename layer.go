@@ -9,6 +9,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/widget"
 )
 
 // The popup layer: menus, context menus, tips and toasts draw over every
@@ -26,6 +27,8 @@ type layer struct {
 	tipAt time.Time
 	tipOn bool // a tip asked to show this frame
 	tips  map[string]*image.Point
+	tight bool              // focus rings stay inside
+	keyed *widget.Clickable // what the arrow keys pick, clicked for the next frame
 }
 
 // edge is the room a popup keeps from the window's edge.
@@ -55,6 +58,10 @@ func (th *Theme) Begin(gtx layout.Context) {
 // End ends the frame: the layer's pointer area, over everything else
 // and passing every event on.
 func (th *Theme) End(gtx layout.Context) {
+	if c := th.l.keyed; c != nil { // now, as laying it out would have taken the click
+		c.Click()
+		th.l.keyed = nil
+	}
 	m := op.Record(gtx.Ops)
 	p := pointer.PassOp{}.Push(gtx.Ops)
 	a := clip.Rect{Max: th.l.win}.Push(gtx.Ops)

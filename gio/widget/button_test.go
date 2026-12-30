@@ -13,6 +13,31 @@ import (
 	"gioui.org/widget"
 )
 
+// Tab goes past a button with SkipTab.
+func TestClickableSkipTab(t *testing.T) {
+	var r input.Router
+	bs := make([]widget.Clickable, 3)
+	bs[1].SkipTab = true
+	frame := func() {
+		ops := new(op.Ops)
+		gtx := layout.Context{Ops: ops, Source: r.Source()}
+		for i := range bs {
+			bs[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Dimensions{Size: image.Pt(100, 100)}
+			})
+		}
+		r.Frame(ops)
+	}
+	frame()
+	for _, want := range []int{0, 2, 0} {
+		r.MoveFocus(key.FocusForward)
+		frame()
+		if !r.Source().Focused(&bs[want]) {
+			t.Fatalf("Tab did not go to button %d", want)
+		}
+	}
+}
+
 func TestClickable(t *testing.T) {
 	var (
 		r  input.Router

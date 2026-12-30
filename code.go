@@ -136,7 +136,7 @@ func (th *Theme) Code(gtx layout.Context, title string, c *Code, acts ...layout.
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.code(gtx, c, 0, 8, 0) }))
 	})
 	if c.keyed(gtx) {
-		th.focusRing(gtx, d.Size, RadiusL)
+		th.innerRing(gtx, d.Size, RadiusL)
 	}
 	return d
 }
@@ -147,7 +147,7 @@ func (th *Theme) CodeView(gtx layout.Context, c *Code) layout.Dimensions {
 	size := gtx.Constraints.Max
 	th.code(gtx, c, 16, 16, 10)
 	if c.keyed(gtx) {
-		th.focusRing(gtx, size, RadiusM)
+		th.innerRing(gtx, size, RadiusM)
 	}
 	return layout.Dimensions{Size: size}
 }
