@@ -268,6 +268,9 @@ const (
 	drawerBarIn   unit.Dp = 6
 	drawerBarLong unit.Dp = 36
 
+	stackLess  float32 = .05 // how much smaller a drawer gets under another one
+	behindLess float32 = .04 // and the window
+
 	tabWidest    unit.Dp = 200 // a longer name is cut
 	itemLeast    unit.Dp = 160 // the text of an Item, before its controls go under it
 	typeLeast    unit.Dp = 72  // the room to type in after the picks of a Combobox

@@ -2,6 +2,7 @@ package rime
 
 import (
 	"image"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/gesture"
@@ -19,6 +20,7 @@ import (
 // out all of it, so for a list of many rows use a Scroll.
 type ScrollArea struct {
 	Sideways bool        // what is in it can be wider than the area too. Else it is as wide as the area
+	Hide     bool        // the bars show only while it scrolls, or the pointer is on it
 	Fade     bool        // it gets see-through at the ends where there is more
 	At       image.Point // how far it is scrolled
 
@@ -26,6 +28,10 @@ type ScrollArea struct {
 	part       [2]float32       // of a pixel, until it is a whole one
 	view, full image.Point      // the area and what is in it, in the last frame
 	bars       [2]areaBar
+	was        image.Point // At in the last frame
+	moved      time.Time   // when it scrolled last
+	over       bool        // the pointer is on it
+	shown      Ease        // how much the bars show, with Hide
 }
 
 // areaBar is one bar of a ScrollArea: its thumb drags, and a press beside the
@@ -66,14 +72,35 @@ func (th *Theme) ScrollArea(gtx layout.Context, s *ScrollArea, w layout.Widget) 
 	for _, pop := range pops {
 		pop.Pop()
 	}
-	for axis := range s.bars {
-		s.bars[axis].layout(gtx, th, s, layout.Axis(axis))
-	}
+	s.showBars(gtx, th)
 	area.Pop()
 	if more != (image.Point{}) && gtx.Focused(s) {
 		th.innerRing(gtx, s.view, roundBar)
 	}
 	return layout.Dimensions{Size: s.view}
+}
+
+// barsStay is how long the bars show after it scrolled.
+const barsStay = 800 * time.Millisecond
+
+func (s *ScrollArea) showBars(gtx layout.Context, th *Theme) {
+	if s.At != s.was {
+		s.was, s.moved = s.At, gtx.Now
+	}
+	if s.Hide {
+		show := float32(1)
+		if !s.over && !s.bars[0].held && !s.bars[1].held {
+			if at := s.moved.Add(barsStay); gtx.Now.Before(at) {
+				gtx.Execute(op.InvalidateCmd{At: at})
+			} else {
+				show = 0
+			}
+		}
+		defer paint.PushOpacity(gtx.Ops, s.shown.Step(gtx, show, 60*time.Millisecond)).Pop()
+	}
+	for axis := range s.bars {
+		s.bars[axis].layout(gtx, th, s, layout.Axis(axis))
+	}
 }
 
 // more is how far it can scroll.
@@ -114,7 +141,7 @@ func (s *ScrollArea) update(gtx layout.Context) {
 	}
 	to := s.to()
 	named := func(n key.Name) event.Filter { return key.Filter{Focus: s, Name: n} }
-	filters := []event.Filter{pointer.Filter{Target: s, Kinds: pointer.Scroll, // no more than there is, and the rest is for what is around it
+	filters := []event.Filter{pointer.Filter{Target: s, Kinds: pointer.Scroll | pointer.Enter | pointer.Leave | pointer.Cancel, // no more than there is, and the rest is for what is around it
 		ScrollX: pointer.ScrollRange{Min: -to.X, Max: more.X - to.X}, ScrollY: pointer.ScrollRange{Min: -to.Y, Max: more.Y - to.Y}}}
 	if more != (image.Point{}) {
 		filters = append(filters, key.FocusFilter{Target: s}, named(key.NameUpArrow), named(key.NameDownArrow), named(key.NameLeftArrow), named(key.NameRightArrow),
@@ -130,7 +157,12 @@ func (s *ScrollArea) update(gtx layout.Context) {
 		}
 		switch e := ev.(type) {
 		case pointer.Event:
-			s.move(gtx, e.Scroll, e.Steps)
+			switch e.Kind {
+			case pointer.Scroll:
+				s.move(gtx, e.Scroll, e.Steps)
+			default:
+				s.over = e.Kind == pointer.Enter
+			}
 		case key.Event:
 			if e.State == key.Press {
 				to := s.to()

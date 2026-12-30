@@ -696,7 +696,7 @@ func sideColumn(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:drawer
-var details = rime.Drawer{Title: "Details", Beside: true, Size: 260, Open: true} // without Beside it lies over the window, like a dialog
+var details = rime.Drawer{Title: "Details", Beside: true, Size: 260, Open: true} // without Beside it lies over the window, like a dialog. Stops are sizes it snaps to
 
 func detailsPanel(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	details.Room().Layout(gtx, func(gtx layout.Context) layout.Dimensions { return runList(gtx, th) })

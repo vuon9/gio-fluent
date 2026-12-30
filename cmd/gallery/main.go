@@ -330,10 +330,16 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	th.Begin(gtx)
 	defer th.End(gtx)
 	th.Backdrop(gtx, false)
-	g.drawerRoom(gtx).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	window := func(gtx layout.Context) layout.Dimensions {
 		return th.SideColumn(gtx, &g.column,
 			func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) },
 			func(gtx layout.Context) layout.Dimensions { return pages[g.page].draw(gtx) })
+	}
+	g.drawerRoom(gtx).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		if g.on["behind"] {
+			return th.Behind(gtx, window)
+		}
+		return window(gtx)
 	})
 	g.drawerLayer(gtx)
 	top := gtx

@@ -12,9 +12,11 @@ import (
 // drawers is the state of the panels that slide in from a side.
 type drawers struct {
 	over, details rime.Drawer
+	next          rime.Drawer // over the first one
 	note          rime.Field
 	text          rime.ScrollArea
 	who           int
+	stacked       bool // the open one has a button for the next one
 	face          rime.Avatar
 }
 
@@ -28,7 +30,7 @@ func (g *gallery) drawerRows() []row {
 		return func(gtx layout.Context) layout.Dimensions {
 			b := g.btn("drawer " + label)
 			if b.Clicked(gtx) {
-				d.over = rime.Drawer{Title: "Notes for this version", From: from, Open: true}
+				d.over, d.stacked = rime.Drawer{Title: "Notes for this version", From: from, Open: true}, false
 				if from == rime.FromBottom || from == rime.FromTop {
 					d.over.Size = 260
 				}
@@ -36,6 +38,22 @@ func (g *gallery) drawerRows() []row {
 			}
 			return th.Button(gtx, b, rime.Standard, "", label)
 		}
+	}
+	stops := func(gtx layout.Context) layout.Dimensions {
+		b := g.btn("drawer stops")
+		if b.Clicked(gtx) {
+			d.over, d.stacked = rime.Drawer{Title: "Notes for this version", From: rime.FromBottom, Stops: []float32{.3, .6, 1}, Open: true}, false
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return th.Button(gtx, b, rime.Standard, "", "Drag its edge")
+	}
+	stack := func(gtx layout.Context) layout.Dimensions {
+		b := g.btn("drawer stack")
+		if b.Clicked(gtx) {
+			d.over, d.stacked = rime.Drawer{Title: "Notes for this version", Open: true}, true
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return th.Button(gtx, b, rime.Standard, "", "Open the first")
 	}
 	show := func(gtx layout.Context) layout.Dimensions {
 		b := g.btn("details")
@@ -67,6 +85,9 @@ func (g *gallery) drawerRows() []row {
 	}
 	return []row{
 		{name: "Drawer", states: []layout.Widget{open("Right", rime.FromRight), open("Left", rime.FromLeft), open("Bottom", rime.FromBottom), open("Top", rime.FromTop)}},
+		{name: "Stops at sizes", under: true, states: []layout.Widget{stops}},
+		{name: "Two on each other", under: true, states: []layout.Widget{stack}},
+		{name: "The window gets smaller", under: true, states: []layout.Widget{g.flip("behind"), th.Text(rime.Caption, th.Fg3, "Behind all of the drawers above").Layout}},
 		{name: "Beside the window", under: true, line: layout.Start, states: []layout.Widget{wide(200, list)}},
 	}
 }
@@ -99,6 +120,23 @@ func (g *gallery) drawerLayer(gtx layout.Context) {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &d.note) }))
 	})
 	th.Drawer(gtx, &d.over, func(gtx layout.Context) layout.Dimensions {
-		return th.ScrollArea(gtx, &d.text, th.Text(rime.Body, th.Fg2, strings.TrimSpace(story)).Layout)
+		text := func(gtx layout.Context) layout.Dimensions {
+			return th.ScrollArea(gtx, &d.text, th.Text(rime.Body, th.Fg2, strings.TrimSpace(story)).Layout)
+		}
+		if !d.stacked {
+			return text(gtx)
+		}
+		b := g.btn("drawer next")
+		if b.Clicked(gtx) {
+			d.next = rime.Drawer{Title: "Who wrote it", Open: true}
+			gtx.Execute(op.InvalidateCmd{})
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Button(gtx, b, rime.Standard, "", "Who wrote it")
+			}),
+			layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
+			layout.Flexed(1, text))
 	})
+	th.Drawer(gtx, &d.next, th.Text(rime.Body, th.Fg2, "This one lies on the first. Close it, and the first comes back to its place.").Layout)
 }
