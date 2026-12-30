@@ -653,3 +653,33 @@ func enterCode(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:drawer
+var details = rime.Drawer{Title: "Details", Beside: true, Size: 260, Open: true} // without Beside it lies over the window, like a dialog
+
+func detailsPanel(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	details.Room().Layout(gtx, func(gtx layout.Context) layout.Dimensions { return runList(gtx, th) })
+	th.Drawer(gtx, &details, th.Text(rime.Body, th.Fg2, "It took 1 min 35 s and changed 4 files.").Layout)
+	return layout.Dimensions{Size: gtx.Constraints.Max}
+}
+
+//doc:end
+
+var runNames [3]widget.Clickable
+
+func runList(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			return layout.UniformInset(12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				var kids []layout.FlexChild
+				for i, name := range []string{"Fix the sign-in test", "Write release notes", "Check the links"} {
+					kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.NavItem(gtx, &runNames[i], "chat", name, "", false, i == 0)
+					}))
+				}
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+			})
+		})
+	})
+}
