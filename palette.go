@@ -207,9 +207,15 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 		}
 		return th.press(gtx, &p.rows[i], semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 			semantic.SelectedOp(i == picked).Add(gtx.Ops)
-			return th.Row(gtx, false, i == picked, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			bg, in := transparent, menuIn(cmds[i])
+			if i == picked {
+				bg = th.Picked
+			}
+			in.Left, in.Right = SpaceM, SpaceM
+			return Panel(gtx, bg, transparent, RadiusM, layout.Inset{}, tall(RowHeight, in, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx, th.menuRow(&p.rows[i], cmds[i], th.Fg1, func(w layout.Widget) layout.FlexChild { return layout.Flexed(1, w) })...)
-			})
+			}))
 		})
 	}
 	d := th.rowList(gtx, &p.list.List, len(rows), thumbLane, func(gtx layout.Context, row int) layout.Dimensions {
