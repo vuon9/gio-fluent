@@ -3,6 +3,7 @@ package rime
 import (
 	"image"
 
+	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -22,12 +23,16 @@ type Field struct {
 	Label, Hint      string
 	Help, Err        string
 	Icon             string // in the box, before the text
-	Note             string // a few quiet words in the box, after the text: "3 of 12"
+	Before           string // a few quiet words in the box, before the text: "$"
+	Note             string // and after it: "3 of 12"
 	Lines            int    // the height of a field for more than one line of text, 0 for one line
 	MaxLines         int    // it grows with the text from Lines to this
 	Small            bool   // SmallHeight high, for slim bars and rows; only without Lines
 	Mono             bool   // what is typed is in the theme's font for code: JSON, a key, a path
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
+
+	drag *gesture.Drag                                        // takes a drag of the label
+	end  func(gtx layout.Context, box image.Point, r unit.Dp) // draws two small arrows over the box
 }
 
 // Text is what is typed in it.
@@ -49,7 +54,7 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 				if f.Required {
 					need = "Required"
 				}
-				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, th.Label(Body, th.Fg1, f.Label).Layout),
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.fieldLabel(gtx, f) }),
 					layout.Rigid(th.Line(Caption, th.Fg3, need).Layout), layout.Rigid(layout.Spacer{Width: 4}.Layout))
 			})
 			return over
@@ -73,6 +78,20 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	return d
 }
 
+func (th *Theme) fieldLabel(gtx layout.Context, f *Field) layout.Dimensions {
+	size := gtx.Constraints.Min
+	gtx.Constraints.Min = image.Point{}
+	d := th.Label(Body, th.Fg1, f.Label).Layout(gtx)
+	if f.drag != nil {
+		in := clip.Rect{Max: d.Size}.Push(gtx.Ops)
+		pointer.CursorColResize.Add(gtx.Ops)
+		f.drag.Add(gtx.Ops)
+		in.Pop()
+	}
+	d.Size = gtx.Constraints.Constrain(image.Pt(max(d.Size.X, size.X), d.Size.Y))
+	return d
+}
+
 func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	r, in := RadiusC, layout.Inset{Top: 7, Bottom: 7, Left: 14, Right: 14}
 	switch {
@@ -82,6 +101,17 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 		r = RadiusL
 	case f.Small:
 		in = layout.Inset{Top: 5, Bottom: 5, Left: 11, Right: 11}
+	}
+	if f.end != nil {
+		in.Right = stepRoom + 2
+	}
+	quiet := func(s string, in layout.Inset) layout.FlexChild {
+		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if s == "" {
+				return layout.Dimensions{}
+			}
+			return in.Layout(gtx, th.Line(Caption, th.Fg3, s).Layout)
+		})
 	}
 	edge, w := th.Stroke1, unit.Dp(1)
 	switch {
@@ -93,7 +123,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	if gtx.Focused(&f.Editor) {
 		w = 2
 	}
-	return th.typeBox(gtx, &f.Editor, func(gtx layout.Context) layout.Dimensions {
+	d := th.typeBox(gtx, &f.Editor, func(gtx layout.Context) layout.Dimensions {
 		if f.Label != "" {
 			semantic.LabelOp(f.Label).Add(gtx.Ops)
 		}
@@ -105,6 +135,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					}
 					return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, f.Icon, 16, th.Fg3) })
 				}),
+				quiet(f.Before, layout.Inset{Right: 6}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					if f.Lines > 0 {
 						line := gtx.Sp(Body) * 5 / 4
@@ -116,16 +147,15 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					}
 					return e.Layout(gtx)
 				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					if f.Note == "" {
-						return layout.Dimensions{}
-					}
-					return layout.Inset{Left: 8}.Layout(gtx, th.Line(Caption, th.Fg3, f.Note).Layout)
-				}))
+				quiet(f.Note, layout.Inset{Left: 8}))
 		})
 		paint.FillShape(gtx.Ops, edge, ring(gtx, d.Size, r, w))
 		return d
 	})
+	if f.end != nil { // over the box and not in it, where the cursor is the one for text
+		f.end(gtx, d.Size, r)
+	}
+	return d
 }
 
 // typeBox lays out w, a box around ed: a press anywhere in it starts typing.

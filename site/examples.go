@@ -33,7 +33,7 @@ var groups = []group{
 	{"controls", "Controls", []example{
 		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
 		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff Theme.Toggle", size: image.Pt(640, 120), draw: small},
-		{id: "fields", title: "Text fields", names: "Field", size: image.Pt(640, 236), draw: fields},
+		{id: "fields", title: "Text fields", names: "Field NumberField Theme.NumberField", size: image.Pt(640, 312), draw: fields},
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.CheckAll Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 288), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider StepSlider Theme.StepSlider RangeSlider Theme.RangeSlider Theme.Stepper", size: image.Pt(640, 252), draw: values},
@@ -107,12 +107,19 @@ func buttons(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 var name = rime.Field{Label: "Name", Hint: "webshop", Required: true}
 var repo = rime.Field{Label: "Repository", Hint: "https://", Icon: "branch_fork",
 	Err: "Start with https://"}
+var hourly = rime.NumberField{Field: rime.Field{Label: "Per hour", Before: "$"}, Value: 25, Max: 500, Digits: 2}
 
 func fields(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &name) }),
 		layout.Rigid(layout.Spacer{Height: 16}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &repo) }))
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &repo) }),
+		layout.Rigid(layout.Spacer{Height: 16}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = gtx.Dp(150)
+			d, _ := th.NumberField(gtx, &hourly) // and whether hourly.Value changed now
+			return d
+		}))
 }
 
 //doc:end
