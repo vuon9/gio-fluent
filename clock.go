@@ -12,6 +12,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
@@ -62,29 +63,62 @@ func (th *Theme) TimePicker(gtx layout.Context, t *TimePicker) (layout.Dimension
 	if th.AmPm {
 		kids = append(kids, part(2, "AM or PM", t.at().Format("PM")))
 	}
-	kids = append(kids, space(4), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, th.timeArrow(t, 0, "chevron_up", "Later"), th.timeArrow(t, 1, "chevron_down", "Earlier"))
-	}), space(8))
+	kids = append(kids, space(stepRoom))
 	d := box(gtx, ControlHeight, 0, RadiusC, th.Bg1, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	})
 	paint.FillShape(gtx.Ops, th.Stroke1, ring(gtx, d.Size, RadiusC, 1))
+	th.stepArrows(gtx, d.Size, RadiusC, &t.arrows, [2]string{strings.TrimSpace(t.Title + " Later"), strings.TrimSpace(t.Title + " Earlier")}, [2]bool{true, true})
 	return d, changed
 }
 
-func (th *Theme) timeArrow(t *TimePicker, i int, icon, name string) layout.FlexChild {
-	return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-		return th.tap(gtx, &t.arrows[i], strings.TrimSpace(t.Title+" "+name), false, func(gtx layout.Context) layout.Dimensions {
+const (
+	stepRoom unit.Dp = 30 // at the end of a box, for its two small arrows
+	stepGap  unit.Dp = 2  // from the box's edge to what is lit
+)
+
+// stepArrows draws two small arrows over the end of a box with corners of r, up
+// and down. Each has half of the box's height to be pressed in, up to its edge.
+// What is under the pointer is lit a little inside of that, along the corner.
+// One that is not on can not go further.
+func (th *Theme) stepArrows(gtx layout.Context, box image.Point, r unit.Dp, cs *[2]gesture.Click, names [2]string, on [2]bool) {
+	w, gap, mid := gtx.Dp(stepRoom), gtx.Dp(stepGap), box.Y/2
+	inner := box.Sub(image.Pt(2*gap, 2*gap))
+	round := max(min(r, gtx.Metric.PxToDp(mid))-stepGap, 0)
+	for i, icon := range []string{"chevron_up", "chevron_down"} {
+		half := image.Rect(box.X-w, 0, box.X, mid)
+		lit := image.Rect(box.X-w, gap, box.X-gap, mid)
+		if i == 1 {
+			half.Min.Y, half.Max.Y = mid, box.Y
+			lit.Min.Y, lit.Max.Y = mid+gtx.Dp(1), box.Y-gap
+		}
+		at := op.Offset(half.Min).Push(gtx.Ops)
+		th.tap(gtx, &cs[i], names[i], false, func(gtx layout.Context) layout.Dimensions {
+			defer op.Offset(image.Point{}.Sub(half.Min)).Push(gtx.Ops).Pop()
 			fg := th.Fg3
-			if !gtx.Enabled() {
+			if !gtx.Enabled() || !on[i] {
 				fg = th.Disabled
-			} else if t.arrows[i].Hovered() {
+			} else if cs[i].Hovered() {
 				fg = th.Fg1
+				bg := th.Hover
+				if cs[i].Pressed() {
+					bg = th.Pressed
+				}
+				in := op.Offset(image.Pt(gap, gap)).Push(gtx.Ops)
+				edge := Shape(gtx, inner, round).Push(gtx.Ops)
+				to := op.Offset(lit.Min.Sub(image.Pt(gap, gap))).Push(gtx.Ops)
+				Fill(gtx, lit.Size(), min(round, 4), bg)
+				to.Pop()
+				edge.Pop()
+				in.Pop()
 			}
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(18), gtx.Dp(13)))
-			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 11, fg) })
+			size := gtx.Dp(11)
+			defer op.Offset(lit.Min.Add(lit.Size().Sub(image.Pt(size, size)).Div(2))).Push(gtx.Ops).Pop()
+			Icon(gtx, icon, 11, fg)
+			return layout.Dimensions{Size: half.Size()}
 		})
-	})
+		at.Pop()
+	}
 }
 
 // at is the time on some day, to write it.

@@ -48,6 +48,11 @@ func TestDisabledLooks(t *testing.T) {
 				d, _ := th.RangeSlider(gtx, &RangeSlider{Values: []float64{20, 60}}, 200)
 				return d
 			}},
+			{"number field", func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Max.X = 200
+				d, _ := th.NumberField(gtx, &NumberField{Field: Field{Label: "Price", Before: "$"}, Value: 20})
+				return d
+			}},
 			{"step slider", func(gtx layout.Context) layout.Dimensions {
 				d, _ := th.StepSlider(gtx, &StepSlider{Value: 40}, 200)
 				return d

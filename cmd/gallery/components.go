@@ -18,6 +18,11 @@ import (
 
 // parts is what the controls on their pages keep.
 type parts struct {
+	number      rime.NumberField
+	cost        rime.NumberField
+	weight      rime.NumberField
+	guests      rime.NumberField
+	noNumber    rime.NumberField
 	ctx         rime.ContextMenu
 	tabs        rime.Tabs
 	names       []string // the tabs
@@ -56,7 +61,11 @@ var swatches = []color.NRGBA{
 
 func newParts() parts {
 	p := parts{names: []string{"Files", "Changes", "Preview", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
-		budget: rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
+		number: rime.NumberField{Field: rime.Field{Label: "Amount"}, Value: 100},
+		cost:   rime.NumberField{Field: rime.Field{Before: "$"}, Value: 20, Max: 1000, Digits: 2}, weight: rime.NumberField{Field: rime.Field{Note: "kg"}, Value: 72.5, Max: 300, Step: .5},
+		guests:   rime.NumberField{Field: rime.Field{Hint: "How many", Help: "1 to 10"}, Empty: true, Min: 1, Max: 10, Digits: -1},
+		noNumber: rime.NumberField{Value: 3},
+		budget:   rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
 		price: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5}, hours: rime.RangeSlider{Values: []float64{9, 17}, Max: 24, Gap: 4},
 		least: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5, Fixed: []bool{true}},
 		marks: rime.RangeSlider{Values: []float64{20, 50, 80}, Gap: 5}, level: rime.StepSlider{Value: 35, Upright: true}, band: rime.RangeSlider{Values: []float64{30, 70}, Upright: true},
@@ -180,6 +189,12 @@ func (g *gallery) fields() []row {
 	field := func(f *rime.Field) layout.Widget {
 		return wide(260, func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, f) })
 	}
+	number := func(n *rime.NumberField) layout.Widget {
+		return wide(130, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.NumberField(gtx, n)
+			return d
+		})
+	}
 	return []row{
 		{name: "Field", states: []layout.Widget{wide(200, field(&p.field)), wide(200, field(&p.bad))}, line: layout.Baseline},
 		{name: "Small, for slim bars", under: true, states: []layout.Widget{field(&p.small)}},
@@ -187,6 +202,10 @@ func (g *gallery) fields() []row {
 		{name: "Grows as you type", under: true, states: []layout.Widget{field(&p.grow)}},
 		{name: "For code", under: true, states: []layout.Widget{field(&p.mono)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(field(&p.off))}},
+		{name: "NumberField", states: []layout.Widget{number(&p.number)}},
+		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},
+		{name: "Whole, with limits", under: true, states: []layout.Widget{number(&p.guests)}},
+		{name: "Disabled", under: true, states: []layout.Widget{off(number(&p.noNumber))}},
 	}
 }
 
