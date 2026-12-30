@@ -31,6 +31,7 @@ type Palette struct {
 	fence    fence
 	since    time.Time
 	searched string
+	back     event.Tag // what had the keys before
 }
 
 // Show opens it, with nothing typed.
@@ -64,7 +65,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 		return -1
 	}
 	if !p.shown {
-		p.shown, p.since, p.ptr = true, gtx.Now, th.Pointer()
+		p.shown, p.since, p.ptr, p.back = true, gtx.Now, th.Pointer(), th.had(gtx)
 		gtx.Execute(key.FocusCmd{Tag: &p.search})
 	}
 	p.search.SingleLine = true
@@ -72,7 +73,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 	p.rows = grown(p.rows, len(cmds))
 	found := p.found(cmds)
 	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading || cmds[i].Off })
-	run, esc := p.keys(gtx, can)
+	run, esc := p.keys(gtx, can, th.onTop(p))
 	for _, i := range can {
 		if p.rows[i].Clicked(gtx) {
 			run = i
@@ -80,10 +81,11 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 	}
 	if run >= 0 || esc || p.scrim.Clicked(gtx) {
 		p.Open = false
-		gtx.Execute(key.FocusCmd{Tag: th.Back})
+		th.giveBack(gtx, p.back)
 		gtx.Execute(op.InvalidateCmd{})
 		return run
 	}
+	th.l.last = p
 	size := gtx.Constraints.Max
 	g := gtx
 	g.Constraints = layout.Exact(size)
@@ -104,13 +106,17 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 }
 
 // keys takes the keys the search box does not need. It returns the command
-// to run, or -1, and whether to close.
-func (p *Palette) keys(gtx layout.Context, can []int) (run int, esc bool) {
+// to run, or -1, and whether to close, with Esc when it is on top.
+func (p *Palette) keys(gtx layout.Context, can []int, top bool) (run int, esc bool) {
 	run = -1
 	tag := &p.search
+	filters := []event.Filter{key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
+		key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter}}
+	if top {
+		filters = append(filters, key.Filter{Name: key.NameEscape})
+	}
 	for {
-		ev, ok := gtx.Event(key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
-			key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter}, key.Filter{Name: key.NameEscape})
+		ev, ok := gtx.Event(filters...)
 		if !ok {
 			return run, esc
 		}

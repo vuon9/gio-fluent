@@ -28,8 +28,18 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 		}
 		return w(gtx)
 	})
-	if gtx.Focused(c) {
+	switch focus := gtx.Source.Focus(); {
+	case !gtx.Enabled():
+		if focus == c { // it cannot keep them, and gets them back when it works again
+			th.l.held = c
+		}
+	case focus == c:
 		th.focusRing(gtx, d.Size, r)
+	case th.l.held == c:
+		th.l.held = nil
+		if focus == nil {
+			gtx.Execute(key.FocusCmd{Tag: c})
+		}
 	}
 	return d
 }

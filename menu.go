@@ -63,6 +63,7 @@ type Menu struct {
 	placed    bool               // org is known
 	ctx       bool               // a context menu: it opens at the pointer
 	since     time.Time          // when it opened
+	back      event.Tag          // what had the keys before
 	hl, shl   int                // the item and sub item picked with the keys, -1 for none
 }
 
@@ -511,8 +512,10 @@ func (m *Menu) keepHL(items []MenuItem) {
 // opened makes m the one open menu, at a button whose origin is where
 // the pointer at is on it, and gives it the keys.
 func (th *Theme) opened(gtx layout.Context, m *Menu, at image.Point, n int) {
-	if o := th.l.open; o != nil && o != m {
-		o.Open, o.sub = false, 0
+	if o := th.l.open; o != nil && o != m && o.Open {
+		o.Open, o.sub, m.back = false, 0, o.back
+	} else {
+		m.back = th.had(gtx)
 	}
 	th.l.open, m.since = m, gtx.Now
 	m.org, m.placed, m.hl, m.shl = th.l.ptr.Sub(at), true, -1, -1
@@ -531,9 +534,7 @@ func (th *Theme) closed(gtx layout.Context, m *Menu) {
 	if th.l.open == m {
 		th.l.open = nil
 	}
-	if th.Back != nil {
-		gtx.Execute(key.FocusCmd{Tag: th.Back})
-	}
+	th.giveBack(gtx, m.back)
 }
 
 // menuPopup draws an open menu's items next to its button of size d.

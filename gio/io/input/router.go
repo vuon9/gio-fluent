@@ -206,6 +206,15 @@ func (s Source) Focused(tag event.Tag) bool {
 	return s.r.state().keyState.focus == tag
 }
 
+// Focus is the tag that is focused, or nil. Unlike [Source.Focused] it is
+// there for a disabled source too.
+func (s Source) Focus() event.Tag {
+	if s.r == nil {
+		return nil
+	}
+	return s.r.state().keyState.focus
+}
+
 // Event returns the next event that matches at least one of filters.
 // If the source is disabled, no events will be reported.
 func (s Source) Event(filters ...event.Filter) (event.Event, bool) {

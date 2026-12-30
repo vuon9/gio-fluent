@@ -330,3 +330,16 @@ func assertKeyboard(t *testing.T, router *Router, expected TextInputState) {
 		t.Errorf("expected %v keyboard, got %v", expected, got)
 	}
 }
+
+// Focus is the focused tag, also for a disabled source.
+func TestSourceFocus(t *testing.T) {
+	r := new(Router)
+	if got := r.Source().Focus(); got != nil {
+		t.Errorf("before any focus: %v", got)
+	}
+	tag := new(int)
+	r.Source().Execute(key.FocusCmd{Tag: tag})
+	if got := r.Source().Disabled().Focus(); got != tag {
+		t.Errorf("got %v, want %v", got, tag)
+	}
+}
