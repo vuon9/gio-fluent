@@ -531,8 +531,11 @@ func (e *Editor) command(gtx layout.Context, k key.Event) (EditorEvent, bool) {
 			if !e.ReadOnly {
 				gtx.Execute(clipboard.ReadCmd{Tag: e})
 			}
-		// Copy or Cut selection -- ignored if nothing selected.
+		// Copy or Cut selection -- ignored if nothing selected, or a Mask hides it.
 		case "C", "X":
+			if e.Mask != 0 {
+				break
+			}
 			e.scratch = e.text.SelectedText(e.scratch)
 			if text := string(e.scratch); text != "" {
 				gtx.Execute(clipboard.WriteCmd{Type: "application/text", Data: io.NopCloser(strings.NewReader(text))})

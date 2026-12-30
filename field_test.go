@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gioui.org/io/input"
+	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -38,5 +39,45 @@ func TestFieldHeight(t *testing.T) {
 		if tc.got < tc.min || tc.got > tc.max {
 			t.Errorf("%s: %d high, not %d to %d", tc.name, tc.got, tc.min, tc.max)
 		}
+	}
+}
+
+// The eye shows a password and hides it again. The text, the caret and the
+// keys stay where they are.
+func TestPasswordField(t *testing.T) {
+	th, f := New(true, NewShaper(), Accent{}), &Field{Password: true}
+	f.Editor.SetText("open sesame")
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Max.X = 200
+		return th.Field(gtx, f)
+	}}
+	s.frame()
+	s.r.Source().Execute(key.FocusCmd{Tag: &f.Editor})
+	s.frame()
+	f.Editor.SetCaret(3, 6)
+	s.frame()
+	is := func(what string, shown bool) {
+		t.Helper()
+		if f.Shown != shown || (f.Editor.Mask == 0) != shown {
+			t.Errorf("%s: shown %v, with the mask %q", what, f.Shown, f.Editor.Mask)
+		}
+		if a, b := f.Editor.Selection(); f.Text() != "open sesame" || a != 3 || b != 6 {
+			t.Errorf("%s: %q, with %d to %d selected", what, f.Text(), a, b)
+		}
+		if !s.r.Source().Focused(&f.Editor) {
+			t.Errorf("%s: the text does not have the keys", what)
+		}
+	}
+	is("at first", false)
+	s.click(t, "Show password")
+	is("after a click", true)
+	s.click(t, "Show password")
+	is("after another", false)
+	s.keys(key.NameTab, key.NameSpace)
+	s.r.Queue(key.Event{Name: key.NameSpace, State: key.Release})
+	s.frame()
+	s.frame()
+	if !f.Shown {
+		t.Error("Tab and Space did not show it")
 	}
 }

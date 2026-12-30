@@ -1372,3 +1372,37 @@ func textBaseline(e *Editor, lineNum int) float32 {
 	start := e.text.closestToLineCol(lineNum, 0)
 	return float32(start.y)
 }
+
+// What a Mask hides can not be copied or cut.
+func TestEditorMaskCopy(t *testing.T) {
+	for _, tc := range []struct {
+		mask rune
+		name key.Name
+		copy string
+		left string
+	}{
+		{0, "C", "secret", "secret"},
+		{0, "X", "secret", ""},
+		{'*', "C", "", "secret"},
+		{'*', "X", "", "secret"},
+	} {
+		r := new(input.Router)
+		e := &Editor{SingleLine: true, Mask: tc.mask}
+		e.SetText("secret")
+		frame := func() {
+			gtx := layout.Context{Ops: new(op.Ops), Source: r.Source(), Locale: english, Constraints: layout.Exact(image.Pt(100, 100))}
+			e.Layout(gtx, text.NewShaper(text.NoSystemFonts(), text.WithCollection(gofont.Collection())), font.Font{}, unit.Sp(10), op.CallOp{}, op.CallOp{})
+			r.Frame(gtx.Ops)
+		}
+		r.Source().Execute(key.FocusCmd{Tag: e})
+		frame()
+		e.SetCaret(0, e.Len())
+		frame()
+		r.Queue(key.Event{Name: tc.name, Modifiers: key.ModShortcut, State: key.Press})
+		frame()
+		_, got, _ := r.WriteClipboard()
+		if string(got) != tc.copy || e.Text() != tc.left {
+			t.Errorf("mask %q, %s: copied %q and left %q, want %q and %q", tc.mask, tc.name, got, e.Text(), tc.copy, tc.left)
+		}
+	}
+}
