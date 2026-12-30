@@ -120,6 +120,7 @@ func views(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:values
 var volume = widget.Float{Value: 0.4}
+var budget = rime.StepSlider{Value: 60, Max: 200, Step: 5}
 var less, plus widget.Clickable
 var copies = 2
 
@@ -135,6 +136,14 @@ func values(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 			return row(gtx, 14,
 				func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &volume, 240) },
 				th.Text(rime.Body, th.Fg2, fmt.Sprintf("%.0f%%", volume.Value*100)).Layout)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 14,
+				func(gtx layout.Context) layout.Dimensions {
+					d, _ := th.StepSlider(gtx, &budget, 240) // and whether it changed now
+					return d
+				},
+				th.Text(rime.Body, th.Fg2, fmt.Sprintf("$%g", budget.Value)).Layout)
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Stepper(gtx, &less, &plus, fmt.Sprint(copies), "copies")

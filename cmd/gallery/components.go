@@ -22,6 +22,9 @@ type parts struct {
 	tabs        rime.Tabs
 	names       []string // the tabs
 	slider      widget.Float
+	budget      rime.StepSlider
+	degrees     rime.StepSlider
+	speed       rime.StepSlider
 	field, bad  rime.Field
 	off         rime.Field
 	many, mono  rime.Field
@@ -47,6 +50,7 @@ var swatches = []color.NRGBA{
 
 func newParts() parts {
 	p := parts{names: []string{"Files", "Changes", "Preview", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
+		budget: rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:  rime.Field{Hint: "A few lines", Lines: 2},
 		mono:  rime.Field{Lines: 3, Mono: true},
@@ -406,6 +410,17 @@ func (g *gallery) views() []row {
 
 func (g *gallery) values() []row {
 	th, p := g.th, &g.parts
+	steps := func(s *rime.StepSlider) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.StepSlider(gtx, s, 200)
+			return d
+		}
+	}
+	says := func(format string, s *rime.StepSlider) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return th.Text(rime.Body, th.Fg2, fmt.Sprintf(format, s.Value)).Layout(gtx)
+		}
+	}
 	return []row{
 		{name: "Slider", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &p.slider, 200) },
@@ -414,6 +429,10 @@ func (g *gallery) values() []row {
 			},
 			off(func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &widget.Float{Value: .4}, 200) }),
 		}},
+		{name: "StepSlider", states: []layout.Widget{steps(&p.budget), says("$%g", &p.budget)}},
+		{name: "From below zero", under: true, states: []layout.Widget{steps(&p.degrees), says("%g °C", &p.degrees)}},
+		{name: "Few steps", under: true, states: []layout.Widget{steps(&p.speed), says("%gx", &p.speed)}},
+		{name: "Disabled", under: true, states: []layout.Widget{off(steps(&rime.StepSlider{Value: 40}))}},
 		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			if g.btn("step less").Clicked(gtx) {
 				p.steps--

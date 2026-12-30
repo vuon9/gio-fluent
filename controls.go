@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -430,11 +431,18 @@ func (th *Theme) knob(gtx layout.Context, size image.Point) {
 	Fill(gtx, size, 10, white)
 }
 
-// Slider picks a value: a track filled up to a knob that drags. Left and
-// Right move it a step while the keys are on it. In a disabled gtx it is dim.
+// Slider picks a value: a track filled up to a knob that drags. While the keys
+// are on it, the arrow keys move it a step, and with Shift, or Page Up and Page
+// Down, a big one. Home and End go to its ends. In a disabled gtx it is dim.
+// For a value in steps, such as 0 to 200 by 5, use StepSlider.
 func (th *Theme) Slider(gtx layout.Context, f *widget.Float, width unit.Dp) layout.Dimensions {
+	f.Update(gtx)
+	f.Value = float32(sliderKeys(gtx, f, float64(f.Value), 0, 1, .05, .2))
+	return th.slider(gtx, f, width)
+}
+
+func (th *Theme) slider(gtx layout.Context, f *widget.Float, width unit.Dp) layout.Dimensions {
 	defer th.dim(gtx)()
-	sliderKeys(gtx, f)
 	size, knob, line := image.Pt(gtx.Dp(width), gtx.Dp(24)), gtx.Dp(26), gtx.Dp(6)
 	x := int(f.Value * float32(size.X-knob))
 	track := func(w int, c color.NRGBA) {
@@ -458,23 +466,85 @@ func (th *Theme) Slider(gtx layout.Context, f *widget.Float, width unit.Dp) layo
 	return layout.Dimensions{Size: size}
 }
 
-// sliderStep is how far a key moves a Slider.
-const sliderStep = .05
-
-func sliderKeys(gtx layout.Context, f *widget.Float) {
+// sliderKeys is v after the keys pressed on the slider f, from lo to hi.
+func sliderKeys(gtx layout.Context, f *widget.Float, v, lo, hi, step, big float64) float64 {
+	named := func(n key.Name) key.Filter { return key.Filter{Focus: f, Name: n, Optional: key.ModShift} }
 	for {
-		ev, ok := gtx.Event(key.FocusFilter{Target: f}, key.Filter{Focus: f, Name: key.NameLeftArrow}, key.Filter{Focus: f, Name: key.NameRightArrow})
+		ev, ok := gtx.Event(key.FocusFilter{Target: f}, named(key.NameLeftArrow), named(key.NameRightArrow), named(key.NameUpArrow), named(key.NameDownArrow),
+			named(key.NamePageUp), named(key.NamePageDown), named(key.NameHome), named(key.NameEnd))
 		if !ok {
-			return
+			return v
 		}
-		if e, ok := ev.(key.Event); ok && e.State == key.Press {
-			by := float32(sliderStep)
-			if e.Name == key.NameLeftArrow {
-				by = -by
-			}
-			f.Value = min(max(f.Value+by, 0), 1)
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press {
+			continue
 		}
+		by := step
+		if e.Modifiers.Contain(key.ModShift) {
+			by = big
+		}
+		switch e.Name {
+		case key.NameRightArrow, key.NameUpArrow:
+			v += by
+		case key.NameLeftArrow, key.NameDownArrow:
+			v -= by
+		case key.NamePageUp:
+			v += big
+		case key.NamePageDown:
+			v -= big
+		case key.NameHome:
+			v = lo
+		case key.NameEnd:
+			v = hi
+		}
+		v = min(max(v, lo), hi)
 	}
+}
+
+// StepSlider is a Slider for a value from Min to Max, in steps from Min on. The
+// zero value goes from 0 to 100 by 1.
+type StepSlider struct {
+	Value    float64
+	Min, Max float64 // 0 and 100 when both are 0
+	Step     float64 // 1 when 0
+	Big      float64 // what Shift, Page Up and Page Down move it by: 10 steps when 0
+
+	f widget.Float
+}
+
+// StepSlider draws s, and says whether a person changed its Value now.
+func (th *Theme) StepSlider(gtx layout.Context, s *StepSlider, width unit.Dp) (layout.Dimensions, bool) {
+	lo, hi, step, big := s.Min, s.Max, s.Step, s.Big
+	if lo == 0 && hi == 0 {
+		hi = 100
+	}
+	if step == 0 {
+		step = 1
+	}
+	if big == 0 {
+		big = 10 * step
+	}
+	v := s.Value
+	if s.f.Update(gtx) {
+		v = lo + float64(s.f.Value)*(hi-lo)
+	}
+	v = sliderKeys(gtx, &s.f, v, lo, hi, step, big)
+	changed := false
+	if v != s.Value {
+		v = onStep(v, lo, hi, step)
+		changed = v != s.Value
+		s.Value = v
+	}
+	s.f.Value = float32(min(max((s.Value-lo)/(hi-lo), 0), 1))
+	return th.slider(gtx, &s.f, width), changed
+}
+
+// onStep is the step nearest to v, of those from lo that are not over hi.
+func onStep(v, lo, hi, step float64) float64 {
+	n := min(math.Round((v-lo)/step), math.Floor((hi-lo)/step+1e-9))
+	// 15 digits, as 3 steps of 0.1 are 0.30000000000000004.
+	v, _ = strconv.ParseFloat(strconv.FormatFloat(lo+n*step, 'g', 15, 64), 64)
+	return v
 }
 
 // Divider is a 1dp line across the space given, or down it.
