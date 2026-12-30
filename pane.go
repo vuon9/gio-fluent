@@ -24,7 +24,9 @@ import (
 
 // PaneTitle is a TitleBar's lead: the pane's name.
 func (th *Theme) PaneTitle(title string) layout.Widget {
-	return th.Strong(Body, th.Fg1, title).Layout
+	l := th.Strong(Body, th.Fg1, title)
+	l.MaxLines = 1
+	return l.Layout
 }
 
 // Tab is one tab of a row of tabs.

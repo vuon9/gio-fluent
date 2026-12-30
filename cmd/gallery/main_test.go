@@ -24,10 +24,11 @@ type screen struct {
 	r    input.Router
 	now  time.Time
 	high int // of the window
+	wide int
 }
 
 func newScreen(page string) *screen {
-	s := &screen{g: newGallery(), now: time.Unix(1000, 0), high: 3200}
+	s := &screen{g: newGallery(), now: time.Unix(1000, 0), high: 3200, wide: 1180}
 	s.g.open(page)
 	s.frame()
 	return s
@@ -37,7 +38,7 @@ func newScreen(page string) *screen {
 func (s *screen) frame() {
 	s.now = s.now.Add(time.Second)
 	ops := new(op.Ops)
-	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, s.high))})
+	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(s.wide, s.high))})
 	s.r.Frame(ops)
 }
 
@@ -371,6 +372,34 @@ func TestCorners(t *testing.T) {
 	s.click(t, "Square")
 	if rime.RadiusX != 0 {
 		t.Fatal(rime.RadiusX)
+	}
+}
+
+// In a narrow window the pages are behind a button, and a pick closes them. Every
+// page has that button.
+func TestNarrow(t *testing.T) {
+	for i, p := range newGallery().pages() {
+		t.Run(p.name, func(t *testing.T) {
+			s := newScreen(p.name)
+			s.wide = 480
+			s.frame()
+			s.frame()
+			if _, ok := s.find("Buttons"); ok && p.name != "Buttons" {
+				t.Error("the pages still show")
+			}
+			s.click(t, "Pages")
+			for range 5 {
+				s.frame()
+			}
+			to := "Form"
+			if p.name == to {
+				to = "Code"
+			}
+			s.click(t, to)
+			if s.g.page == i || s.g.column.Open {
+				t.Errorf("it is on page %d, and the pages are open: %v", s.g.page, s.g.column.Open)
+			}
+		})
 	}
 }
 

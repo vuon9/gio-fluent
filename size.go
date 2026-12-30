@@ -227,8 +227,9 @@ const (
 	tileX    unit.Dp = 20 // where the corner in it starts
 	tileY    unit.Dp = 14
 
-	narrowest unit.Dp = 48 // a column can be dragged to
-	gripNear  unit.Dp = 5  // beside the line of a column or the edge of a drawer, where it can be dragged
+	narrowest unit.Dp = 48  // a column can be dragged to
+	fillLeast unit.Dp = 120 // a column with no Width, while the others can give it room
+	gripNear  unit.Dp = 5   // beside the line of a column or the edge of a drawer, where it can be dragged
 	gripLong  unit.Dp = 14
 
 	scrollerWidth unit.Dp = 12 // what takes the pointer; the thumb is thinner
@@ -252,6 +253,10 @@ const (
 	dragSlop   unit.Dp = 8  // a tab moves, before it is dragged
 	edge               = 12 // the room a popup keeps from the window's edge
 	windowRoom unit.Dp = 24 // and a dialog
+
+	sideSize  unit.Dp = 216 // a SideColumn
+	sideLeast unit.Dp = 180
+	pageLeast unit.Dp = 480 // the page beside it
 
 	drawerSize    unit.Dp = 340
 	drawerLeast   unit.Dp = 220

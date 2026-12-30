@@ -273,22 +273,26 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: rime.SpaceM, Left: rime.SpaceL, Right: rime.SpaceL, Bottom: rime.SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					search := func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &r.search) }
+					only := func(gtx layout.Context) layout.Dimensions { return th.Segmented(gtx, bs, filters, filters, r.only) }
+					end := func(gtx layout.Context) layout.Dimensions {
+						if n := r.picks; n > 0 {
+							return th.Button(gtx, g.btn("delete runs"), rime.Standard, "delete", "Delete "+number(n))
+						}
+						return th.Line(rime.Body, th.Fg3, count(len(rows), "run")).Layout(gtx)
+					}
+					if gtx.Constraints.Max.X < gtx.Dp(640) { // the search has a line of its own
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(search), layout.Rigid(layout.Spacer{Height: rime.SpaceS}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(only), layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(end))
+							}))
+					}
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							gtx.Constraints.Max.X = gtx.Dp(230)
-							return th.Field(gtx, &r.search)
+							return search(gtx)
 						}),
-						layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Segmented(gtx, bs, filters, filters, r.only)
-						}),
-						layout.Flexed(1, layout.Spacer{}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if n := r.picks; n > 0 {
-								return th.Button(gtx, g.btn("delete runs"), rime.Standard, "delete", "Delete "+number(n))
-							}
-							return th.Text(rime.Body, th.Fg3, count(len(rows), "run")).Layout(gtx)
-						}))
+						layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout), layout.Rigid(only), layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(end))
 				}),
 				layout.Rigid(layout.Spacer{Height: rime.SpaceM}.Layout),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {

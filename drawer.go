@@ -43,6 +43,7 @@ type Drawer struct {
 	size        int
 	out         int // how far it is dragged out
 	room        unit.Dp
+	bare        bool // it has no title, X or edge to drag, and what is in it fills it
 }
 
 // Side is a side of the window.
@@ -113,10 +114,14 @@ func (th *Theme) Drawer(gtx layout.Context, d *Drawer, w layout.Widget) {
 		gtx = gtx.Disabled()
 	}
 	if !d.Beside && d.Open {
-		defer d.fence.open(gtx, d, &d.x)()
+		last := event.Tag(&d.x)
+		if d.bare {
+			last = d
+		}
+		defer d.fence.open(gtx, d, last)()
 	}
 	th.drawerCard(gtx, d, w)
-	if d.Open {
+	if d.Open && !d.bare {
 		th.drawerGrip(gtx, d)
 	}
 }
@@ -243,6 +248,10 @@ func (th *Theme) drawerCard(gtx layout.Context, d *Drawer, w layout.Widget) {
 	th.Frost(gtx, size, th.Corner())
 	defer Shape(gtx, size, th.Corner()).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, d) // takes the clicks beside what is in it, and the keys
+	if d.bare {
+		w(gtx)
+		return
+	}
 	layout.UniformInset(SpaceXL).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = gtx.Constraints.Max
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

@@ -27,7 +27,7 @@ func main() {
 	flag.Parse()
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(least, 560))
+		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(420, 400))
 		show := run
 		if *fast {
 			show = speed
@@ -122,6 +122,7 @@ type gallery struct {
 	navigation navigation
 	menubar    menubar
 	drawers    drawers
+	column     rime.SideColumn
 	codes      codes
 	people     people
 	bars       bars
@@ -168,6 +169,7 @@ func newGallery() *gallery {
 		files:      newFiles(),
 		iconSearch: rime.Field{Hint: "Search", Icon: "search", Small: true},
 		rename:     rime.Field{Label: "Name"},
+		column:     rime.SideColumn{Title: "Pages"},
 		palette:    rime.Palette{Hint: "What do you want to do?"},
 	}
 	g.textSize = 14
@@ -308,7 +310,11 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	for i, p := range pages {
 		names[i] = p.name
 	}
+	at := g.page
 	nav := g.choice(gtx, "page", &g.page, names)
+	if g.page != at {
+		g.column.Open = false
+	}
 	theme := g.choice(gtx, "theme", &g.look.dark, themes)
 	if was != g.look {
 		g.retheme()
@@ -321,18 +327,9 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	defer th.End(gtx)
 	th.Backdrop(gtx, false)
 	g.drawerRoom(gtx).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					gtx.Constraints.Max.X = gtx.Dp(216)
-					return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) })
-				}),
-				layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					gtx.Constraints.Min = gtx.Constraints.Max
-					return pages[g.page].draw(gtx)
-				}))
-		})
+		return th.SideColumn(gtx, &g.column,
+			func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) },
+			func(gtx layout.Context) layout.Dimensions { return pages[g.page].draw(gtx) })
 	})
 	g.drawerLayer(gtx)
 	top := gtx

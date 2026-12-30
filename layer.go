@@ -48,6 +48,7 @@ type layer struct {
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
 	pop              *Popover          // the last one that opened under the pointer
+	side             *SideColumn       // the folded one whose button the next TitleBar takes
 }
 
 // barIn is what the controls in a Toolbar go by.

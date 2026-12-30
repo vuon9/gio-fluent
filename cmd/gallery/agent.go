@@ -163,6 +163,14 @@ func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 	s := a.all[a.open]
 	g.agentUpdate(gtx, s)
 	th.Arrows(gtx, bs, a.open, false)
+	chat := func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = gtx.Constraints.Max
+		return g.pane(gtx, s.name, func(gtx layout.Context) layout.Dimensions { return g.conversation(gtx, s) },
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return g.sessionMenu(gtx, s) }))
+	}
+	if g.column.Folded() { // the sessions are in the menu
+		return chat(gtx)
+	}
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = gtx.Dp(224)
@@ -187,22 +195,31 @@ func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 			})
 		}),
 		layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),
-		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min = gtx.Constraints.Max
-			return g.pane(gtx, s.name, func(gtx layout.Context) layout.Dimensions { return g.conversation(gtx, s) },
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return g.sessionMenu(gtx, s) }))
-		}))
+		layout.Flexed(1, chat))
 }
 
 func (g *gallery) sessionMenu(gtx layout.Context, s *session) layout.Dimensions {
 	a, m := &g.agent, g.menu("session")
 	m.Title, m.Right = "Session", true
-	d, i := g.th.IconMenu(gtx, m, "more_horizontal", false, []rime.MenuItem{
+	items := []rime.MenuItem{
 		{Icon: "copy", Label: "Duplicate"},
 		{Icon: "rename", Label: "Rename"},
 		{Icon: "delete", Label: "Delete", Danger: true},
-	})
+	}
+	if g.column.Folded() { // there is no list of them beside it
+		items = append(items, rime.MenuItem{Label: "Sessions", Heading: true}, rime.MenuItem{Icon: "compose", Label: "New"})
+		for i, s := range a.all {
+			items = append(items, rime.MenuItem{Label: s.name, Checked: i == a.open})
+		}
+	}
+	d, i := g.th.IconMenu(gtx, m, "more_horizontal", false, items)
 	switch i {
+	case 4:
+		g.newSession()
+	default:
+		if i > 4 {
+			a.open = i - 5
+		}
 	case 0:
 		c := newSession(s.name+" 2", s.turns...)
 		a.all = append(a.all, c)
