@@ -51,14 +51,14 @@ func TestGlide(t *testing.T) {
 // the one before them was.
 func TestGlidesOn(t *testing.T) {
 	tt := newTipTest()
-	tt.to(image.Pt(16, 16), tipRest)
+	tt.to(tt.at(0), tipRest)
 	was := tt.th.l.tipBox.Inset(int(SpaceXS))
-	tt.to(image.Pt(56, 16), 0)
+	tt.to(tt.at(1), 0)
 	if g := tt.th.l.tipGlide; g.from != was {
 		t.Errorf("a title glides from %v, want %v", g.from, was)
 	}
 	tt.to(image.Pt(600, 400), time.Minute)
-	tt.to(image.Pt(16, 16), tipRest)
+	tt.to(tt.at(0), tipRest)
 	if g := tt.th.l.tipGlide; !g.from.Empty() {
 		t.Errorf("one that comes alone glides from %v", g.from)
 	}

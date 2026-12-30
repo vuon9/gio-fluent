@@ -215,7 +215,7 @@ func TestNumberArrows(t *testing.T) {
 	is("let go", 9)
 	nt.send(mouse(pointer.Press, less, key.ModShift), mouse(pointer.Release, less, 0))
 	is("down with Shift", 0)
-	edge := f32.Pt(198, more.Y+10)
+	edge := f32.Pt(198, more.Y+float32(ControlHeight/2)-6) // still of the upper one
 	nt.send(mouse(pointer.Press, edge, 0), mouse(pointer.Release, edge, 0))
 	is("up, at the very edge of the field", 1)
 	if nt.changed != 6 {

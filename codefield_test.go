@@ -182,16 +182,23 @@ func TestCodeFieldRefused(t *testing.T) {
 	}
 }
 
+// codeBox is how large a box is.
+func codeBox() (w, h float32) {
+	h = float32(ControlHeight + SpaceM)
+	return h - float32(SpaceSNudge), h
+}
+
 // A click goes to its box, or to the first that is empty.
 func TestCodeFieldClick(t *testing.T) {
 	ct := newCodeTest(CodeField{Group: 3})
 	ct.typed("1234")
 	for box, want := range map[int]int{1: 1, 3: 3, 5: 4} {
-		x := float32(box)*(38+8) + 19
+		w, h := codeBox()
+		x := float32(box)*(w+float32(SpaceS)) + w/2
 		if box >= 3 {
-			x += 22 - 8
+			x += float32(SpaceXL - SpaceS)
 		}
-		ct.press(f32.Pt(x, 20))
+		ct.press(f32.Pt(x, h/2))
 		if ct.c.at != want || !ct.r.Source().Focused(&ct.c.Editor) {
 			t.Errorf("a click in box %d went to %d, want %d", box, ct.c.at, want)
 		}
@@ -264,12 +271,13 @@ func TestCodeFieldErrorColors(t *testing.T) {
 	if err := w.Screenshot(img); err != nil {
 		t.Fatal(err)
 	}
+	wide, high := codeBox()
 	for box := range 6 {
 		want := ct.th.Danger
 		if box == 1 {
 			want = ct.th.BrandFg
 		}
-		if got := img.RGBAAt(box*(38+8), 22); !near(got, want) {
+		if got := img.RGBAAt(box*int(wide+float32(SpaceS)), int(high/2)); !near(got, want) {
 			t.Errorf("the border of box %d is %v, want %v", box, got, want)
 		}
 	}

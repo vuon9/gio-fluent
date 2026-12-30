@@ -62,18 +62,19 @@ func (ct *columnTest) settle() {
 
 // The column gives way to the page, and folds when there is no room for both.
 func TestSideColumnFolds(t *testing.T) {
+	gap := int(paneGap) // at both sides, and between the two
 	for _, tt := range []struct {
 		name       string
 		wide       int
 		set        func(s *SideColumn)
 		side, page int
 	}{
-		{"roomy", 800, nil, 216, 548},
-		{"it gives way", 720, nil, 204, 480},
-		{"as narrow as it gets", 696, nil, 180, 480},
-		{"folded", 695, nil, 0, 671},
-		{"a page that needs less", 500, func(s *SideColumn) { s.Page = 280 }, 184, 280},
-		{"a wide one", 800, func(s *SideColumn) { s.Size = 260 }, 260, 504},
+		{"roomy", 800, nil, 216, 584 - 3*gap},
+		{"it gives way", 684 + 3*gap, nil, 204, 480},
+		{"as narrow as it gets", 660 + 3*gap, nil, 180, 480},
+		{"folded", 659 + 3*gap, nil, 0, 659 + gap},
+		{"a page that needs less", 464 + 3*gap, func(s *SideColumn) { s.Page = 280 }, 184, 280},
+		{"a wide one", 800, func(s *SideColumn) { s.Size = 260 }, 260, 540 - 3*gap},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ct := newColumnTest(tt.wide)
@@ -127,6 +128,8 @@ func TestSideColumnOpens(t *testing.T) {
 // Its button closes it in a window with room for both, and opens it again. In a
 // narrow window the button still opens it over the page.
 func TestSideColumnCloses(t *testing.T) {
+	gap := int(paneGap)
+	beside, whole := 584-3*gap, 800-2*gap // the page with the column, and without
 	ct := newColumnTest(800)
 	is := func(what string, side, page int, button string) {
 		t.Helper()
@@ -145,30 +148,30 @@ func TestSideColumnCloses(t *testing.T) {
 			t.Errorf("%s: its button is %q, want %q", what, s, button)
 		}
 	}
-	is("at first", 216, 548, "Hide pages")
+	is("at first", 216, beside, "Hide pages")
 	ct.click(t, "Hide pages")
-	if ct.side.X != 216 || ct.page.X <= 548 || ct.page.X >= 776 {
+	if ct.side.X != 216 || ct.page.X <= beside || ct.page.X >= whole {
 		t.Errorf("it does not glide: in the next frame the page is %d wide", ct.page.X)
 	}
-	is("closed", 0, 776, "Pages")
+	is("closed", 0, whole, "Pages")
 	if ct.s.Folded() || !ct.s.Closed {
 		t.Errorf("folded %v and closed %v", ct.s.Folded(), ct.s.Closed)
 	}
 	ct.wide = 600
-	is("closed, in a narrow window", 0, 576, "Pages")
+	is("closed, in a narrow window", 0, 600-2*gap, "Pages")
 	ct.click(t, "Pages")
-	is("opened there", 216, 576, "Pages")
+	is("opened there", 216, 600-2*gap, "Pages")
 	ct.wide = 800
-	is("and in a wide one again", 0, 776, "Pages")
+	is("and in a wide one again", 0, whole, "Pages")
 	ct.click(t, "Pages")
-	is("opened", 216, 548, "Hide pages")
+	is("opened", 216, beside, "Hide pages")
 
 	ct.untitled = true
-	is("a page with no title", 216, 548, "")
+	is("a page with no title", 216, beside, "")
 	ct.s.Closed = true
-	is("and closed by the app", 0, 776, "Pages")
+	is("and closed by the app", 0, whole, "Pages")
 
-	for closed, page := range map[bool]int{false: 548, true: 776} { // it does not glide in as the app starts
+	for closed, page := range map[bool]int{false: beside, true: whole} { // it does not glide in as the app starts
 		ct = newColumnTest(800)
 		ct.s = SideColumn{Title: "FAQ", Closed: closed}
 		ct.frame()
@@ -193,7 +196,7 @@ func TestSideColumnDrags(t *testing.T) {
 		{"wider", "", 30, 246},
 		{"narrower", "", -20, 196},
 		{"no narrower than it can be", "", -150, 180},
-		{"no wider than the page leaves", "", 300, 284},
+		{"no wider than the page leaves", "", 300, 320 - 3*paneGap},
 		{"with no gap", "none", 30, 246},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

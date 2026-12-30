@@ -135,7 +135,7 @@ func TestComboboxPointer(t *testing.T) {
 	ct.click(t, "Show the list")
 	ct.frame()
 	is("the arrow again", ` "" closed`)
-	ct.press(f32.Pt(200, 90))
+	ct.press(layout.FPt(ct.c.box.Min.Add(ct.c.box.Max).Div(2)))
 	ct.frame()
 	is("in the field", ` "" open`)
 	ct.clickText(t, "Hue")
@@ -210,7 +210,7 @@ func TestComboboxGrows(t *testing.T) {
 		if one := box.Dy() == empty.Dy(); one != (n < 6) || box.Min != empty.Min || box.Dx() != 300 {
 			t.Errorf("%d chips: the box is at %v, and was at %v", n, box, empty)
 		}
-		if ct.c.listed.Min != image.Pt(100, box.Max.Y+4) {
+		if ct.c.listed.Min != image.Pt(100, box.Max.Y+int(SpaceXS)) {
 			t.Errorf("%d chips: the list is at %v, and the box at %v", n, ct.c.listed, box)
 		}
 		var x image.Rectangle

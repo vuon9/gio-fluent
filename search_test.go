@@ -57,9 +57,10 @@ func (st *searchTest) rest() {
 func (st *searchTest) is(t *testing.T, what string, open bool, text, focus string) {
 	t.Helper()
 	st.rest()
-	wide := 32
+	high := int(ControlHeight)
+	wide := high
 	if open {
-		wide = 200
+		wide = int(searchWide)
 	}
 	got := st.name(st.r.Source().Focus())
 	switch st.r.Source().Focus() {
@@ -68,8 +69,8 @@ func (st *searchTest) is(t *testing.T, what string, open bool, text, focus strin
 	case &st.s.icon:
 		got = "icon"
 	}
-	if st.high != 32 || st.low != 32 {
-		t.Errorf("%s: it was %d to %d high, and a button is 32", what, st.low, st.high)
+	if st.high != high || st.low != high {
+		t.Errorf("%s: it was %d to %d high, and a button is %d", what, st.low, st.high, high)
 	}
 	if st.s.Open != open || st.wide != wide || st.s.Text() != text || got != focus {
 		t.Errorf("%s: open %v, %d wide, %q, the keys are at %s; want %v, %d, %q, %s", what, st.s.Open, st.wide, st.s.Text(), got, open, wide, text, focus)

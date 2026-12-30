@@ -276,8 +276,8 @@ func TestToolbarUprightText(t *testing.T) {
 			}
 		}
 	}
-	if across := sizes(&Toolbar{}, nil, cs, "Open")[0]; across.Y != 32 {
-		t.Errorf("across, a button is %v, want 32 high", across)
+	if across := sizes(&Toolbar{}, nil, cs, "Open")[0]; across.Y != int(ControlHeight) {
+		t.Errorf("across, a button is %v, want %v high", across, ControlHeight)
 	}
 }
 

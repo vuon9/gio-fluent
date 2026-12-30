@@ -183,7 +183,7 @@ func TestAutocompleteKeys(t *testing.T) {
 func TestAutocompletePointer(t *testing.T) {
 	at := newAutoTest(Autocomplete{Clear: true})
 	at.typed("os")
-	if want := image.Pt(100, 50+24); at.a.box.Min.X != want.X || at.a.box.Dx() != 300 || at.a.listed.Min != image.Pt(100, at.a.box.Max.Y+4) || at.a.listed.Dx() != 300 {
+	if at.a.box.Min.X != 100 || at.a.box.Dx() != 300 || at.a.listed.Min != image.Pt(100, at.a.box.Max.Y+int(SpaceXS)) || at.a.listed.Dx() != 300 {
 		t.Errorf("the box is at %v and the list at %v, for a field at %v", at.a.box, at.a.listed, at.at)
 	}
 	at.clickText(t, "Oslo")
@@ -204,12 +204,12 @@ func TestAutocompletePointer(t *testing.T) {
 	at.is(t, "in another field", "")
 
 	at = newAutoTest(Autocomplete{OnClick: true, Limit: 1})
-	at.press(f32.Pt(200, 90))
+	at.click(t, "City")
 	at.frame()
 	at.is(t, "the first click in the field", "Asia Hanoi")
 	at.keys(key.NameEscape)
 	at.is(t, "Esc", "")
-	at.press(f32.Pt(200, 90))
+	at.click(t, "City")
 	at.is(t, "another click", "Asia Hanoi")
 }
 

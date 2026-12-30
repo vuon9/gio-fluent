@@ -18,7 +18,7 @@ import (
 	"gioui.org/unit"
 )
 
-// codeBench is a CodeView in a window of 400 by 200, and what a mouse and
+// codeBench is a CodeView 400 wide, with room for 9 rows, and what a mouse and
 // keys do to it.
 type codeBench struct {
 	th   *Theme
@@ -42,7 +42,7 @@ func newCodeBench(text string) *codeBench {
 func (b *codeBench) frame() {
 	b.now = b.now.Add(20 * time.Millisecond)
 	ops := new(op.Ops)
-	b.th.CodeView(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, 200))}, b.c)
+	b.th.CodeView(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, 2*int(SpaceMNudge)+9*int(codeHeight)))}, b.c)
 	b.r.Frame(ops)
 }
 
@@ -50,11 +50,12 @@ func (b *codeBench) frame() {
 // a fixed-width font. A col of -1 is on the row's number.
 func (b *codeBench) spot(row, col int) f32.Point {
 	digits := len(fmt.Sprint(len(b.c.lines)))
-	left := 16 + float32(math.Ceil(float64(b.cell)*float64(digits))) + 18
+	left := 2*float32(SpaceL) + float32(math.Ceil(float64(b.cell)*float64(digits)))
+	y := float32(SpaceMNudge) + float32(codeHeight)*(float32(row)+.5)
 	if col < 0 {
-		return f32.Pt(18, 10+20*float32(row)+10)
+		return f32.Pt(float32(SpaceL)+2, y)
 	}
-	return f32.Pt(left+b.cell*float32(col)+1, 10+20*float32(row)+10)
+	return f32.Pt(left+b.cell*float32(col)+3, y)
 }
 
 func (b *codeBench) send(k pointer.Kind, at f32.Point, mods key.Modifiers) {
@@ -167,7 +168,7 @@ func TestCodeLong(t *testing.T) {
 	}
 	b.at += time.Second
 	b.send(pointer.Press, b.spot(0, 0), 0)
-	b.send(pointer.Move, f32.Pt(60, 300), 0)
+	b.send(pointer.Move, f32.Pt(60, b.spot(14, 0).Y), 0)
 	for range 50 { // a second
 		b.frame()
 	}

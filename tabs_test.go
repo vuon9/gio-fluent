@@ -91,7 +91,8 @@ func TestTabsUpright(t *testing.T) {
 		at := func(i int) f32.Point { // the middle of a tab in the window
 			return layout.FPt(ts.pt((ts.xs[2*i]+ts.xs[2*i+1])/2, 14).Add(image.Pt(50, 130)))
 		}
-		if upright && !slices.Equal(ts.xs, []int{0, 30, 30, 60, 60, 90, 90, 120}) {
+		h := int(SmallHeight + SpaceXXS) // of an upright one
+		if upright && !slices.Equal(ts.xs, []int{0, h, h, 2 * h, 2 * h, 3 * h, 3 * h, 4 * h}) {
 			t.Fatalf("%s: they are at %v", id, ts.xs)
 		}
 		s.press(at(2))
@@ -100,8 +101,8 @@ func TestTabsUpright(t *testing.T) {
 		}
 		x := image.Pt(ts.xs[3]-12, 14) // the X at the end of b.go
 		if upright {
-			x = image.Pt(200-12, 45)
-			s.press(f32.Pt(200, 175)) // far from its name
+			x = image.Pt(200-12, h*3/2)
+			s.press(f32.Pt(200, float32(130+h*3/2))) // far from its name
 			if picked != 1 {
 				t.Errorf("%s: a click beside the name picks %d", id, picked)
 			}
@@ -144,7 +145,7 @@ func TestTabsUpright(t *testing.T) {
 		picked = 0
 		s.frame()
 		if upright {
-			room.Y = 65 // for two of them
+			room.Y = 2*h + 5 // for two of them
 		} else {
 			room.X = ts.xs[3]
 		}

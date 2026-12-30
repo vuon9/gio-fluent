@@ -13,7 +13,7 @@ import (
 
 // In each size a row holds its name and all of its hint, with room around them.
 func TestFoundRowsHoldHints(t *testing.T) {
-	defer SetSize("")
+	defer SetSize(picked.size)
 	items := []MenuItem{{Label: "Mia Lund", Hint: "Sales"}, {Label: "Sam Okafor"},
 		{Label: "Wim Moss", Hint: "Answers the phone in the morning, and writes to the people who asked for a visit in the afternoon, in all of the offices"}}
 	for _, size := range AllSizes {
