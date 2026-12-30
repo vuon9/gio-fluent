@@ -1,0 +1,120 @@
+package rime
+
+import (
+	"strings"
+
+	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/widget"
+)
+
+// CheckTime is when a Field first says what is wrong with its text. From then
+// on it follows what is typed, so that an error goes as soon as it is fixed.
+type CheckTime int
+
+const (
+	CheckOnSend  CheckTime = iota // when its Form is sent
+	CheckOnLeave                  // when the person leaves it, after typing in it
+	CheckOnType                   // with each change
+)
+
+// Form is the fields that are sent together, from the top down. It holds
+// nothing itself, so make one where you need it: Form{&name, &email}.
+type Form []*Field
+
+// Sent says whether a person sent the form now, with a click on send or with
+// Enter in a field of one line, and nothing is wrong with it. When something is,
+// the first wrong field gets the keys, and wrong is its place in f: scroll to it
+// where it may be out of view. Else wrong is -1.
+//
+// A form that is sent hides its passwords.
+func (f Form) Sent(gtx layout.Context, send *widget.Clickable) (sent bool, wrong int) {
+	try := send.Clicked(gtx)
+	for _, x := range f {
+		if x.Lines > 0 {
+			continue
+		}
+		for {
+			ev, ok := gtx.Event(key.Filter{Focus: &x.Editor, Name: key.NameReturn}, key.Filter{Focus: &x.Editor, Name: key.NameEnter})
+			if !ok {
+				break
+			}
+			if e, ok := ev.(key.Event); ok && e.State == key.Press {
+				try = true
+			}
+		}
+	}
+	if !try {
+		return false, -1
+	}
+	wrong = f.Check()
+	if wrong < 0 {
+		for _, x := range f {
+			x.Shown = false
+		}
+	}
+	return wrong < 0, wrong
+}
+
+// Check checks every field now, and goes to the first wrong one, as Sent does.
+func (f Form) Check() (wrong int) {
+	for _, x := range f {
+		x.tried, x.Err = true, x.problem()
+	}
+	return f.GoToWrong()
+}
+
+// GoToWrong gives the keys to the first field with an Err, and returns its
+// place, or -1. It is for what is only known later, such as a name that is
+// taken: set the Err of that field first. It goes with the next change to it.
+func (f Form) GoToWrong() int {
+	for i, x := range f {
+		if x.Err != "" {
+			x.tried, x.take = true, true
+			return i
+		}
+	}
+	return -1
+}
+
+// problem is what is wrong with what is typed in f, or "".
+func (f *Field) problem() string {
+	if f.Check != nil {
+		if s := f.Check(f.Text()); s != "" {
+			return s
+		}
+	}
+	if f.Required && strings.TrimSpace(f.Text()) == "" {
+		return "Fill this in."
+	}
+	return ""
+}
+
+// checked keeps the Err of f as its CheckAt says. A field that is in no Form and
+// has no check of its own is left to the app.
+func (f *Field) checked(gtx layout.Context) {
+	if f.take {
+		f.take = false
+		gtx.Execute(key.FocusCmd{Tag: &f.Editor})
+		f.Editor.SetCaret(f.Editor.Len(), 0)
+	}
+	if !f.tried && f.CheckAt == CheckOnSend {
+		return
+	}
+	for {
+		if _, ok := f.Editor.Update(gtx); !ok {
+			break
+		}
+	}
+	text, focused := f.Text(), gtx.Focused(&f.Editor)
+	changed, left := f.known && text != f.was, f.focused && !focused
+	f.known, f.was, f.focused = true, text, focused
+	f.typed = f.typed || changed
+	switch {
+	case changed && f.CheckAt == CheckOnType, left && f.typed && f.CheckAt == CheckOnLeave:
+		f.tried = true
+		f.Err = f.problem()
+	case changed && f.tried:
+		f.Err = f.problem()
+	}
+}
