@@ -33,6 +33,9 @@ type Toolbar struct {
 	wide int       // the buttons with a text, when it is upright
 }
 
+// barGap is the room between two controls.
+const barGap = 4
+
 // Toolbar lays out ws in t, with a little room between them. A nil one is a line
 // that sets groups apart.
 func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) layout.Dimensions {
@@ -67,7 +70,7 @@ func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) la
 }
 
 func (t *Toolbar) layout(gtx layout.Context, th *Theme, ws []layout.Widget) layout.Dimensions {
-	const gap, short = 4, 18
+	const gap, short = barGap, 18
 	kids := make([]layout.FlexChild, 0, 2*len(ws))
 	for i, w := range ws {
 		if i > 0 {
