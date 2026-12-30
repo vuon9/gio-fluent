@@ -265,8 +265,10 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef dl, const CVTimeStamp *inNo
 }
 
 CFTypeRef gio_createDisplayLink(void) {
-	CVDisplayLinkRef dl;
-	CVDisplayLinkCreateWithActiveCGDisplays(&dl);
+	CVDisplayLinkRef dl = NULL;
+	if (CVDisplayLinkCreateWithActiveCGDisplays(&dl) != kCVReturnSuccess) {
+		return NULL;
+	}
 	CVDisplayLinkSetOutputCallback(dl, displayLinkCallback, nil);
 	return dl;
 }

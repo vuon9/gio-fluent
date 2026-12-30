@@ -42,7 +42,6 @@ static CFTypeRef newNSString(unichar *chars, NSUInteger length) {
 import "C"
 
 import (
-	"errors"
 	"runtime/cgo"
 	"sync"
 	"sync/atomic"
@@ -115,34 +114,63 @@ func stringToNSString(str string) C.CFTypeRef {
 	return C.newNSString(chars, C.NSUInteger(len(u16)))
 }
 
-func newDisplayLink(callback func()) (*displayLink, error) {
+// createDisplayLink makes the link of the system. It is 0 while no display is
+// on, such as when the screen is locked.
+var createDisplayLink = func() C.CFTypeRef { return C.gio_createDisplayLink() }
+
+// linkRetry is how often a link that could not be made is tried again.
+const linkRetry = time.Second
+
+func newDisplayLink(callback func()) *displayLink {
 	d := &displayLink{
 		callback: callback,
 		done:     make(chan struct{}),
 		states:   make(chan bool),
 		dids:     make(chan uint64),
 	}
-	dl := C.gio_createDisplayLink()
-	if dl == 0 {
-		return nil, errors.New("app: failed to create display link")
-	}
-	go d.run(dl)
-	return d, nil
+	go d.run(createDisplayLink())
+	return d
 }
 
 func (d *displayLink) run(dl C.CFTypeRef) {
-	defer C.gio_releaseDisplayLink(dl)
-	displayLinks.Store(dl, d)
-	defer displayLinks.Delete(dl)
+	var retry <-chan time.Time
+	if dl != 0 {
+		displayLinks.Store(dl, d)
+	} else {
+		t := time.NewTicker(linkRetry)
+		defer t.Stop()
+		retry = t.C
+	}
+	defer func() {
+		if dl != 0 {
+			displayLinks.Delete(dl)
+			C.gio_releaseDisplayLink(dl)
+		}
+	}()
+	var display *uint64 // the one asked for before there was a link
 	var stopTimer *time.Timer
 	var tchan <-chan time.Time
 	started := false
 	for {
 		select {
+		case <-retry:
+			if dl = createDisplayLink(); dl == 0 {
+				break
+			}
+			retry = nil
+			displayLinks.Store(dl, d)
+			if display != nil {
+				C.gio_setDisplayLinkDisplay(dl, C.uint64_t(*display))
+			}
+			if started {
+				C.gio_startDisplayLink(dl)
+			}
 		case <-tchan:
 			tchan = nil
 			started = false
-			C.gio_stopDisplayLink(dl)
+			if dl != 0 {
+				C.gio_stopDisplayLink(dl)
+			}
 		case start := <-d.states:
 			switch {
 			case !start && tchan == nil:
@@ -166,10 +194,16 @@ func (d *displayLink) run(dl C.CFTypeRef) {
 				atomic.StoreUint32(&d.running, 1)
 				if !started {
 					started = true
-					C.gio_startDisplayLink(dl)
+					if dl != 0 {
+						C.gio_startDisplayLink(dl)
+					}
 				}
 			}
 		case did := <-d.dids:
+			if dl == 0 {
+				display = &did
+				break
+			}
 			C.gio_setDisplayLinkDisplay(dl, C.uint64_t(did))
 		case <-d.done:
 			return
