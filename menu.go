@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -43,6 +44,12 @@ type MenuItem struct {
 // Menu is a popup list over everything else, opened by its button. A click
 // outside closes it. Up, Down, Home and End go through its items, and so does
 // typing the start of a name. Enter or Space picks.
+//
+// With Field it picks a value of a form, as a select does. It opens over the
+// Checked item. With the keys on the closed button, Up and Down open it, and
+// typing the start of a name picks. For more than one value, set Stay on the
+// items. With no label, the button then says those that are Checked, as many as
+// it has room for, and how many more there are: "Monday, Friday +2".
 type Menu struct {
 	Open   bool
 	Right  bool   // the popup lines up with the button's right edge, for buttons at the right
@@ -51,6 +58,7 @@ type Menu struct {
 	Bare   bool   // no chevron
 	Hover  bool   // it opens when the pointer rests on the button too, and closes when the pointer leaves
 	Field  bool   // the button is a form's field: filled, with arrows up and down
+	Hint   string // in a Field with no label, as nothing is picked yet
 	After  string // a quieter word after the label
 	button widget.Clickable
 	scrim  widget.Clickable
@@ -92,6 +100,8 @@ type Menu struct {
 const (
 	menuPad  = 10 // beside a row's content
 	menuEdge = 6  // around the rows
+	menuMark = 28 // for a row's icon or checkmark
+	fieldPad = 16 // before the text of a Field's button
 )
 
 // searchFrom is how many items make a menu long enough for a search box.
@@ -131,9 +141,20 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	d := th.press(gtx, &m.button, semantic.Button, name, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
 		bg, fg := th.menuPaint(m, items)
+		var several []string // those picked, for the button to say
+		if m.Field && label == "" {
+			for _, it := range items {
+				if it.Stay && it.Checked {
+					several = append(several, it.Label)
+				}
+			}
+			if several == nil && m.Hint != "" {
+				label, fg = m.Hint, th.Fg3
+			}
+		}
 		in := layout.Inset{Top: 5, Bottom: 6, Left: 10, Right: 7}
 		if m.Field {
-			in = layout.Inset{Top: 7, Bottom: 8, Left: 16, Right: 10}
+			in = layout.Inset{Top: 7, Bottom: 8, Left: fieldPad, Right: 10}
 		}
 		return Panel(gtx, bg, transparent, RadiusC, in, func(gtx layout.Context) layout.Dimensions {
 			end := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "chevron_down", 16, th.Fg3) }
@@ -143,11 +164,11 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 			if m.Field {
 				end = func(gtx layout.Context) layout.Dimensions { return upDown(gtx, th.Fg2) }
 			}
-			return th.menuButton(gtx, m, icon, label, fg, end)
+			return th.menuButton(gtx, m, icon, label, several, fg, end)
 		})
 	})
 	track(gtx, &m.at, d.Size)
-	th.menuPopup(gtx, m, d, items, up)
+	th.menuPopup(gtx, m, d, items, up, icon != "")
 	if m.button.Hovered() && !m.Open {
 		th.Tip(gtx, d, m.Title, m.Right)
 	}
@@ -181,18 +202,72 @@ func (th *Theme) menuPaint(m *Menu, items []MenuItem) (bg, fg color.NRGBA) {
 	return bg, fg
 }
 
-func (th *Theme) menuButton(gtx layout.Context, m *Menu, icon, label string, fg color.NRGBA, end layout.Widget) layout.Dimensions {
+// menuButton is what a menu's button shows, on one line: its label, or the
+// names of several, and what is after it.
+func (th *Theme) menuButton(gtx layout.Context, m *Menu, icon, label string, several []string, fg color.NRGBA, end layout.Widget) layout.Dimensions {
+	after := func(gtx layout.Context) layout.Dimensions {
+		if m.After == "" {
+			return layout.Dimensions{}
+		}
+		return layout.Inset{Left: 5}.Layout(gtx, th.Text(Caption+1, th.Fg3, m.After).Layout)
+	}
+	rest := widthOf(gtx, after) + widthOf(gtx, end)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuIcon(gtx, icon, fg) }),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuLabel(gtx, m, label, fg) }),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if m.After == "" {
-				return layout.Dimensions{}
+			gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-rest, 0)
+			if several != nil {
+				return th.menuNames(gtx, several, fg)
 			}
-			return layout.Inset{Left: 5}.Layout(gtx, th.Text(Caption+1, th.Fg3, m.After).Layout)
+			return th.menuLabel(gtx, m, label, fg)
 		}),
+		layout.Rigid(after),
 		layout.Rigid(end),
 	)
+}
+
+// widthOf is how wide w is, without drawing it.
+func widthOf(gtx layout.Context, w layout.Widget) int {
+	defer op.Record(gtx.Ops).Stop()
+	return w(gtx).Size.X
+}
+
+// menuNames says as many names as there is room for, and how many more there
+// are. The first is always there, cut when it has to be.
+func (th *Theme) menuNames(gtx layout.Context, names []string, fg color.NRGBA) layout.Dimensions {
+	text := func(s string) layout.Widget { return th.Line(Caption+1, fg, s).Layout }
+	wide := gtx
+	wide.Constraints = layout.Constraints{Max: image.Pt(1e6, gtx.Constraints.Max.Y)}
+	more := func(n int) string {
+		if n == 0 {
+			return ""
+		}
+		return " +" + strconv.Itoa(n)
+	}
+	n, says := 1, names[0]
+	for i := 2; i <= len(names); i++ {
+		longer := strings.Join(names[:i], ", ")
+		w := widthOf(wide, text(longer))
+		if w > gtx.Constraints.Max.X { // more names only make it longer
+			break
+		}
+		if w+widthOf(wide, text(more(len(names)-i))) <= gtx.Constraints.Max.X {
+			n, says = i, longer
+		}
+	}
+	left := more(len(names) - n)
+	rest := widthOf(wide, text(left))
+	return layout.Flex{}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-rest, 0)
+			return text(says)(gtx)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if left == "" {
+				return layout.Dimensions{}
+			}
+			return text(left)(gtx)
+		}))
 }
 
 func (th *Theme) menuIcon(gtx layout.Context, icon string, fg color.NRGBA) layout.Dimensions {
@@ -211,7 +286,7 @@ func (th *Theme) menuLabel(gtx layout.Context, m *Menu, label string, fg color.N
 		l.Font.Weight = font.SemiBold
 		return l.Layout(gtx)
 	}
-	return th.Text(Caption+1, fg, label).Layout(gtx)
+	return th.Line(Caption+1, fg, label).Layout(gtx)
 }
 
 // IconMenu is a Menu whose button is an icon alone, in the accent color
@@ -230,7 +305,7 @@ func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, ite
 		return box(gtx, SmallHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
 	})
 	track(gtx, &m.at, d.Size)
-	th.menuPopup(gtx, m, d, items, false)
+	th.menuPopup(gtx, m, d, items, false, false)
 	if m.button.Hovered() && !m.Open && m.Title != "" {
 		th.Tip(gtx, d, m.Title, m.Right)
 	}
@@ -246,7 +321,7 @@ func (th *Theme) BarMenu(gtx layout.Context, m *Menu, items []MenuItem, w layout
 		return th.BarItem(gtx, m.button.Hovered() || m.Open, w)
 	})
 	track(gtx, &m.at, d.Size)
-	th.menuPopup(gtx, m, d, items, true)
+	th.menuPopup(gtx, m, d, items, true, false)
 	if m.button.Hovered() && !m.Open {
 		th.TipAbove(gtx, d, m.Title, m.Right)
 	}
@@ -297,8 +372,12 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 			m.Open = true
 			m.search.SingleLine = true
 			m.search.SetText("")
+			keys := gtx.Focused(&m.button)
 			th.opened(gtx, m, m.at, len(items))
 			m.showChecked(items)
+			if keys && m.Field {
+				m.toChecked(items, false)
+			}
 		}
 	}
 	if m.scrim.Clicked(gtx) {
@@ -306,6 +385,9 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 		th.closed(gtx, m)
 	}
 	picked := -1
+	if m.Field && !m.Open {
+		picked = m.closedKeys(gtx, th, items)
+	}
 	m.keepSubs(items)
 	for level := 0; level <= len(m.subs); level++ {
 		all := m.itemsAt(items, level)
@@ -333,6 +415,58 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 		m.closeSubs(0)
 	}
 	return m.pickSeg(gtx, th, items, picked)
+}
+
+// closedKeys takes the keys on the button of a closed Field: Up and Down open
+// it, and letters pick. It returns the item picked, or -1.
+func (m *Menu) closedKeys(gtx layout.Context, th *Theme, items []MenuItem) int {
+	if !gtx.Focused(&m.button) {
+		return -1
+	}
+	rows := slices.DeleteFunc(m.keyRows(items), func(i int) bool { return len(items[i].Sub) > 0 || items[i].Stay })
+	at, picked := slices.IndexFunc(rows, func(i int) bool { return items[i].Checked }), -1
+	for {
+		ev, ok := gtx.Event(key.Filter{Focus: &m.button, Name: key.NameUpArrow}, key.Filter{Focus: &m.button, Name: key.NameDownArrow},
+			key.Filter{Focus: &m.button, Optional: key.ModShift})
+		if !ok {
+			return picked
+		}
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press {
+			continue
+		}
+		if e.Name == key.NameUpArrow || e.Name == key.NameDownArrow {
+			m.Open = true
+			m.search.SetText("")
+			th.opened(gtx, m, m.at, len(items))
+			m.showChecked(items)
+			m.toChecked(items, e.Name == key.NameUpArrow)
+			return picked
+		}
+		if i := m.typeTo(gtx, items, rows, at, e); i >= 0 {
+			at = slices.Index(rows, i)
+			if !items[i].Checked {
+				picked = i
+			}
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	}
+}
+
+// toChecked puts the keys on the first Checked item, or with none on the first
+// or the last.
+func (m *Menu) toChecked(items []MenuItem, last bool) {
+	rows := m.keyRows(items)
+	if len(rows) == 0 {
+		return
+	}
+	m.hl = rows[0]
+	if last {
+		m.hl = rows[len(rows)-1]
+	}
+	if i := slices.IndexFunc(rows, func(i int) bool { return items[i].Checked }); i >= 0 {
+		m.hl = rows[i]
+	}
 }
 
 // pick takes a pick of an item: it opens its sub menu, or is the one a menu
@@ -615,8 +749,9 @@ func (th *Theme) closed(gtx layout.Context, m *Menu) {
 	th.giveBack(gtx, m.back)
 }
 
-// menuPopup draws an open menu's items next to its button of size d.
-func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, items []MenuItem, up bool) {
+// menuPopup draws an open menu's items next to its button of size d, which has
+// an icon or not.
+func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, items []MenuItem, up, icon bool) {
 	m.size = d.Size
 	if !m.Open {
 		return
@@ -630,7 +765,12 @@ func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, ite
 	pm := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(360), gtx.Dp(440))}
-	g.Constraints.Max.X = th.menuWidth(g, items)
+	over := m.overItem(items)
+	least := gtx.Dp(160)
+	if over >= 0 { // it covers its button
+		least = d.Size.X + gtx.Dp(menuMark)
+	}
+	g.Constraints.Max.X = th.menuWidth(g, items, least)
 	body := menuBody(items)
 	pd := Appear(g, m.since, func(gtx layout.Context) layout.Dimensions {
 		return th.popup(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -639,6 +779,9 @@ func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, ite
 	})
 	panel := pm.Stop()
 	x, y := th.menuAt(gtx, m, d, pd, up)
+	if over >= 0 {
+		x, y = th.menuOver(gtx, m, d, pd, icon, m.listTop(m.shown(items, body), over), m.high[over].row)
+	}
 	func() {
 		defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
 		area := clip.Rect{Max: pd.Size}.Push(gtx.Ops)
@@ -651,14 +794,38 @@ func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, ite
 	op.Defer(gtx.Ops, macro.Stop())
 }
 
+// overItem is the item a Field opens over: the Checked one, or -1 where there
+// are several, or a search box over them.
+func (m *Menu) overItem(items []MenuItem) int {
+	if !m.Field || len(items) >= searchFrom || slices.ContainsFunc(items, func(it MenuItem) bool { return it.Stay || it.Foot }) {
+		return -1
+	}
+	return slices.IndexFunc(items, func(it MenuItem) bool { return it.Checked })
+}
+
+// menuOver is where a menu is whose row, high and top under its first, lies
+// over the button of size d, text on text.
+func (th *Theme) menuOver(gtx layout.Context, m *Menu, d, pd layout.Dimensions, icon bool, top, high int) (x, y int) {
+	text := gtx.Dp(fieldPad)
+	if icon {
+		text += gtx.Dp(20)
+	}
+	x = text - gtx.Dp(menuEdge) - gtx.Dp(menuPad) - gtx.Dp(menuMark)
+	y = (d.Size.Y-high)/2 - gtx.Dp(menuEdge) - top
+	if m.placed {
+		x, y = th.place(gtx, m.org, x, y, y, pd.Size)
+	}
+	return x, y
+}
+
 // menuWidth is the widest a menu may be, or for a short one what its widest
-// row takes.
-func (th *Theme) menuWidth(gtx layout.Context, items []MenuItem) int {
+// row takes, and least at the least.
+func (th *Theme) menuWidth(gtx layout.Context, items []MenuItem, least int) int {
 	if len(items) >= searchFrom || slices.ContainsFunc(items, func(it MenuItem) bool { return it.Seg != nil }) {
 		return gtx.Constraints.Max.X
 	}
 	defer op.Record(gtx.Ops).Stop() // only measured
-	w := gtx.Dp(160)
+	w := least
 	for _, it := range items {
 		d := layout.Flex{}.Layout(gtx, th.menuRow(new(widget.Clickable), it, th.Fg1, layout.Rigid)...)
 		w = max(w, d.Size.X+gtx.Dp(2*menuPad+2*menuEdge))
@@ -859,7 +1026,7 @@ func (th *Theme) Context(gtx layout.Context, m *ContextMenu, key string, items f
 	its := items()
 	picked := m.update(gtx, th, its)
 	off := op.Offset(image.Pt(m.click.X, 0)).Push(gtx.Ops)
-	th.menuPopup(gtx, &m.Menu, layout.Dimensions{Size: image.Pt(0, m.click.Y-gtx.Dp(4))}, its, false)
+	th.menuPopup(gtx, &m.Menu, layout.Dimensions{Size: image.Pt(0, m.click.Y-gtx.Dp(4))}, its, false, false)
 	off.Pop()
 	return d, picked
 }
@@ -960,7 +1127,7 @@ func (th *Theme) menuLead(gtx layout.Context, it MenuItem, fg color.NRGBA) layou
 	if it.bare {
 		return layout.Dimensions{}
 	}
-	size := image.Pt(gtx.Dp(28), gtx.Dp(16))
+	size := image.Pt(gtx.Dp(menuMark), gtx.Dp(16))
 	if it.Checked {
 		Icon(gtx, "checkmark", 16, th.BrandFg)
 	} else if it.Icon != "" {
