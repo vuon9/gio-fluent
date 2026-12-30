@@ -30,12 +30,13 @@ func (th *Theme) mark(gtx layout.Context, on bool, r unit.Dp, in func(gtx layout
 	return layout.Dimensions{Size: size}
 }
 
-// Checkbox is a choice of its own, on or off.
+// Checkbox is a choice of its own, on or off. In a disabled gtx it is dim.
 func (th *Theme) Checkbox(gtx layout.Context, c *widget.Clickable, on bool, label string) layout.Dimensions {
 	return th.choice(gtx, c, semantic.CheckBox, on, label, func(gtx layout.Context) layout.Dimensions { return th.Check(gtx, on) })
 }
 
-// Radio is one choice of a few, of which one is picked.
+// Radio is one choice of a few, of which one is picked. In a disabled gtx it
+// is dim.
 func (th *Theme) Radio(gtx layout.Context, c *widget.Clickable, on bool, label string) layout.Dimensions {
 	return th.choice(gtx, c, semantic.RadioButton, on, label, func(gtx layout.Context) layout.Dimensions {
 		return th.mark(gtx, on, pill, func(gtx layout.Context) {
@@ -46,6 +47,7 @@ func (th *Theme) Radio(gtx layout.Context, c *widget.Clickable, on bool, label s
 }
 
 func (th *Theme) choice(gtx layout.Context, c *widget.Clickable, class semantic.ClassOp, on bool, label string, box layout.Widget) layout.Dimensions {
+	defer th.dim(gtx)()
 	gtx.Constraints.Min = image.Point{}
 	return th.press(gtx, c, class, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
@@ -57,8 +59,13 @@ func (th *Theme) choice(gtx layout.Context, c *widget.Clickable, class semantic.
 }
 
 // Stepper changes a value a step at a time: less, the value, more. In what
-// it counts, what names the buttons for screen readers.
+// it counts, what names the buttons for screen readers. In a disabled gtx it is
+// dim.
 func (th *Theme) Stepper(gtx layout.Context, less, more *widget.Clickable, value, what string) layout.Dimensions {
+	track, text := th.Control, th.Fg1
+	if !gtx.Enabled() {
+		track, text = th.Hover, th.Disabled
+	}
 	side := func(c *widget.Clickable, icon, name string) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.press(gtx, c, semantic.Button, name+" "+what, RadiusC, func(gtx layout.Context) layout.Dimensions {
@@ -67,12 +74,12 @@ func (th *Theme) Stepper(gtx layout.Context, less, more *widget.Clickable, value
 			})
 		})
 	}
-	return box(gtx, ControlHeight, 0, RadiusC, th.Control, func(gtx layout.Context) layout.Dimensions {
+	return box(gtx, ControlHeight, 0, RadiusC, track, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			side(less, "subtract", "Less"),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = gtx.Dp(44)
-				return layout.Center.Layout(gtx, th.Line(Body, th.Fg1, value).Layout)
+				return layout.Center.Layout(gtx, th.Line(Body, text, value).Layout)
 			}),
 			side(more, "add", "More"))
 	})

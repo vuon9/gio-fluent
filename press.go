@@ -30,6 +30,19 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 	return d
 }
 
+// dim fades what is drawn until the func it returns is called, in a disabled
+// gtx: for a control whose own colors do not say that it does nothing now.
+func (th *Theme) dim(gtx layout.Context) func() {
+	if gtx.Enabled() {
+		return func() {}
+	}
+	by := float32(.6)
+	if th.Dark { // Gio blends light itself, so the same share of white is far stronger
+		by = .22
+	}
+	return paint.PushOpacity(gtx.Ops, by).Pop
+}
+
 // tap lays out w as something for the pointer alone, named for a screen
 // reader: a day or an arrow, which the keys of the part around it do too, so
 // that Tab does not stop at each.

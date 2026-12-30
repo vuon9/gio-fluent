@@ -23,6 +23,7 @@ type parts struct {
 	names       []string // the tabs
 	slider      widget.Float
 	field, bad  rime.Field
+	off         rime.Field
 	many, mono  rime.Field
 	grow, small rime.Field
 	steps       int
@@ -69,6 +70,8 @@ func newParts() parts {
 			{ID: "site/main.go", Name: "main.go", Icon: "document_text"},
 			{ID: "site/a-file-with-a-very-long-name-that-does-not-fit.txt", Name: "a-file-with-a-very-long-name-that-does-not-fit.txt", Icon: "document"}}},
 		{ID: "README.md", Name: "README.md", Icon: "document_text"}}}
+	p.off = rime.Field{Label: "Address", Help: "It comes from your team's settings."}
+	p.off.Editor.SetText("https://example.com")
 	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
 	return p
 }
@@ -79,6 +82,11 @@ type row struct {
 	name   string
 	states []layout.Widget
 	line   layout.Alignment // of the states, in the middle unless set
+}
+
+// off is w while it can do nothing.
+func off(w layout.Widget) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions { return w(gtx.Disabled()) }
 }
 
 func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
@@ -175,6 +183,7 @@ func (g *gallery) fields() []row {
 		{name: "Field, Mono", states: []layout.Widget{field(&p.mono)}},
 		{name: "Field, MaxLines", states: []layout.Widget{field(&p.grow)}},
 		{name: "Field, Small", states: []layout.Widget{field(&p.small)}},
+		{name: "Field, disabled", states: []layout.Widget{off(field(&p.off))}},
 		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			if g.btn("step less").Clicked(gtx) {
 				p.steps--
@@ -183,7 +192,9 @@ func (g *gallery) fields() []row {
 				p.steps++
 			}
 			return th.Stepper(gtx, g.btn("step less"), g.btn("step more"), fmt.Sprint(p.steps), "steps")
-		}}},
+		}, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Stepper(gtx, g.btn("no less"), g.btn("no more"), "3", "steps")
+		})}},
 		{name: "TimePicker", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions {
 				d, _ := th.TimePicker(gtx, &p.clock)
@@ -220,13 +231,13 @@ func (g *gallery) text() row {
 func (g *gallery) buttons() []row {
 	th := g.th
 	kinds := []string{"Standard", "Primary", "Subtle", "Danger"}
-	var full, withIcon, off, icon, small []layout.Widget
+	var full, withIcon, disabled, icon, small []layout.Widget
 	for k, name := range kinds {
 		kind := rime.Kind(k)
 		full = append(full, func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, g.btn(name), kind, "", name) })
-		off = append(off, func(gtx layout.Context) layout.Dimensions {
-			return th.Button(gtx.Disabled(), g.btn("off "+name), kind, "", name)
-		})
+		disabled = append(disabled, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, g.btn("off "+name), kind, "", name)
+		}))
 		withIcon = append(withIcon, func(gtx layout.Context) layout.Dimensions {
 			return th.Button(gtx, g.btn("icon "+name), kind, "add", name)
 		})
@@ -246,7 +257,7 @@ func (g *gallery) buttons() []row {
 		}
 	}
 	return []row{
-		{name: "Button", states: full}, {name: "Button, icon", states: withIcon}, {name: "Button, disabled", states: off},
+		{name: "Button", states: full}, {name: "Button, icon", states: withIcon}, {name: "Button, disabled", states: disabled},
 		{name: "IconButton", states: icon},
 		{name: "SmallButton", states: small},
 		{name: "SmallIconButton", states: []layout.Widget{
@@ -287,16 +298,19 @@ func (g *gallery) choices() []row {
 	}
 	views := []string{"List", "Board", "Timeline"}
 	return []row{
-		{name: "Switch", states: []layout.Widget{g.flip("switch off"), g.flip("switch on")}},
+		{name: "Switch", states: []layout.Widget{g.flip("switch off"), g.flip("switch on"), off(g.flip("no switch off")), off(g.flip("no switch on"))}},
 		{name: "Slider", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &g.parts.slider, 200) },
 			func(gtx layout.Context) layout.Dimensions {
 				return th.Text(rime.Body, th.Fg2, fmt.Sprintf("%.0f%%", g.parts.slider.Value*100)).Layout(gtx)
 			},
+			off(func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &widget.Float{Value: .4}, 200) }),
 		}},
 		{name: "Segmented", states: []layout.Widget{pick("seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.Segmented(gtx, bs, views, views, p)
-		})}},
+		}), off(pick("no seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
+			return th.Segmented(gtx, bs, views, views, p)
+		}))}},
 		{name: "SegmentedFill", states: []layout.Widget{pick("fill", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			gtx.Constraints.Max.X = gtx.Dp(360)
 			return th.SegmentedFill(gtx, bs, views, nil, p)
@@ -305,8 +319,8 @@ func (g *gallery) choices() []row {
 			return th.Chips(gtx, bs, views, p, []bool{false, false, true})
 		})}},
 		{name: "CornerTiles", states: []layout.Widget{g.corners}},
-		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On")}},
-		{name: "Radio", states: []layout.Widget{radio(0, "One"), radio(1, "Two")}},
+		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
+		{name: "Radio", states: []layout.Widget{radio(0, "One"), radio(1, "Two"), off(radio(2, "Disabled"))}},
 	}
 }
 
@@ -315,6 +329,7 @@ var menuItems = []rime.MenuItem{
 	{Icon: "rename", Label: "Rename", Key: "F2"},
 	{Icon: "pin", Label: "Pin", Hint: "Keeps it at the top of the list"},
 	{Icon: "folder", Label: "Move to", Sub: []rime.MenuItem{{Label: "Work"}, {Label: "Personal"}}},
+	{Icon: "archive", Label: "Archive", Hint: "Stop the agent first", Off: true},
 	{Icon: "delete", Label: "Delete", Danger: true},
 }
 
@@ -335,8 +350,10 @@ func (g *gallery) menuRows() []row {
 	}
 	field := g.menu("field")
 	field.Field = true
+	noField := g.menu("no field")
+	noField.Field = true
 	return []row{
-		{name: "Menu, Field", states: []layout.Widget{size(g.menu("size")), size(field)}},
+		{name: "Menu, Field", states: []layout.Widget{size(g.menu("size")), size(field), off(size(noField))}},
 		{name: "IconMenu", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.IconMenu(gtx, more, "more_horizontal", false, menuItems)
 			return d

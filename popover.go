@@ -22,6 +22,9 @@ type popover struct {
 // update takes what opens and closes p, and says whether it opened now.
 func (p *popover) update(gtx layout.Context, th *Theme) bool {
 	m, opened := &p.menu, false
+	if !gtx.Enabled() { // nothing could close it
+		m.Open = false
+	}
 	if m.button.Clicked(gtx) {
 		if m.Open {
 			p.close(gtx, th)
