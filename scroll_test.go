@@ -3,6 +3,7 @@ package rime
 import (
 	"image"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/input"
@@ -17,13 +18,16 @@ type rowsBench struct {
 	r  input.Router
 	th *Theme
 	s  Scroll
+
+	now time.Time
 }
 
 func (b *rowsBench) high(i int) int { return []int{40, 0, 200, 40, 90, 300, 40, 40, 40, 160}[i%10] }
 
 func (b *rowsBench) frame() {
+	b.now = b.now.Add(10 * time.Millisecond)
 	ops := new(op.Ops)
-	gtx := layout.Context{Ops: ops, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, 400))}
+	gtx := layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, 400))}
 	b.th.Scroll(gtx, &b.s, 40, func(gtx layout.Context, i int) layout.Dimensions {
 		return layout.Dimensions{Size: image.Pt(400, b.high(i))}
 	})
@@ -105,6 +109,68 @@ func TestScrollRows(t *testing.T) {
 					t.Errorf("%s, even %v, frame %d: rows are %d wide, want %d, in a list of %v", tt.id, even, frame, wide, tt.wide, d.Size)
 				}
 			}
+		}
+	}
+}
+
+// The steps of a wheel glide, and a trackpad moves the rows at once, also by less
+// than a pixel at a time. It is the same in a list, over its bar, and in an area.
+func TestWheel(t *testing.T) {
+	list := func(x float32) func(times int, by float32, steps bool) (first, last int) {
+		return func(times int, by float32, steps bool) (int, int) {
+			b := &rowsBench{th: New(true, NewShaper(), Accent{}), now: time.Unix(1000, 0)}
+			b.frame()
+			b.frame()
+			for range times {
+				b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(x, 300), Scroll: f32.Pt(0, by), Steps: steps})
+				b.frame()
+			}
+			b.frame()
+			first := b.top()
+			for range 40 {
+				b.frame()
+			}
+			return first, b.top()
+		}
+	}
+	area := func(times int, by float32, steps bool) (int, int) {
+		at := newAreaTest(ScrollArea{}, image.Pt(200, 1000))
+		at.now = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+		at.frame()
+		step := func() { at.now = at.now.Add(10 * time.Millisecond); at.frame() }
+		for range times {
+			at.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(50, 50), Scroll: f32.Pt(0, by), Steps: steps})
+			step()
+		}
+		step()
+		first := at.s.At.Y
+		for range 40 {
+			step()
+		}
+		return first, at.s.At.Y
+	}
+	for _, over := range []struct {
+		name string
+		do   func(times int, by float32, steps bool) (first, last int)
+	}{{"list", list(100)}, {"its bar", list(394)}, {"area", area}} {
+		for _, tt := range []struct {
+			name  string
+			times int
+			by    float32
+			steps bool
+			want  int
+		}{
+			{"a step of a wheel", 1, 60, true, 60},
+			{"three steps", 3, 60, true, 180},
+			{"a trackpad", 1, 60, false, 60},
+			{"a slow trackpad", 20, .6, false, 12},
+		} {
+			t.Run(over.name+"/"+tt.name, func(t *testing.T) {
+				first, last := over.do(tt.times, tt.by, tt.steps)
+				if glides := first > 0 && first < tt.want; last != tt.want || glides != tt.steps {
+					t.Errorf("it was at %d at first, and at %d at the end, want %d", first, last, tt.want)
+				}
+			})
 		}
 	}
 }

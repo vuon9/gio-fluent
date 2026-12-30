@@ -5,6 +5,7 @@ package layout
 import (
 	"image"
 	"math"
+	"time"
 
 	"gioui.org/gesture"
 	"gioui.org/io/pointer"
@@ -420,6 +421,22 @@ func (l *List) ScrollBy(num float32) {
 	// is started while the bar is at the end of the list. Without this, the scrollbar
 	// cannot be dragged away from the end.
 	l.Position.BeforeEnd = true
+}
+
+// Glide scrolls the list by d pixels more over the next frames.
+func (l *List) Glide(now time.Time, d int) {
+	l.Position.BeforeEnd = true
+	l.scroll.Glide(now, float32(d))
+}
+
+// Stop ends the scrolling that still goes on by itself.
+func (l *List) Stop() { l.scroll.Stop() }
+
+// Take scrolls the list by e, a scroll event that came to something over
+// the list, such as its scrollbar.
+func (l *List) Take(now time.Time, e pointer.Event) {
+	l.Position.BeforeEnd = true
+	l.scroll.Take(now, gesture.Axis(l.Axis), e)
 }
 
 // ScrollTo scrolls to the specified item.

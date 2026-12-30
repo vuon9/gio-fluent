@@ -49,9 +49,18 @@ type Table struct {
 
 	at    int  // the row clicked last while the arrows start there, from 1; 0 for none
 	atBox bool // the click was on its box
+	going bool // the keys go to that row once it is in view
 }
 
 type tableRow struct{ click, box widget.Clickable }
+
+// tag is what has the keys, the row or its box.
+func (r *tableRow) tag(box bool) event.Tag {
+	if box {
+		return &r.box
+	}
+	return &r.click
+}
 
 // grip is the line at the end of a column, which drags.
 type grip struct {
@@ -162,10 +171,8 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 					r = new(tableRow)
 				}
 				t.rows[row] = r
-				if row == t.at-1 {
-					none := clip.Rect{}.Push(gtx.Ops) // so that it takes no clicks from the rows
-					event.Op(gtx.Ops, t)
-					none.Pop()
+				if row == t.at-1 && !t.going {
+					t.keep(gtx)
 				}
 				on := picked(row)
 				d := th.press(gtx, &r.click, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
@@ -197,17 +204,32 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 			} else {
 				call.Add(gtx.Ops)
 			}
+			if t.going {
+				t.keep(gtx)
+			}
 			t.bar.layout(gtx, th, &t.list.List, n, d.Size)
 			t.high = d.Size.Y
 			return d
 		}))
 }
 
+// inView says that a row was in view in the last frame, and not only laid out.
+func (t *Table) inView(row int) bool {
+	p := t.list.Position
+	return row >= p.First && row < p.First+p.Count
+}
+
+// keep lets t have the keys, and takes no clicks from the rows.
+func (t *Table) keep(gtx layout.Context) {
+	defer clip.Rect{}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, t)
+}
+
 // from lets the arrows start at a row that was clicked. The row itself does
 // not get the keys, so it shows no ring, and Space and Enter stay the app's.
 func (t *Table) from(gtx layout.Context, row int, box bool) {
 	if r := t.rows[row]; !gtx.Focused(&r.click) && !gtx.Focused(&r.box) { // a click with the keys
-		t.at, t.atBox = row+1, box
+		t.at, t.atBox, t.going = row+1, box, false
 		gtx.Execute(key.FocusCmd{Tag: t})
 	}
 }
@@ -220,11 +242,15 @@ func (t *Table) keys(gtx layout.Context, n int) {
 			continue
 		}
 		if !gtx.Focused(t) {
-			t.at = 0
+			t.at, t.going = 0, false
 		}
 		break
 	}
 	at, box, on := t.at-1, t.atBox, event.Tag(t)
+	if r := t.rows[at]; t.going && r != nil && t.inView(at) {
+		t.going, on = false, r.tag(box)
+		gtx.Execute(key.FocusCmd{Tag: on})
+	}
 	for i, r := range t.rows {
 		if gtx.Focused(&r.click) {
 			at, box, on = i, false, &r.click
@@ -235,7 +261,7 @@ func (t *Table) keys(gtx layout.Context, n int) {
 	if at < 0 || at >= n {
 		return
 	}
-	was, row := at, gtx.Dp(rowHeight)
+	was, row, glide := at, gtx.Dp(rowHeight), false
 	for {
 		ev, ok := gtx.Event(rowKeys(on)...)
 		if !ok {
@@ -245,20 +271,26 @@ func (t *Table) keys(gtx layout.Context, n int) {
 			at += map[key.Name]int{key.NameUpArrow: -1, key.NameDownArrow: 1, key.NamePageUp: -t.high / row, key.NamePageDown: t.high / row,
 				key.NameHome: -n, key.NameEnd: n}[e.Name]
 			at = min(max(at, 0), n-1)
+			glide = jumps(e.Name)
 		}
 	}
 	if at == was {
 		return
 	}
-	reveal(&t.list.Position, at, row, t.high)
+	later := glide && !t.inView(at)
+	reveal(gtx, &t.list.List, at, row, t.high, glide)
 	r := t.rows[at]
+	if later { // it comes into view later
+		t.at, t.atBox, t.going = at+1, box, true
+		gtx.Execute(key.FocusCmd{Tag: t})
+		gtx.Event(append(rowKeys(t), key.FocusFilter{Target: t})...)
+		return
+	}
 	if r == nil { // it comes into view now
 		r = new(tableRow)
 		t.rows[at] = r
 	}
-	if on = &r.click; box {
-		on = &r.box
-	}
+	on, t.going = r.tag(box), false
 	gtx.Execute(key.FocusCmd{Tag: on})
 	gtx.Event(rowKeys(on)...) // or it would miss a key pressed before the next frame
 }

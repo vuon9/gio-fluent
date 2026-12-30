@@ -442,13 +442,13 @@ func (c *Code) key(gtx layout.Context, name key.Name) {
 	case key.NameDownArrow:
 		c.list.Position.Offset += row
 	case key.NamePageUp:
-		c.list.Position.Offset -= page
+		c.list.Glide(gtx.Now, -page)
 	case key.NamePageDown:
-		c.list.Position.Offset += page
+		c.list.Glide(gtx.Now, page)
 	case key.NameHome:
-		c.list.Position = layout.Position{}
+		glideToEnd(gtx, &c.list, len(c.lines), row, page+row, false)
 	case key.NameEnd:
-		c.list.Position = layout.Position{First: len(c.lines)}
+		glideToEnd(gtx, &c.list, len(c.lines), row, page+row, true)
 	}
 }
 

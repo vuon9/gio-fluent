@@ -132,6 +132,9 @@ func TestTreeLong(t *testing.T) {
 		first  int
 	}{{key.NamePageDown, "6", 2}, {key.NameUpArrow, "5", 2}, {key.NameEnd, "9999", 9995}, {key.NamePageUp, "9994", 9994}, {key.NameHome, "0", 0}} {
 		b.press(tc.key)
+		for range 25 { // it glides there
+			b.frame()
+		}
 		if first := b.t.list.Position.First; b.t.Picked != tc.picked || first != tc.first || len(b.t.rows) > 7 {
 			t.Errorf("%s: picked %s, not %s; %d is at the top, not %d; %d rows are kept", tc.key, b.t.Picked, tc.picked, first, tc.first, len(b.t.rows))
 		}

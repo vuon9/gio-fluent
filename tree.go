@@ -210,7 +210,7 @@ func (t *Tree) keys(gtx layout.Context) {
 		}
 		to = min(max(to, 0), len(t.flat)-1)
 		t.Picked = t.flat[to].ID
-		reveal(&t.list.Position, to, row, t.high)
+		reveal(gtx, &t.list.List, to, row, t.high, jumps(e.Name))
 	}
 }
 

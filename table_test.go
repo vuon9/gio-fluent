@@ -58,6 +58,13 @@ func (b *tableBench) frame() {
 	b.r.Frame(ops)
 }
 
+// settle waits until nothing glides.
+func (b *tableBench) settle() {
+	for range 25 {
+		b.frame()
+	}
+}
+
 func (b *tableBench) send(k pointer.Kind, x, y float32, mods key.Modifiers) {
 	btn := pointer.ButtonPrimary
 	if k == pointer.Release {
@@ -181,20 +188,23 @@ func TestTableKeys(t *testing.T) {
 		name  string
 		click float32 // where on row 2: 20 is its box
 		keys  []key.Name
-		on    int // the row with the keys at the end
-		first int // the row at the top
+		on    int  // the row with the keys at the end
+		first int  // the row at the top
+		fast  bool // the next key comes while the rows still glide
 	}{
-		{"down", 200, []key.Name{down}, 3, 0},
-		{"up", 200, []key.Name{up}, 1, 0},
-		{"up past the first", 200, []key.Name{up, up, up, up}, 0, 0},
-		{"down to the last in view", 200, []key.Name{down, down, down, down, down, down, down}, 9, 0},
-		{"down past the view", 200, []key.Name{down, down, down, down, down, down, down, down, down}, 11, 2},
-		{"a page", 200, []key.Name{pageDown}, 12, 3},
-		{"a page and back", 200, []key.Name{pageDown, pageDown, pageUp}, 12, 12},
-		{"the end", 200, []key.Name{end}, 49_999, 49_990},
-		{"the end and up", 200, []key.Name{end, up, down, down}, 49_999, 49_990},
-		{"the end and home", 200, []key.Name{end, home}, 0, 0},
-		{"boxes", 20, []key.Name{down, down}, 4, 0},
+		{"down", 200, []key.Name{down}, 3, 0, false},
+		{"up", 200, []key.Name{up}, 1, 0, false},
+		{"up past the first", 200, []key.Name{up, up, up, up}, 0, 0, false},
+		{"down to the last in view", 200, []key.Name{down, down, down, down, down, down, down}, 9, 0, false},
+		{"down past the view", 200, []key.Name{down, down, down, down, down, down, down, down, down}, 11, 2, false},
+		{"a page", 200, []key.Name{pageDown}, 12, 3, false},
+		{"a page and back", 200, []key.Name{pageDown, pageDown, pageUp}, 12, 12, false},
+		{"the end", 200, []key.Name{end}, 49_999, 49_990, false},
+		{"the end and up", 200, []key.Name{end, up, down, down}, 49_999, 49_990, false},
+		{"the end and home", 200, []key.Name{end, home}, 0, 0, false},
+		{"boxes", 20, []key.Name{down, down}, 4, 0, false},
+		{"pages while it glides", 200, []key.Name{pageDown, pageDown, pageDown}, 32, 23, true},
+		{"boxes while it glides", 20, []key.Name{pageDown, end, down}, 49_999, 49_990, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := newTableBench(50_000)
@@ -204,7 +214,11 @@ func TestTableKeys(t *testing.T) {
 				for _, k := range names {
 					b.r.Queue(key.Event{Name: k, State: key.Press}, key.Event{Name: k, State: key.Release})
 					b.frame()
+					if !tc.fast {
+						b.settle()
+					}
 				}
+				b.settle()
 			}
 			press(key.NameSpace) // still the app's
 			if len(b.clicked)+len(b.on) > 0 {

@@ -160,6 +160,10 @@ static void setWindowStandardButtonHidden(CFTypeRef windowRef, NSWindowButton bt
 	}
 }
 
+static int preciseScroll(CFTypeRef evt) {
+	return ((__bridge NSEvent *)evt).hasPreciseScrollingDeltas;
+}
+
 static void performWindowDragWithEvent(CFTypeRef windowRef, CFTypeRef evt) {
 	@autoreleasepool {
 		NSWindow *window = (__bridge NSWindow *)windowRef;
@@ -734,6 +738,7 @@ func gio_onMouse(h C.uintptr_t, evt C.CFTypeRef, cdir C.int, cbtn C.NSInteger, x
 		Buttons:   w.pointerBtns,
 		Position:  pos,
 		Scroll:    f32.Point{X: dxf, Y: dyf},
+		Steps:     cdir == C.MOUSE_SCROLL && C.preciseScroll(evt) == 0,
 		Modifiers: convertMods(mods),
 	})
 }

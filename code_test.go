@@ -158,6 +158,9 @@ func TestCodeLong(t *testing.T) {
 		first int
 	}{{key.NameDownArrow, 0}, {key.NamePageDown, 9}, {key.NamePageUp, 0}, {key.NameEnd, 19991}, {key.NameHome, 0}} {
 		b.key(tc.key, 0)
+		for range 25 { // it glides there
+			b.frame()
+		}
 		if got := b.c.list.Position.First; got < tc.first || got > tc.first+1 {
 			t.Fatalf("%s: the first line in view is %d, not %d", tc.key, got, tc.first)
 		}

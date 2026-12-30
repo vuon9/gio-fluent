@@ -13,6 +13,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/unit"
 )
 
 func TestHover(t *testing.T) {
@@ -187,4 +188,48 @@ func mouseClickEvents(times ...time.Duration) []event.Event {
 		events = append(events, press, release)
 	}
 	return events
+}
+
+// The steps of a wheel glide, and what comes from a trackpad does not.
+func TestScrollSteps(t *testing.T) {
+	for _, tc := range []struct {
+		label string
+		steps bool
+		by    []float32
+		first int // in the first frame
+		all   int
+	}{
+		{"trackpad", false, []float32{60}, 60, 60},
+		{"trackpad, slow", false, []float32{.4, .4, .4}, 1, 1},
+		{"wheel", true, []float32{60}, 6, 60},
+		{"wheel, and back", true, []float32{60, -30}, -3, -30},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			var s Scroll
+			r, now := new(input.Router), time.Unix(1000, 0)
+			frame := func() int {
+				ops := new(op.Ops)
+				span := pointer.ScrollRange{Min: -1000, Max: 1000}
+				d := s.Update(unit.Metric{}, r.Source(), now, Vertical, pointer.ScrollRange{}, span)
+				stack := clip.Rect(image.Rect(0, 0, 100, 100)).Push(ops)
+				s.Add(ops)
+				stack.Pop()
+				r.Frame(ops)
+				now = now.Add(8 * time.Millisecond)
+				return d
+			}
+			frame()
+			for _, by := range tc.by {
+				r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(50, 50), Scroll: f32.Pt(0, by), Steps: tc.steps})
+			}
+			first := frame()
+			all := first
+			for range 100 {
+				all += frame()
+			}
+			if first != tc.first || all != tc.all {
+				t.Errorf("it scrolled %d in the first frame and %d in all, want %d and %d", first, all, tc.first, tc.all)
+			}
+		})
+	}
 }

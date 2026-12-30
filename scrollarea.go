@@ -3,6 +3,8 @@ package rime
 import (
 	"image"
 
+	"gioui.org/f32"
+	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -20,7 +22,9 @@ type ScrollArea struct {
 	Fade     bool        // it gets see-through at the ends where there is more
 	At       image.Point // how far it is scrolled
 
-	view, full image.Point // the area and what is in it, in the last frame
+	left       [2]gesture.Glide // of the wheel, and of the keys that go far
+	part       [2]float32       // of a pixel, until it is a whole one
+	view, full image.Point      // the area and what is in it, in the last frame
 	bars       [2]areaBar
 }
 
@@ -108,28 +112,55 @@ func (s *ScrollArea) update(gtx layout.Context) {
 	for axis := range s.bars {
 		s.bars[axis].update(gtx, s, layout.Axis(axis))
 	}
+	to := s.to()
 	named := func(n key.Name) event.Filter { return key.Filter{Focus: s, Name: n} }
 	filters := []event.Filter{pointer.Filter{Target: s, Kinds: pointer.Scroll, // no more than there is, and the rest is for what is around it
-		ScrollX: pointer.ScrollRange{Min: -s.At.X, Max: more.X - s.At.X}, ScrollY: pointer.ScrollRange{Min: -s.At.Y, Max: more.Y - s.At.Y}}}
+		ScrollX: pointer.ScrollRange{Min: -to.X, Max: more.X - to.X}, ScrollY: pointer.ScrollRange{Min: -to.Y, Max: more.Y - to.Y}}}
 	if more != (image.Point{}) {
 		filters = append(filters, key.FocusFilter{Target: s}, named(key.NameUpArrow), named(key.NameDownArrow), named(key.NameLeftArrow), named(key.NameRightArrow),
 			named(key.NamePageUp), named(key.NamePageDown), named(key.NameHome), named(key.NameEnd))
 	}
 	line, page := gtx.Dp(scrollStep), max(s.view.Y-gtx.Dp(scrollStep), gtx.Dp(scrollStep))
-	by := map[key.Name]image.Point{key.NameUpArrow: {Y: -line}, key.NameDownArrow: {Y: line}, key.NameLeftArrow: {X: -line}, key.NameRightArrow: {X: line},
+	keys := map[key.Name]image.Point{key.NameUpArrow: {Y: -line}, key.NameDownArrow: {Y: line}, key.NameLeftArrow: {X: -line}, key.NameRightArrow: {X: line},
 		key.NamePageUp: {Y: -page}, key.NamePageDown: {Y: page}, key.NameHome: {Y: -1e6}, key.NameEnd: {Y: 1e6}}
 	for {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
-			return
+			break
 		}
 		switch e := ev.(type) {
 		case pointer.Event:
-			s.At = clampTo(s.At.Add(image.Pt(int(e.Scroll.X), int(e.Scroll.Y))), more)
+			s.move(gtx, e.Scroll, e.Steps)
 		case key.Event:
 			if e.State == key.Press {
-				s.At = clampTo(s.At.Add(by[e.Name]), more)
+				to := s.to()
+				s.move(gtx, layout.FPt(clampTo(to.Add(keys[e.Name]), more).Sub(to)), jumps(e.Name))
 			}
+		}
+	}
+	for i := range s.left {
+		s.part[i] += s.left[i].Tick(gtx.Now)
+		if s.left[i].Left() != 0 {
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	}
+	by := f32.Pt(s.part[0], s.part[1]).Round()
+	s.part[0], s.part[1] = s.part[0]-float32(by.X), s.part[1]-float32(by.Y)
+	s.At = clampTo(s.At.Add(by), more)
+}
+
+// to is where it is once it stops.
+func (s *ScrollArea) to() image.Point {
+	return clampTo(s.At.Add(f32.Pt(s.left[0].Left(), s.left[1].Left()).Round()), s.more())
+}
+
+// move scrolls by d, now or over the next frames.
+func (s *ScrollArea) move(gtx layout.Context, d f32.Point, glide bool) {
+	for i, d := range [2]float32{d.X, d.Y} {
+		if glide {
+			s.left[i].Add(gtx.Now, d)
+		} else {
+			s.part[i] += d
 		}
 	}
 }
@@ -156,6 +187,7 @@ func (b *areaBar) update(gtx layout.Context, s *ScrollArea, axis layout.Axis) {
 			b.held = false
 			continue
 		case pointer.Press:
+			s.left[axis] = gesture.Glide{}
 			b.held, b.grab = true, p-b.at
 			if b.grab < 0 || b.grab > b.long {
 				b.grab = b.long / 2
