@@ -3,8 +3,11 @@ package rime
 import (
 	"cmp"
 	"image"
+	"math"
+	"slices"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -23,10 +26,18 @@ import (
 // Like a Dialog it lies over the window, which takes no clicks until it is
 // closed. With Beside the window stays usable, and it stays open until its X, or
 // Esc while the keys are in it.
+//
+// When another one comes over it from the same side, it goes back a little and its
+// edge stays in view, as in a stack. Lay out the one that is over the other later.
 type Drawer struct {
-	Title  string
-	From   Side
-	Size   unit.Dp // how wide it is, or how high from the top or the bottom. 340 when it is 0, and dragging changes it
+	Title string
+	From  Side
+	Size  unit.Dp // how wide it is, or how high from the top or the bottom. 340 when it is 0, and dragging changes it
+	// Stops are the only sizes it has: parts of the window, smallest first, such as .5
+	// and 1. When its edge is let go it goes to the nearest one. Stop is which one it
+	// is at.
+	Stops  []float32
+	Stop   int
 	Beside bool
 	Stay   bool      // a click beside it does not close it
 	Focus  event.Tag // what has the keys when it opens, such as the editor of a field in it; nil for none
@@ -43,7 +54,10 @@ type Drawer struct {
 	size        int
 	out         int // how far it is dragged out
 	room        unit.Dp
-	bare        bool // it has no title, X or edge to drag, and what is in it fills it
+	grow        Ease    // its size in pixels, on its way to one of Stops
+	shows       float32 // how much of it is in, up to 1
+	reach       int     // how far it comes into the window, moved by the one over it
+	bare        bool    // it has no title, X or edge to drag, and what is in it fills it
 }
 
 // Side is a side of the window.
@@ -60,10 +74,12 @@ const (
 // dialogs.
 func (th *Theme) Drawer(gtx layout.Context, d *Drawer, w layout.Widget) {
 	d.Size = cmp.Or(d.Size, drawerSize)
+	opens := d.Open && !d.was
 	d.update(gtx, th)
+	d.toStop(gtx, opens)
 	in := d.in.Step(gtx, map[bool]float32{true: 1}[d.Open], 55*time.Millisecond)
 	if !d.Open && in < .01 {
-		d.in.V, d.out = 0, 0
+		d.in.V, d.out, d.shows = 0, 0, 0
 		d.take(gtx, 0)
 		return
 	}
@@ -93,6 +109,20 @@ func (th *Theme) Drawer(gtx layout.Context, d *Drawer, w layout.Widget) {
 	long := d.long(gtx, win)
 	r := image.Rectangle{Max: win}.Inset(gap)
 	hidden := d.out + int((1-in)*float32(long+2*gap))
+	d.take(gtx, max(long+gap-hidden, 0))
+	d.shows = in * max(1-float32(d.out)/float32(max(long, 1)), 0)
+	small := float32(1)
+	d.reach = long
+	if !d.Beside && !d.bare {
+		th.l.drawn = append(th.l.drawn, d)
+		if over := th.l.over(d); over != nil {
+			small -= stackLess * over.shows
+			d.reach = int(small * float32(long))
+			push := int(over.shows * float32(max(over.reach+gtx.Dp(SpaceXL)-d.reach, 0)))
+			d.reach += push
+			hidden -= push
+		}
+	}
 	switch d.From {
 	case FromRight:
 		r.Min.X = r.Max.X - long
@@ -107,8 +137,10 @@ func (th *Theme) Drawer(gtx layout.Context, d *Drawer, w layout.Widget) {
 		r.Max.Y = r.Min.Y + long
 		r = r.Sub(image.Pt(0, hidden))
 	}
-	d.take(gtx, max(long+gap-hidden, 0))
 	defer op.Offset(r.Min).Push(gtx.Ops).Pop()
+	if small < 1 {
+		defer th.smaller(gtx, d.side(r.Size()), small)()
+	}
 	gtx.Constraints = layout.Exact(r.Size())
 	if !d.Open {
 		gtx = gtx.Disabled()
@@ -124,6 +156,87 @@ func (th *Theme) Drawer(gtx layout.Context, d *Drawer, w layout.Widget) {
 	if d.Open && !d.bare {
 		th.drawerGrip(gtx, d)
 	}
+}
+
+// Behind lays out w, which is all that is in the window but for the drawers and
+// dialogs over it. It gets a little smaller while a drawer lies over it. One with
+// Beside leaves it as it is.
+func (th *Theme) Behind(gtx layout.Context, w layout.Widget) layout.Dimensions {
+	shows := float32(0)
+	for _, d := range th.l.drawers {
+		shows = max(shows, d.shows)
+	}
+	if shows == 0 {
+		return w(gtx)
+	}
+	small := 1 - behindLess*shows
+	defer th.smaller(gtx, layout.FPt(gtx.Constraints.Max).Div(2), small)()
+	return w(gtx)
+}
+
+// smaller draws what comes smaller, toward the point at, until the func it returns is
+// called.
+func (th *Theme) smaller(gtx layout.Context, at f32.Point, by float32) func() {
+	was, scale := th.l.scaled, op.Affine(f32.AffineId().Scale(at, f32.Pt(by, by))).Push(gtx.Ops)
+	th.l.scaled = true
+	return func() {
+		scale.Pop()
+		th.l.scaled = was
+	}
+}
+
+// over is the drawer that lies on d in the last frame, from the same side.
+func (l *layer) over(d *Drawer) *Drawer {
+	for _, o := range l.drawers[slices.Index(l.drawers, d)+1:] {
+		if o != d && o.From == d.From {
+			return o
+		}
+	}
+	return nil
+}
+
+// side is the middle of the edge at the side it comes from, in its own coordinates.
+func (d *Drawer) side(size image.Point) f32.Point {
+	at := layout.FPt(size)
+	return map[Side]f32.Point{FromRight: {X: at.X, Y: at.Y / 2}, FromLeft: {Y: at.Y / 2}, FromBottom: {X: at.X / 2, Y: at.Y}, FromTop: {X: at.X / 2}}[d.From]
+}
+
+// toStop brings its size to the stop it is at.
+func (d *Drawer) toStop(gtx layout.Context, opens bool) {
+	switch {
+	case len(d.Stops) == 0:
+		return
+	case d.held:
+		d.grow.From(float32(gtx.Dp(d.Size)), gtx.Now)
+		return
+	}
+	d.Stop = min(max(d.Stop, 0), len(d.Stops)-1)
+	to := float32(d.stopAt(gtx, gtx.Constraints.Max, d.Stop))
+	if opens {
+		d.grow.From(to, gtx.Now)
+	}
+	d.Size = gtx.Metric.PxToDp(int(d.grow.Step(gtx, to, 55*time.Millisecond) + .5))
+}
+
+// stopAt is how large it is at one of Stops.
+func (d *Drawer) stopAt(gtx layout.Context, win image.Point, i int) int {
+	all := win.X
+	if d.upright() {
+		all = win.Y
+	}
+	return min(int(d.Stops[i]*float32(all)), d.most(gtx, win))
+}
+
+// nearest is the stop that is nearest to its size.
+func (d *Drawer) nearest(gtx layout.Context, win image.Point) int {
+	best, by := 0, math.MaxInt
+	for i := range d.Stops {
+		off := d.stopAt(gtx, win, i) - gtx.Dp(d.Size)
+		if off = max(off, -off); off < by {
+			best, by = i, off
+		}
+	}
+	return best
 }
 
 // Room is what d takes of the window at its side, for an app that keeps the rest
@@ -224,14 +337,26 @@ func (d *Drawer) drag(gtx layout.Context, th *Theme) {
 				break
 			}
 			want, least := d.size+at-d.from, min(gtx.Dp(drawerLeast), d.size)
+			if len(d.Stops) > 0 {
+				least = d.stopAt(gtx, th.l.win, 0)
+			}
 			d.Size = gtx.Metric.PxToDp(min(max(want, least), d.most(gtx, th.l.win)))
 			d.out = max(least-want, 0)
 		case pointer.Release, pointer.Cancel:
-			if d.held && e.Kind == pointer.Release && d.out > d.long(gtx, th.l.win)/2 {
+			if !d.held {
+				break
+			}
+			if e.Kind == pointer.Release && d.out > d.long(gtx, th.l.win)/2 {
 				d.Open = false
 				d.Size = gtx.Metric.PxToDp(d.size) // as it was, for the next time
+				if len(d.Stops) > 0 {
+					d.Stop, d.Size = 0, gtx.Metric.PxToDp(d.stopAt(gtx, th.l.win, 0))
+				}
 			} else {
 				d.out = 0
+				if len(d.Stops) > 0 {
+					d.Stop = d.nearest(gtx, th.l.win)
+				}
 			}
 			d.held = false
 		}

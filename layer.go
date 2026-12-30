@@ -56,6 +56,9 @@ type layer struct {
 	tipGlide         glide             // of the title that shows
 	fixed            bool              // it is in a ReadOnly
 	still            bool              // it is a control there, which looks like one that only shows its value
+	drawers          []*Drawer         // those over the window in the last frame, the lowest first
+	drawn            []*Drawer         // and in this one
+	scaled           bool              // what is laid out is drawn smaller
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
 	pop              *Popover          // the last one that opened under the pointer
@@ -119,6 +122,7 @@ func (th *Theme) End(gtx layout.Context) {
 	}
 	th.l.back, th.l.gave = nil, false
 	th.l.top, th.l.last = th.l.last, nil
+	th.l.drawers, th.l.drawn = th.l.drawn, th.l.drawers[:0]
 	if f := gtx.Source.Focus(); f != nil && f != th.l.held {
 		th.l.held = nil
 	}

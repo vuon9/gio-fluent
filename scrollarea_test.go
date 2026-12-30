@@ -3,6 +3,7 @@ package rime
 import (
 	"image"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
 	"gioui.org/io/key"
@@ -137,4 +138,50 @@ func TestScrollAreaBars(t *testing.T) {
 	if x.at+x.long > 200-12 || y.at+y.long > 100-12 {
 		t.Errorf("at the end the lower bar goes to %d and the right one to %d", x.at+x.long, y.at+y.long)
 	}
+}
+
+// With Hide the bars show while it scrolls and a moment after, and while the
+// pointer is on it.
+func TestScrollAreaHides(t *testing.T) {
+	is := func(at *areaTest, what string, want float32) {
+		t.Helper()
+		if got := at.s.shown.V; got != want {
+			t.Errorf("%s: the bars show %v, want %v", what, got, want)
+		}
+	}
+	wait := func(at *areaTest, d time.Duration) {
+		for end := at.now.Add(d); at.now.Before(end); {
+			at.now = at.now.Add(20 * time.Millisecond)
+			at.frame()
+		}
+	}
+	point := func(at *areaTest, x, y float32) {
+		at.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(x, y)})
+		at.frame()
+	}
+	at := newAreaTest(ScrollArea{Hide: true}, image.Pt(200, 900))
+	at.now = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC) // after the frames so far
+	wait(at, time.Second)
+	is(at, "at first", 0)
+	at.r.Source().Execute(key.FocusCmd{Tag: &at.s})
+	at.frame()
+	at.keys(key.NameDownArrow)
+	wait(at, 600*time.Millisecond)
+	is(at, "as it scrolls with the keys", 1)
+	wait(at, 2*time.Second)
+	is(at, "a while after", 0)
+	point(at, 50, 50)
+	wait(at, 5*time.Second)
+	is(at, "with the pointer on it", 1)
+	point(at, 250, 250)
+	wait(at, time.Second)
+	is(at, "and once it left", 0)
+
+	point(at, 194, 10)
+	at.r.Queue(pointer.Event{Kind: pointer.Press, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(194, 10)})
+	at.frame()
+	at.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(280, 40)})
+	at.frame()
+	wait(at, 3*time.Second)
+	is(at, "while its thumb is held from beside it", 1)
 }

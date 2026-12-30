@@ -5,9 +5,12 @@ import (
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/gpu/headless"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
@@ -202,5 +205,165 @@ func TestDrawerStays(t *testing.T) {
 	dt.keys(key.NameEscape)
 	if dt.d.Open {
 		t.Error("Esc did not close it")
+	}
+}
+
+// With Stops it is at one of them, goes to the nearest when its edge is let go, and
+// closes when it is dragged far below the smallest.
+func TestDrawerStops(t *testing.T) {
+	// The window is 800 by 600. An edge is 8 in from where the drawer ends, which has a
+	// gap of 12 to the side.
+	for _, tt := range []struct {
+		id   string
+		from Side
+		stop int
+		by   float32 // how far its edge is dragged into the window
+		want int
+		size unit.Dp
+		open bool
+	}{
+		{"it opens at the first", FromBottom, 0, 0, 0, 180, true},
+		{"or at another one", FromBottom, 1, 0, 1, 300, true},
+		{"all of it leaves some of the window", FromBottom, 2, 0, 2, 440, true},
+		{"a short drag comes back", FromBottom, 0, 40, 0, 180, true},
+		{"a longer one goes on", FromBottom, 0, 70, 1, 300, true},
+		{"past one", FromBottom, 0, 250, 2, 440, true},
+		{"and down", FromBottom, 2, -180, 1, 300, true},
+		{"a little below the first", FromBottom, 0, -60, 0, 180, true},
+		{"far below it", FromBottom, 0, -120, 0, 180, false},
+		{"far below it from a larger one", FromBottom, 1, -230, 0, 180, false},
+		{"from the right", FromRight, 0, 150, 1, 400, true},
+	} {
+		dt := newDrawerTest(Drawer{Title: "Details", From: tt.from, Stops: []float32{.3, .5, 1}, Stop: tt.stop})
+		if tt.by != 0 {
+			end := float32(dt.d.Size) + 12 - 8
+			from, to := f32.Pt(400, 600-end), f32.Pt(400, 600-end-tt.by)
+			if tt.from == FromRight {
+				from, to = f32.Pt(800-end, 300), f32.Pt(800-end-tt.by, 300)
+			}
+			dt.drag(from, to)
+		}
+		if dt.d.Stop != tt.want || dt.d.Size != tt.size || dt.d.Open != tt.open {
+			t.Errorf("%s: at stop %d, %v large, open %v; want %d, %v, %v", tt.id, dt.d.Stop, dt.d.Size, dt.d.Open, tt.want, tt.size, tt.open)
+		}
+	}
+	dt := newDrawerTest(Drawer{From: FromBottom, Stops: []float32{.3, .5}})
+	dt.d.Stop = 1 // by the app
+	dt.frame()
+	if dt.d.Size <= 180 || dt.d.Size >= 300 {
+		t.Errorf("the app sets another stop: it is %v large in the next frame, and not on its way", dt.d.Size)
+	}
+	dt.settle()
+	if dt.d.Size != 300 {
+		t.Errorf("and then %v", dt.d.Size)
+	}
+}
+
+// The window gets smaller behind a drawer that lies over it, and comes back. So does
+// a drawer under another one from the same side, whose edge stays in view.
+func TestDrawerStack(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	one, two := &Drawer{Title: "One"}, &Drawer{Title: "Two"}
+	var behind widget.Clickable
+	clicks := 0
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		if behind.Clicked(gtx) {
+			clicks++
+		}
+		gtx.Constraints.Min = gtx.Constraints.Max
+		th.Behind(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = image.Point{}
+			return th.Button(gtx, &behind, Standard, "", "Behind")
+		})
+		for _, d := range []*Drawer{one, two} {
+			th.Drawer(gtx, d, func(gtx layout.Context) layout.Dimensions { return th.Text(Body, th.Fg1, "In "+d.Title).Layout(gtx) })
+		}
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}}
+	left := func(text string) int {
+		for _, n := range s.r.AppendSemantics(nil) {
+			if n.Desc.Label == text {
+				return n.Desc.Bounds.Min.X
+			}
+		}
+		return -1
+	}
+	settle := func() { // for as long as it asks for frames, as a window does
+		for range 200 {
+			s.frame()
+			if _, more := s.r.WakeupTime(); !more {
+				return
+			}
+		}
+		t.Fatal("it does not settle")
+	}
+	settle()
+	place, alone := left("Behind"), 0
+	for _, tt := range []struct {
+		id       string
+		one, two bool
+	}{{"one", true, false}, {"two on it", true, true}, {"one again", true, false}, {"none", false, false}} {
+		one.Open, two.Open = tt.one, tt.two
+		settle()
+		if smaller := left("Behind") > place; smaller != tt.one {
+			t.Errorf("%s: the window behind is smaller: %v", tt.id, smaller)
+		}
+		switch at := left("In One"); {
+		case !tt.one:
+		case alone == 0:
+			alone = at
+		case tt.two && (at >= left("In Two")-10 || at < left("In Two")-40):
+			t.Errorf("%s: the lower one is at %d, and the upper one at %d", tt.id, at, left("In Two"))
+		case !tt.two && at != alone:
+			t.Errorf("%s: it is at %d, and was at %d before", tt.id, at, alone)
+		}
+	}
+	s.clickText(t, "Behind")
+	if clicks != 1 {
+		t.Errorf("the button behind took %d clicks after all, want 1", clicks)
+	}
+
+	one.Open, two.Open, two.From = true, true, FromLeft
+	settle()
+	if at := left("In One"); at != alone {
+		t.Errorf("one from the other side moves it from %d to %d", alone, at)
+	}
+	one.Open, two.Open = false, false
+	settle()
+
+	one.Beside, one.Open = true, true
+	settle()
+	if left("Behind") != place {
+		t.Error("the window behind is smaller for one beside it")
+	}
+}
+
+// A pane that is drawn smaller has no lines where its parts meet between pixels.
+func TestSmallerPane(t *testing.T) {
+	th, size := New(true, NewShaper(), Accent{}), image.Pt(200, 200)
+	w, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer w.Release()
+	ops := new(op.Ops)
+	gtx := layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(size)}
+	paint.Fill(ops, white)
+	back := th.smaller(gtx, f32.Pt(100, 100), .953)
+	th.Sheet(gtx, size, th.Pane)
+	back()
+	if err := w.Frame(ops); err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(image.Rectangle{Max: size})
+	if err := w.Screenshot(img); err != nil {
+		t.Fatal(err)
+	}
+	for i := 10; i < 190; i++ {
+		for _, at := range []image.Point{{X: i, Y: 100}, {X: 100, Y: i}} {
+			if got, want := img.RGBAAt(at.X, at.Y), img.RGBAAt(100, 100); got != want {
+				t.Fatalf("at %v it is %v, and in the middle %v", at, got, want)
+			}
+		}
 	}
 }

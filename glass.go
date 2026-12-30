@@ -156,7 +156,7 @@ func (th *Theme) Sheet(gtx layout.Context, size image.Point, tint color.NRGBA) {
 		return
 	}
 	r := image.Rectangle{Max: size}
-	inParts(gtx, r, gtx.Dp(RadiusX), 0, shape(gtx, r, gtx.Dp(RadiusX)), func() { paint.Fill(gtx.Ops, tint) })
+	th.inParts(gtx, r, gtx.Dp(RadiusX), 0, shape(gtx, r, gtx.Dp(RadiusX)), func() { paint.Fill(gtx.Ops, tint) })
 }
 
 // Frost is a pane of size that blurs what is already drawn under it, with a
@@ -189,7 +189,7 @@ func (th *Theme) Rim(gtx layout.Context, size image.Point, r unit.Dp) {
 	rect := image.Rectangle{Max: size}
 	low := th.Edge
 	low.A /= 3
-	inParts(gtx, rect, gtx.Dp(r), max(gtx.Dp(1), 1), ring(gtx, size, r, 1), func() {
+	th.inParts(gtx, rect, gtx.Dp(r), max(gtx.Dp(1), 1), ring(gtx, size, r, 1), func() {
 		paint.LinearGradientOp{Color1: th.Edge, Color2: low, Stop2: f32.Pt(0, float32(size.Y))}.Add(gtx.Ops)
 		paint.PaintOp{}.Add(gtx.Ops)
 	})
@@ -213,8 +213,14 @@ func (th *Theme) square() bool { return th.Thin || paneGap == 0 }
 
 // inParts draws in shape, a rounded rectangle r with corners of radius, or
 // with w its edge that wide. Only the corners are drawn through the shape:
-// the GPU takes a large one through a mask as large.
-func inParts(gtx layout.Context, r image.Rectangle, radius, w int, shape clip.Op, draw func()) {
+// the GPU takes a large one through a mask as large. In what is drawn smaller the
+// parts do not meet on whole pixels, and a line would show between them.
+func (th *Theme) inParts(gtx layout.Context, r image.Rectangle, radius, w int, shape clip.Op, draw func()) {
+	if th.l.scaled {
+		defer shape.Push(gtx.Ops).Pop()
+		draw()
+		return
+	}
 	c := min(int(float32(radius)*eased[0].X)+1, r.Dx()/2, r.Dy()/2)
 	in := func(x0, y0, x1, y1 int) {
 		defer clip.Rect(image.Rect(x0, y0, x1, y1)).Push(gtx.Ops).Pop()
