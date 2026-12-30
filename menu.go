@@ -406,9 +406,12 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 	if m.Open {
 		m.hover(gtx, th, items)
 		if !m.loose {
-			m.holdKeys(gtx, items)
+			// Before the search box, which takes the arrows and Enter too.
 			if p := m.keys(gtx, th, items); p >= 0 {
 				picked = p
+			}
+			if m.Open {
+				m.holdKeys(gtx, items)
 			}
 		}
 		m.keepSubs(items)
@@ -525,11 +528,18 @@ func (m *Menu) pickSeg(gtx layout.Context, th *Theme, items []MenuItem, picked i
 // Space, Home and End are for the box.
 func (m *Menu) keys(gtx layout.Context, th *Theme, items []MenuItem) int {
 	tag, picked := m.keyTag(items), -1
-	filters := []event.Filter{key.FocusFilter{Target: tag}, key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
-		key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter},
-		key.Filter{Focus: tag, Name: key.NameEscape}, key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow}}
+	left, right := key.Filter{Focus: tag, Name: key.NameLeftArrow}, key.Filter{Focus: tag, Name: key.NameRightArrow}
+	filters := []event.Filter{key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
+		key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter}, key.Filter{Focus: tag, Name: key.NameEscape}}
 	if tag == event.Tag(m) {
-		filters = append(filters, key.Filter{Focus: tag, Optional: key.ModShift}) // any other
+		filters = append(filters, key.FocusFilter{Target: tag}, left, right, key.Filter{Focus: tag, Optional: key.ModShift}) // any other
+	} else { // Left and Right move in the text, but for a sub menu
+		if len(m.subs) > 0 {
+			filters = append(filters, left)
+		}
+		if all, hl := m.itemsAt(items, m.level), *m.hlAt(m.level); hl >= 0 && hl < len(all) && len(all[hl].Sub) > 0 {
+			filters = append(filters, right)
+		}
 	}
 	for {
 		ev, ok := gtx.Event(filters...)

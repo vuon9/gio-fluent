@@ -60,6 +60,61 @@ func TestMenuLetters(t *testing.T) {
 	}
 }
 
+// In a menu with a search box, the arrows and Enter go to the rows it leaves,
+// and Left and Right move in the text, but for a sub menu.
+func TestMenuSearchKeys(t *testing.T) {
+	const down, up, left, right, enter = key.NameDownArrow, key.NameUpArrow, key.NameLeftArrow, key.NameRightArrow, key.NameReturn
+	items := []MenuItem{{Label: "Theme", Sub: []MenuItem{{Label: "Dark"}, {Label: "Light"}}}}
+	for _, l := range []string{"Arabic", "Chinese", "Dutch", "English", "French", "German", "Hindi", "Italian", "Japanese", "Korean", "Polish", "Thai"} {
+		items = append(items, MenuItem{Label: l})
+	}
+	for _, tt := range []struct {
+		id     string
+		typed  string
+		keys   []key.Name
+		then   string // typed after the keys
+		last   key.Name
+		search string
+		picked int
+		sub    int
+	}{
+		{"the first match", "an", []key.Name{down}, "", enter, "an", 6, 0},
+		{"down and up in the matches", "an", []key.Name{down, down, down, up}, "", enter, "an", 8, 0},
+		{"around the matches", "an", []key.Name{down, up}, "", enter, "an", 10, 0},
+		{"no search", "", []key.Name{down, down}, "", enter, "", 1, 0},
+		{"Left and Right move in the text", "ap", []key.Name{down, left, left, right, left}, "j", down, "jap", -1, 0},
+		{"a row that the search hides is not picked", "an", []key.Name{down}, "e", enter, "ane", -1, 0},
+		{"in a sub menu", "", []key.Name{down, right, left, right, down}, "", enter, "", 0, 1},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			th, m, picked := New(true, NewShaper(), Accent{}), &Menu{Title: "Menu"}, -1
+			s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+				d, i := th.Menu(gtx, m, "", "", items, false)
+				if i >= 0 {
+					picked = i
+				}
+				return d
+			}}
+			typeIn := func(text string) {
+				start, end := m.search.Selection()
+				s.r.Queue(key.EditEvent{Range: key.Range{Start: start, End: end}, Text: text})
+				s.r.Queue(key.SelectionEvent{Start: start + len(text), End: start + len(text)})
+				s.frame()
+				s.frame()
+			}
+			s.frame()
+			s.click(t, "Menu")
+			typeIn(tt.typed)
+			s.keys(tt.keys...)
+			typeIn(tt.then)
+			s.keys(tt.last)
+			if picked != tt.picked || m.SubPicked != tt.sub || m.search.Text() != tt.search || m.Open != (tt.picked < 0) {
+				t.Errorf("picked %d, sub %d, search %q, open %v; want %d, %d, %q", picked, m.SubPicked, m.search.Text(), m.Open, tt.picked, tt.sub, tt.search)
+			}
+		})
+	}
+}
+
 // A pick of an item that stays leaves the menu open, so that several can be
 // changed, with the keys, a click, and in a sub menu. Nothing moves when the
 // last tick goes.
