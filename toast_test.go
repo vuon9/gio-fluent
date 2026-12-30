@@ -167,6 +167,72 @@ func TestToastKeys(t *testing.T) {
 	is("the next one after its action", x)
 	tt.pressed(key.NameReturn)
 	is("after the last one", &tt.button)
+	tt.ts.Add(Toast{Text: "Three"})
+	tt.frame()
+	tt.keys(key.NameF6)
+	tt.ts.List = nil
+	tt.frame()
+	is("after the app took it away", &tt.button)
+}
+
+// However a toast goes, nothing of it is kept, and the buttons of the others and
+// of the stack are the same ones as before.
+func TestToastForgets(t *testing.T) {
+	for _, tt := range []struct {
+		id   string
+		gone func(*toastTest)
+		want string
+	}{
+		{"its time is over", func(s *toastTest) { s.wait(time.Minute) }, "Stays"},
+		{"its X", func(s *toastTest) {
+			s.press(f32.Pt(100, 500)) // off the last X, which has a tip that says the same
+			s.click(t, "Dismiss")
+		}, "Stays"},
+		{"Clear all", func(s *toastTest) {
+			s.ts.Add(Toast{Text: "Goes too"})
+			s.frame()
+			s.click(t, "Clear all")
+		}, ""},
+		{"the app takes it away", func(s *toastTest) { s.ts.List = s.ts.List[:1] }, "Stays"},
+		{"the same text again", func(s *toastTest) {
+			s.ts.Add(Toast{Text: "Goes"})
+			s.frame()
+			s.ts.List = s.ts.List[:1]
+		}, "Stays"},
+	} {
+		s := newToastTest()
+		s.ts.Corner = ToastBottomRight // the newest is the last one that click finds
+		draw := s.w
+		s.w = func(gtx layout.Context) layout.Dimensions {
+			s.th.ToastBell(gtx, &s.ts)
+			return draw(gtx)
+		}
+		stays := s.ts.Add(Toast{Text: "Stays"})
+		names := []string{"bell", "hide", "clear"}
+		if tt.want != "" {
+			names = append(names, fmt.Sprint("x", stays), fmt.Sprint("a", stays))
+		}
+		s.frame()
+		var before []*widget.Clickable
+		for _, name := range names {
+			before = append(before, s.ts.btn(name))
+		}
+		for range 3 {
+			s.ts.Add(Toast{Text: "Goes", For: 4 * time.Second})
+			s.wait(time.Second)
+			tt.gone(s)
+			s.wait(time.Second)
+			s.is(t, tt.id, tt.want)
+		}
+		for i, name := range names {
+			if s.ts.btn(name) != before[i] {
+				t.Errorf("%s: %q is another button than before", tt.id, name)
+			}
+		}
+		if len(s.ts.btns) != len(names) || len(s.ts.drags) != len(s.ts.List) {
+			t.Errorf("%s: %d buttons and %d drags are kept, want %d and %d", tt.id, len(s.ts.btns), len(s.ts.drags), len(names), len(s.ts.List))
+		}
+	}
 }
 
 // A note is over its control for a moment, and stays in the window.
