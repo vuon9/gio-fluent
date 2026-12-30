@@ -357,7 +357,7 @@ func tips(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		func(gtx layout.Context) layout.Dimensions {
 			// Buttons with only an icon show their title by themselves.
 			d := branchName.Layout(gtx, th.Line(rime.Body, th.Fg1, "dark-theme").Layout)
-			th.TipFor(gtx, &branchName, d, "The branch you are on", false) // for the pointer and for Tab
+			th.TipFor(gtx, &branchName, d, "The branch you are on", false) // for the pointer and for Tab. Tips sets another side
 			return d
 		})
 }

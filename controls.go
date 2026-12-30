@@ -10,6 +10,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -304,28 +305,39 @@ func (th *Theme) meterFill(frac float32) color.NRGBA {
 // Tip draws title under a control of size d, over everything else. Call it
 // while the pointer is on the control. TipFor does that for a Clickable.
 func (th *Theme) Tip(gtx layout.Context, d layout.Dimensions, title string, end bool) {
-	th.tip(gtx, nil, d, title, end, false)
+	th.tip(gtx, nil, false, d, title, end, false)
 }
 
 // TipAbove draws title over a control of size d, for controls at the
 // window's bottom.
 func (th *Theme) TipAbove(gtx layout.Context, d layout.Dimensions, title string, end bool) {
-	th.tip(gtx, nil, d, title, end, true)
+	th.tip(gtx, nil, false, d, title, end, true)
 }
 
 // TipFor shows title under c, which has the size d, while the pointer rests on
-// it, and at once when the keys come to it. A press on c sends it away. end
-// lines it up with the right edge of c.
+// it, and at once when the keys come to it. It stays while the pointer is on the
+// title itself. A press on c and Esc send it away. end lines it up with the right
+// edge of c.
 func (th *Theme) TipFor(gtx layout.Context, c *widget.Clickable, d layout.Dimensions, title string, end bool) {
 	th.tipFor(gtx, c, d, title, end, false)
 }
 
 func (th *Theme) tipFor(gtx layout.Context, c *widget.Clickable, d layout.Dimensions, title string, end, up bool) {
 	l := &th.l
-	hovered := c.Hovered()
+	shows := l.tipOf == c && l.tip == title && l.tipSeen
+	hovered := c.Hovered() || shows && l.tipAtPtr && l.ptr.In(l.tipBox)
 	keys := gtx.Focused(c) && l.quiet != c
 	if !hovered && !keys {
 		return
+	}
+	for shows { // what lies over the window took its Esc before
+		ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})
+		if !ok {
+			break
+		}
+		if e, ok := ev.(key.Event); ok && e.State == key.Press {
+			l.tipShut = title
+		}
 	}
 	if h := c.History(); len(h) > 0 && l.tip == title && !h[len(h)-1].Start.Before(l.tipOver) {
 		l.tipShut = title // it was pressed since the pointer came
@@ -335,15 +347,36 @@ func (th *Theme) tipFor(gtx layout.Context, c *widget.Clickable, d layout.Dimens
 		return
 	}
 	if hovered {
-		th.tip(gtx, nil, d, title, end, up)
+		th.tip(gtx, c, false, d, title, end, up)
 	} else if !l.tipPtr { // the pointer comes first
-		th.tip(gtx, c, d, title, end, up)
+		th.tip(gtx, c, true, d, title, end, up)
 	}
 }
 
-// tip draws title. keys is the control when that has the keys, and nil for the
-// pointer.
-func (th *Theme) tip(gtx layout.Context, keys event.Tag, d layout.Dimensions, title string, end, up bool) {
+// TipPlace is where the titles of controls show.
+type TipPlace int
+
+const (
+	TipUnder   TipPlace = iota // under the control, or over it when there is no room
+	TipOver                    // over it
+	TipLeft                    // beside it, at its left or its right
+	TipRight                   //
+	TipPointer                 // at the pointer, which they follow, such as on a large picture
+)
+
+// Tips lays out w with the titles of the controls in it at place. In an upright
+// Toolbar they are at the right without it.
+func (th *Theme) Tips(gtx layout.Context, place TipPlace, w layout.Widget) layout.Dimensions {
+	was := th.l.tipPlace
+	th.l.tipPlace = place
+	d := w(gtx)
+	th.l.tipPlace = was
+	return d
+}
+
+// tip draws title for c, which is nil for a Tip. keys says whether it shows for the
+// keys, and not for the pointer.
+func (th *Theme) tip(gtx layout.Context, c *widget.Clickable, keys bool, d layout.Dimensions, title string, end, up bool) {
 	if title == "" || !gtx.Enabled() { // a disabled control is not told that the pointer left
 		return
 	}
@@ -358,13 +391,20 @@ func (th *Theme) tip(gtx layout.Context, keys event.Tag, d layout.Dimensions, ti
 	}
 	track(gtx, at, d.Size) // where the control is, for keeping the tip inside the window
 	l.tipOn = true
-	l.ptrTip = l.ptrTip || keys == nil
-	if l.tip != title {
+	l.ptrTip = l.ptrTip || !keys
+	if l.tip != title || l.tipOf != c {
 		l.tipAt, l.tipOver = gtx.Now, gtx.Now
-		if keys != nil || l.tipSeen || !l.tipGone.IsZero() && gtx.Now.Sub(l.tipGone) < tipWarm {
+		if keys || l.tipSeen || !l.tipGone.IsZero() && gtx.Now.Sub(l.tipGone) < tipWarm {
 			l.tipAt = gtx.Now.Add(-tipDelay - appearFor) // at once, without fading in
 		}
-		l.tip, l.tipSeen = title, false
+		l.tip, l.tipOf, l.tipSeen = title, c, false
+	}
+	l.tipAtPtr = !keys
+	switch {
+	case keys:
+		l.tipOrg = th.where(gtx, c, *at)
+	case c == nil || c.Hovered(): // and not on the title
+		l.tipOrg = l.ptr.Sub(*at)
 	}
 	if wait := l.tipAt.Add(tipDelay).Sub(gtx.Now); wait > 0 { // shown after a rest, so it does not flicker
 		gtx.Execute(op.InvalidateCmd{At: l.tipAt.Add(tipDelay)})
@@ -377,27 +417,55 @@ func (th *Theme) tip(gtx layout.Context, keys event.Tag, d layout.Dimensions, ti
 	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tipWide), gtx.Dp(tipHigh))}
 	td := Appear(g, l.tipAt.Add(tipDelay), func(gtx layout.Context) layout.Dimensions { return th.tipCard(gtx, title) })
 	tip := rec.Stop()
-	x := 0
-	if end {
-		x = d.Size.X - td.Size.X
-	}
-	y, flipY := d.Size.Y+gtx.Dp(SpaceXS), -td.Size.Y-gtx.Dp(SpaceXS)
-	if up {
-		y, flipY = flipY, y
-	}
-	x, y = th.place(gtx, th.tipPlace(gtx, keys, *at), x, y, flipY, td.Size)
+	put := th.tipAt(gtx, d.Size, td.Size, keys, end, up)
+	box := image.Rectangle{Max: td.Size}.Add(put)
+	l.tipBox = box.Add(l.tipOrg).Inset(-gtx.Dp(SpaceXS))
 	func() {
-		defer op.Offset(image.Pt(x, y)).Push(gtx.Ops).Pop()
+		defer op.Offset(put).Push(gtx.Ops).Pop()
+		if c != nil && l.tipPlace != TipPointer { // the pointer can be on it, and not on what is under it
+			area := clip.Rect{Max: td.Size}.Push(gtx.Ops)
+			event.Op(gtx.Ops, &l.tipBox)
+			area.Pop()
+		}
 		tip.Add(gtx.Ops)
 	}()
 	op.Defer(gtx.Ops, macro.Stop())
 }
 
-func (th *Theme) tipPlace(gtx layout.Context, keys event.Tag, at image.Point) image.Point {
-	if keys == nil {
-		return th.l.ptr.Sub(at)
+// tipAt is where a title of size goes, from its control.
+func (th *Theme) tipAt(gtx layout.Context, control, size image.Point, keys, end, up bool) image.Point {
+	place := th.l.tipPlace
+	if place == TipUnder && th.l.bar.upright {
+		place = TipRight
 	}
-	return th.where(gtx, keys, at)
+	gap := gtx.Dp(SpaceXS)
+	switch place {
+	case TipLeft, TipRight:
+		p := Popover{Side: PopoverLeft, Align: layout.Middle, size: control, org: th.l.tipOrg, placed: true}
+		if place == TipRight {
+			p.Side = PopoverRight
+		}
+		return p.beside(gtx, th, size, gap)
+	case TipPointer:
+		if keys {
+			break
+		}
+		at := th.l.ptr.Sub(th.l.tipOrg)
+		x, y := th.place(gtx, th.l.tipOrg, at.X+gtx.Dp(tipFromX), at.Y+gtx.Dp(tipFromY), at.Y-size.Y-gap, size)
+		return image.Pt(x, y)
+	case TipOver:
+		up = true
+	}
+	x := 0
+	if end {
+		x = control.X - size.X
+	}
+	y, flipY := control.Y+gap, -size.Y-gap
+	if up {
+		y, flipY = flipY, y
+	}
+	x, y = th.place(gtx, th.l.tipOrg, x, y, flipY, size)
+	return image.Pt(x, y)
 }
 
 func (th *Theme) tipCard(gtx layout.Context, title string) layout.Dimensions {

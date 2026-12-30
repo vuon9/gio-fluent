@@ -33,6 +33,11 @@ type layer struct {
 	tipSeen, tipKept bool
 	tipGone, tipOver time.Time // and since when it is asked for
 	tipShut          string
+	tipOf            *widget.Clickable // the control of the title that shows, nil for a Tip
+	tipOrg           image.Point       // where that control is in the window
+	tipBox           image.Rectangle   // the title, with the gap up to the control
+	tipAtPtr         bool              // the pointer brought it
+	tipPlace         TipPlace          // where the titles go in what is laid out
 	tipPtr, ptrTip   bool              // the pointer is on a control with a title, in the last frame and in this one
 	quiet            event.Tag         // what the keys went back to after a popup, which does not show its title
 	tight            bool              // focus rings stay inside

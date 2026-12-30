@@ -271,6 +271,8 @@ const (
 	typeLeast    unit.Dp = 72  // the room to type in after the picks of a Combobox
 	iconOverWide unit.Dp = 52  // a button with its text under its icon
 
+	tipFromX     unit.Dp = 12 // a title that follows the pointer, from it
+	tipFromY     unit.Dp = 18
 	tipWide      unit.Dp = 320
 	tipHigh      unit.Dp = 200
 	noteWide     unit.Dp = 240
