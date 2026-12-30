@@ -1,15 +1,20 @@
 package rime
 
 import (
+	"image"
+	"image/color"
 	"slices"
 	"testing"
 
 	"gioui.org/f32"
+	"gioui.org/gpu/headless"
 	"gioui.org/io/event"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -145,6 +150,7 @@ func TestRangeSlider(t *testing.T) {
 	price := func(gap int, vs ...float64) RangeSlider {
 		return RangeSlider{Values: vs, Max: 200, Step: 5, Gap: gap}
 	}
+	meets := func(m KnobsMeet, s RangeSlider) RangeSlider { s.Meet = m; return s }
 	held := func(gap int, vs ...float64) RangeSlider { // at the first value
 		s := price(gap, vs...)
 		s.Fixed = []bool{true}
@@ -183,6 +189,17 @@ func TestRangeSlider(t *testing.T) {
 		{"Tab skips it", held(0, 40, 120), keys(left), []float64{40, 115}, true},
 		{"a push stops at a fixed high end", RangeSlider{Values: []float64{20, 50, 80}, Gap: 5, Fixed: []bool{false, false, true}}, drag(40, 100, 190), []float64{70, 75, 80}, true},
 		{"all fixed", RangeSlider{Values: []float64{20, 80}, Fixed: []bool{true, true}}, append(drag(20, 100), keys(right)...), []float64{20, 80}, false},
+		{"stop: at the next one", meets(KnobsStop, price(0, 40, 120)), drag(40, 80, 150), []float64{120, 120}, true},
+		{"stop: with a gap", meets(KnobsStop, price(4, 40, 120)), drag(40, 80, 150), []float64{100, 120}, true},
+		{"stop: down", meets(KnobsStop, price(4, 40, 120)), drag(120, 80, 0), []float64{40, 60}, true},
+		{"swap: past the next one", meets(KnobsSwap, price(0, 40, 120)), drag(40, 80, 150), []float64{120, 150}, true},
+		{"swap: down", meets(KnobsSwap, price(0, 40, 120)), drag(120, 80, 10), []float64{10, 40}, true},
+		{"swap: and back", meets(KnobsSwap, price(0, 40, 120)), drag(40, 150, 60), []float64{60, 120}, true},
+		{"swap: past two at once", meets(KnobsSwap, price(0, 20, 50, 80)), drag(20, 100), []float64{50, 80, 100}, true},
+		{"swap: before the next one", meets(KnobsSwap, price(4, 40, 120)), drag(40, 118), []float64{100, 120}, true},
+		{"swap: the gap on the other side", meets(KnobsSwap, price(4, 40, 120)), drag(40, 80, 125), []float64{120, 140}, true},
+		{"swap: no room on the other side", meets(KnobsSwap, price(4, 40, 190)), drag(40, 80, 200), []float64{170, 190}, true},
+		{"swap: not past a fixed one", RangeSlider{Values: []float64{20, 50, 80}, Max: 200, Step: 5, Meet: KnobsSwap, Fixed: []bool{false, true}}, drag(20, 100), []float64{50, 50, 80}, true},
 		{"nothing done, between steps", price(0, 41, 118), nil, []float64{41, 118}, false},
 		{"the zero value", RangeSlider{}, nil, []float64{0, 100}, false},
 	} {
@@ -210,6 +227,40 @@ func TestRangeSlider(t *testing.T) {
 				t.Errorf("%v, changed %v; want %v, %v", s.Values, changed, tt.want, tt.changed)
 			}
 		})
+	}
+}
+
+// A mark is over and under the line at its value: in the color of the line where that
+// is filled, and quiet where it is not.
+func TestSliderMarks(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	for _, upright := range []bool{false, true} {
+		size := image.Pt(226, 226)
+		w, err := headless.NewWindow(size.X, size.Y)
+		if err != nil {
+			t.Skip(err)
+		}
+		s := StepSlider{Value: 50, Marks: []float64{25, 75}, Upright: upright}
+		ops := new(op.Ops)
+		gtx := layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(size), Source: new(input.Router).Source()}
+		th.StepSlider(gtx, &s, 226)
+		img := image.NewRGBA(image.Rectangle{Max: size})
+		if err := w.Frame(ops); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		w.Release()
+		for v, want := range map[float64]color.NRGBA{25: th.Brand, 75: th.Fg3, 40: {}} {
+			at := image.Pt(13+int(v*2), int(switchHigh)/2-int(barHigh)/2-1) // just over the line
+			if upright {
+				at = image.Pt(at.Y, 226-at.X-1)
+			}
+			if got := img.RGBAAt(at.X, at.Y); !near(got, want) {
+				t.Errorf("upright %v: at %v it is %v, want %v", upright, v, got, want)
+			}
+		}
 	}
 }
 

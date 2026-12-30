@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"gioui.org/f32"
 	"gioui.org/gpu/headless"
@@ -69,6 +70,8 @@ func (ct *codeTest) paste(text string) {
 
 type pasted string
 
+type atOnce string // in one edit, as from an input method
+
 func TestCodeField(t *testing.T) {
 	const (
 		left, right, home, end = key.NameLeftArrow, key.NameRightArrow, key.NameHome, key.NameEnd
@@ -102,6 +105,7 @@ func TestCodeField(t *testing.T) {
 		{"Right stops at the first empty one", six, []any{"12", home, right, right, right, right}, "12", 2, 0},
 		{"End", six, []any{"12", home, end}, "12", 2, 0},
 		{"full again after a change", six, []any{"123456", back, "7"}, "123457", 5, 2},
+		{"several at once, not all of them good", six, []any{"99", home, atOnce("1x2")}, "129", 2, 0},
 		{"letters", letters, []any{"a7bX"}, "A7BX", 3, 1},
 		{"letters pasted", letters, []any{pasted("a7-bx")}, "A7BX", 3, 1},
 	} {
@@ -113,6 +117,11 @@ func TestCodeField(t *testing.T) {
 					ct.typed(x)
 				case pasted:
 					ct.paste(string(x))
+				case atOnce:
+					a, b := ct.c.Editor.Selection()
+					end := min(a, b) + len(x)
+					ct.r.Queue(key.EditEvent{Range: key.Range{Start: min(a, b), End: max(a, b)}, Text: string(x)}, key.SelectionEvent{Start: end, End: end})
+					ct.frame()
 				case key.Name:
 					ct.keys(x)
 				}
@@ -121,6 +130,55 @@ func TestCodeField(t *testing.T) {
 				t.Errorf("%q, in box %d, complete %d times; want %q, %d, %d", ct.c.Text(), ct.c.at, ct.done, tt.want, tt.at, tt.done)
 			}
 		})
+	}
+}
+
+// Char is an own rule, and Refused says what a code cannot have.
+func TestCodeFieldRefused(t *testing.T) {
+	hex := func(r rune) rune {
+		if strings.ContainsRune("0123456789abcdef", unicode.ToLower(r)) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}
+	for _, tt := range []struct {
+		id      string
+		c       CodeField
+		do      []any
+		want    string
+		refused string // in all frames
+	}{
+		{"a letter", CodeField{}, []any{"1a2"}, "12", "a"},
+		{"over a digit", CodeField{}, []any{"123456", key.NameHome, "x"}, "123456", "x"},
+		{"none", CodeField{}, []any{"12"}, "12", ""},
+		{"spaces and dashes are fine", CodeField{}, []any{"1 2-3", pasted("4 5")}, "12345", ""},
+		{"a paste with some", CodeField{}, []any{pasted("12ab")}, "12", "ab"},
+		{"a text with the whole code", CodeField{}, []any{pasted("Code: 123456")}, "123456", ""},
+		{"letters, one with an accent", CodeField{Letters: true}, []any{"aé1"}, "A1", "é"},
+		{"an own rule changes it", CodeField{Char: hex}, []any{"1Fa"}, "1fa", ""},
+		{"and refuses", CodeField{Char: hex}, []any{"1g", pasted("Cz")}, "1c", "gz"},
+		{"but only ASCII", CodeField{Char: func(r rune) rune { return r }}, []any{"é!"}, "!", "é"},
+	} {
+		ct := newCodeTest(tt.c)
+		refused, w := "", ct.w
+		ct.w = func(gtx layout.Context) layout.Dimensions {
+			d := w(gtx)
+			refused += ct.c.Refused
+			return d
+		}
+		for _, x := range tt.do {
+			switch x := x.(type) {
+			case string:
+				ct.typed(x)
+			case pasted:
+				ct.paste(string(x))
+			case key.Name:
+				ct.keys(x)
+			}
+		}
+		if ct.c.Text() != tt.want || refused != tt.refused {
+			t.Errorf("%s: %q, refused %q; want %q and %q", tt.id, ct.c.Text(), refused, tt.want, tt.refused)
+		}
 	}
 }
 

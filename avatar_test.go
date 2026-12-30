@@ -5,11 +5,13 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
@@ -89,6 +91,41 @@ func TestAvatarPicture(t *testing.T) {
 	}
 	a.Picture = nil
 	is("when it is gone", true)
+}
+
+// With Wait it is empty at first, so that a picture that loads fast comes with no
+// initials before it.
+func TestAvatarWait(t *testing.T) {
+	for _, tt := range []struct {
+		id      string
+		wait    time.Duration
+		picture time.Duration // when it comes, 0 for never
+		at      time.Duration
+		want    bool // the initials show
+	}{
+		{"at once without Wait", 0, 0, 0, true},
+		{"not at first", time.Second, 0, 0, false},
+		{"after it", time.Second, 0, 1100 * time.Millisecond, true},
+		{"as a fast picture comes", time.Second, 900 * time.Millisecond, 910 * time.Millisecond, false},
+		{"also when the wait ends then", time.Second, 990 * time.Millisecond, 1010 * time.Millisecond, false},
+		{"as a slow one comes", time.Second, 1500 * time.Millisecond, 1510 * time.Millisecond, true},
+	} {
+		start := time.Unix(1000, 0)
+		th, a := New(true, NewShaper(), Accent{}), &Avatar{Name: "Nora Berg", Wait: tt.wait}
+		s := &window{th: th, now: start, w: func(gtx layout.Context) layout.Dimensions { return th.Avatar(gtx, a, 40) }}
+		s.frame()
+		if tt.picture > 0 {
+			s.now = start.Add(tt.picture)
+			a.Picture = image.NewRGBA(image.Rect(0, 0, 40, 40))
+			s.frame()
+		}
+		s.now = start.Add(tt.at)
+		s.frame()
+		got := slices.ContainsFunc(s.r.AppendSemantics(nil), func(n input.SemanticNode) bool { return n.Desc.Label == "NB" })
+		if got != tt.want {
+			t.Errorf("%s: the initials show %v, want %v", tt.id, got, tt.want)
+		}
+	}
 }
 
 // The middle of a picture shows.

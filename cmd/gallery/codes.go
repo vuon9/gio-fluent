@@ -1,7 +1,9 @@
 package main
 
 import (
+	"strings"
 	"time"
+	"unicode"
 
 	"gioui.org/layout"
 
@@ -9,14 +11,24 @@ import (
 )
 
 // codes is the state of the fields for a code.
-type codes struct{ digits, letters, hidden rime.CodeField }
+type codes struct{ digits, letters, hidden, own rime.CodeField }
 
 func newCodes() codes {
 	return codes{
 		digits:  rime.CodeField{Group: 3, Field: rime.Field{Label: "The code from your email", Help: "Here it is 123456. Paste it, or type it."}},
 		letters: rime.CodeField{Long: 5, Letters: true},
+		own:     rime.CodeField{Long: 4, Char: noLookalikes, Field: rime.Field{Help: "It has no O, 0, I or 1."}},
 		hidden:  rime.CodeField{Long: 4, Field: rime.Field{Password: true}},
 	}
+}
+
+// noLookalikes is the rule of a code without the letters and digits that look alike.
+func noLookalikes(r rune) rune {
+	r = unicode.ToUpper(r)
+	if strings.ContainsRune("O0I1", r) || !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+		return -1
+	}
+	return r
 }
 
 func (g *gallery) codeRows() []row {
@@ -39,9 +51,17 @@ func (g *gallery) codeRows() []row {
 			return d
 		}
 	}
+	own := func(gtx layout.Context) layout.Dimensions {
+		d, _ := th.CodeField(gtx, &c.own)
+		if c.own.Refused != "" {
+			c.own.Err = "A code never has " + c.own.Refused + "."
+		}
+		return d
+	}
 	return []row{
 		{name: "CodeField", states: []layout.Widget{wide(340, digits)}},
 		{name: "With letters", under: true, states: []layout.Widget{wide(340, field(&c.letters))}},
+		{name: "Its own rule", under: true, states: []layout.Widget{wide(340, own)}},
 		{name: "Hidden", under: true, states: []layout.Widget{wide(340, field(&c.hidden))}},
 	}
 }

@@ -196,6 +196,8 @@ const (
 	switchHigh unit.Dp = 24
 	knobLong   unit.Dp = 26 // of a switch and a slider, the way it goes
 	knobHigh   unit.Dp = 20
+	markLine   unit.Dp = 2 // a mark on the line of a slider
+	markHigh   unit.Dp = 10
 	barHigh    unit.Dp = 6 // of a Meter, and of the track of a slider
 
 	progressHigh unit.Dp = 10

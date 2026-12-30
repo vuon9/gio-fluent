@@ -27,13 +27,13 @@ func (th *Theme) Slider(gtx layout.Context, f *widget.Float, width unit.Dp) layo
 	}
 	f.Update(gtx)
 	f.Value = float32(sliderKeys(gtx, f, float64(f.Value), 0, 1, .05, .2))
-	return th.slider(gtx, f, width, layout.Horizontal)
+	return th.slider(gtx, f, width, layout.Horizontal, nil)
 }
 
 // slider is a Slider or a StepSlider, at the Value of f.
-func (th *Theme) slider(gtx layout.Context, f *widget.Float, long unit.Dp, axis layout.Axis) layout.Dimensions {
+func (th *Theme) slider(gtx layout.Context, f *widget.Float, long unit.Dp, axis layout.Axis, marks []float32) layout.Dimensions {
 	defer th.dim(gtx)()
-	size := axis.Convert(th.track(gtx, []float32{f.Value}, long, axis, false, -1, nil))
+	size := axis.Convert(th.track(gtx, []float32{f.Value}, marks, long, axis, false, -1, nil))
 	if gtx.Focused(f) {
 		th.focusRing(gtx, axis.Convert(size), pill)
 	}
@@ -49,8 +49,8 @@ func (th *Theme) slider(gtx layout.Context, f *widget.Float, long unit.Dp, axis 
 // track draws a slider's line and a knob at each of at, 0 to 1, from the bottom
 // up when it is upright. It is filled up to the knob, or between them. The
 // knob ringed has the keys. One that is fixed is a thin bar, as there is
-// nothing to take hold of.
-func (th *Theme) track(gtx layout.Context, at []float32, long unit.Dp, axis layout.Axis, between bool, ringed int, fixed []bool) image.Point {
+// nothing to take hold of. There is a mark at each of marks.
+func (th *Theme) track(gtx layout.Context, at, marks []float32, long unit.Dp, axis layout.Axis, between bool, ringed int, fixed []bool) image.Point {
 	size, knob := image.Pt(gtx.Dp(long), gtx.Dp(switchHigh)), gtx.Dp(knobLong)
 	put := func(x, w, h int, draw func(size image.Point)) {
 		defer op.Offset(axis.Convert(image.Pt(x, (size.Y-h)/2))).Push(gtx.Ops).Pop()
@@ -70,7 +70,16 @@ func (th *Theme) track(gtx layout.Context, at []float32, long unit.Dp, axis layo
 	} else if axis == layout.Vertical {
 		from = size.X
 	}
-	line(min(from, to), max(from, to)-min(from, to), fill)
+	from, to = min(from, to), max(from, to)
+	line(from, to-from, fill)
+	for _, v := range marks {
+		x, c := knobAt(v, size.X, knob, axis)+knob/2, th.Fg3
+		if x >= from && x <= to {
+			c = fill
+		}
+		wide := gtx.Dp(markLine)
+		put(x-wide/2, wide, gtx.Dp(markHigh), func(size image.Point) { Fill(gtx, size, markLine/2, c) })
+	}
 	for i, v := range at {
 		if isOn(fixed, i) || th.l.still {
 			bar := gtx.Dp(barHigh)
@@ -137,10 +146,11 @@ func sliderKeys(gtx layout.Context, f event.Tag, v, lo, hi, step, big float64) f
 // zero value goes from 0 to 100 by 1.
 type StepSlider struct {
 	Value    float64
-	Min, Max float64 // 0 and 100 when both are 0
-	Step     float64 // 1 when 0
-	Big      float64 // what Shift, Page Up and Page Down move it by: 10 steps when 0
-	Upright  bool    // from the bottom up
+	Min, Max float64   // 0 and 100 when both are 0
+	Step     float64   // 1 when 0
+	Big      float64   // what Shift, Page Up and Page Down move it by: 10 steps when 0
+	Upright  bool      // from the bottom up
+	Marks    []float64 // the values with a mark on the line, such as the middle
 
 	f widget.Float
 }
@@ -166,27 +176,38 @@ func (th *Theme) StepSlider(gtx layout.Context, s *StepSlider, long unit.Dp) (la
 		s.Value = v
 	}
 	s.f.Value = part(s.Value, lo, hi)
-	return th.slider(gtx, &s.f, long, sliderAxis(s.Upright)), changed
+	return th.slider(gtx, &s.f, long, sliderAxis(s.Upright), parts(s.Marks, lo, hi)), changed
 }
 
 // RangeSlider is a StepSlider with a knob for each of a few values, such as the
-// lowest and the highest price. A knob that is dragged pushes the others along,
-// and one that is moved with the keys stops at them. Tab goes from knob to
-// knob.
+// lowest and the highest price. A knob that is dragged pushes the others along, or
+// does what Meet says, and one that is moved with the keys stops at them. Tab goes
+// from knob to knob.
 type RangeSlider struct {
 	Values   []float64 // lowest first: Min and Max when there are none
-	Min, Max float64   // as in a StepSlider, as are Step, Big and Upright
+	Min, Max float64   // as in a StepSlider, as are Step, Big, Upright and Marks
 	Step     float64
 	Big      float64
-	Gap      int    // how many steps there are between two knobs, at the least
-	Fixed    []bool // the knobs that stay where they are: {true} for the first one only
+	Gap      int       // how many steps there are between two knobs, at the least
+	Fixed    []bool    // the knobs that stay where they are: {true} for the first one only
+	Meet     KnobsMeet // what a dragged knob does at the next one
 	Upright  bool
+	Marks    []float64
 
 	drag  gesture.Drag
 	held  int  // the knob that is dragged
 	still bool // it did not move since the press
 	knobs []struct{ _ byte }
 }
+
+// KnobsMeet is what a knob of a RangeSlider does when it is dragged to the next one.
+type KnobsMeet int
+
+const (
+	KnobsPush KnobsMeet = iota // it pushes that one along
+	KnobsStop                  // it stops there
+	KnobsSwap                  // it goes past it. The Values are still lowest first
+)
 
 // RangeSlider draws s so long, and says whether a person changed its Values now.
 func (th *Theme) RangeSlider(gtx layout.Context, s *RangeSlider, long unit.Dp) (layout.Dimensions, bool) {
@@ -257,8 +278,36 @@ func (th *Theme) RangeSlider(gtx layout.Context, s *RangeSlider, long unit.Dp) (
 			}
 			s.still = false
 		}
+		top := onStep(hi, lo, hi, step)
+		// between is the room of knob i when the others stay.
+		between := func(i int) (from, to float64) {
+			from, to = lo, top
+			if i > 0 {
+				from = s.Values[i-1] + gap
+			}
+			if i < last {
+				to = s.Values[i+1] - gap
+			}
+			return from, to
+		}
+		if s.Meet == KnobsSwap {
+			for _, by := range []int{1, -1} {
+				for next := s.held + by; next >= 0 && next <= last && !isOn(s.Fixed, next); next = s.held + by {
+					past := s.Values[next] + float64(by)*gap
+					from, to := between(next)
+					if by > 0 && (v <= s.Values[next] || past > to) || by < 0 && (v >= s.Values[next] || past < from) {
+						break
+					}
+					set(s.held, s.Values[next])
+					s.held = next
+				}
+			}
+		}
 		// There is room on both sides for the knobs it pushes, up to a fixed one.
-		from, to := lo+float64(s.held)*gap, onStep(hi, lo, hi, step)-float64(last-s.held)*gap
+		from, to := lo+float64(s.held)*gap, top-float64(last-s.held)*gap
+		if s.Meet != KnobsPush {
+			from, to = between(s.held)
+		}
 		for i, fixed := range s.Values {
 			if isOn(s.Fixed, i) && i < s.held {
 				from = max(from, fixed+float64(s.held-i)*gap)
@@ -297,7 +346,7 @@ func (th *Theme) RangeSlider(gtx layout.Context, s *RangeSlider, long unit.Dp) (
 		}
 		at[i] = part(s.Values[i], lo, hi)
 	}
-	area := th.track(gtx, at, long, axis, len(at) > 1, ringed, s.Fixed)
+	area := th.track(gtx, at, parts(s.Marks, lo, hi), long, axis, len(at) > 1, ringed, s.Fixed)
 	defer clip.Rect{Max: area}.Push(gtx.Ops).Pop()
 	s.drag.Add(gtx.Ops)
 	for i := range at {
@@ -335,6 +384,14 @@ func sliderSteps(lo, hi, step, big float64) (_, _, _, _ float64) {
 
 // part is how far v is from lo to hi, 0 to 1.
 func part(v, lo, hi float64) float32 { return float32(min(max((v-lo)/(hi-lo), 0), 1)) }
+
+func parts(vs []float64, lo, hi float64) []float32 {
+	out := make([]float32, len(vs))
+	for i, v := range vs {
+		out[i] = part(v, lo, hi)
+	}
+	return out
+}
 
 // onStep is the step nearest to v, of those from lo that are not over hi.
 func onStep(v, lo, hi, step float64) float64 {

@@ -3,6 +3,7 @@ package rime
 import (
 	"image"
 	"image/color"
+	"slices"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -48,12 +49,46 @@ func (th *Theme) Checkbox(gtx layout.Context, c *widget.Clickable, on bool, labe
 // with a line in it when some are. on is how many are, of those that can be
 // changed. After a click on it, set each of them to on < of. Take the clicks on
 // the others before this one is drawn, so that it counts what is on now. For a
-// group in a group, count what is in both.
+// group in a group, count what is in both. With a CheckGroup, more clicks bring back
+// those that were on.
 func (th *Theme) CheckAll(gtx layout.Context, c *widget.Clickable, on, of int, label string) layout.Dimensions {
 	all := on > 0 && on == of
 	return th.choice(gtx, c, semantic.CheckBox, all, label, func(gtx layout.Context) layout.Dimensions {
 		return th.check(gtx, all, on > 0 && !all)
 	})
+}
+
+// CheckGroup is for a CheckAll that remembers. Each click on it goes on from some to
+// all, to none, and back to the same some.
+type CheckGroup struct {
+	some []bool // those that were on, when it was only some
+	left []bool // what the last click left
+}
+
+// Click changes on, which is whether each of the group is on, for a click on its
+// CheckAll.
+func (g *CheckGroup) Click(on []bool) {
+	n := 0
+	for _, o := range on {
+		if o {
+			n++
+		}
+	}
+	if !slices.Equal(on, g.left) { // someone changed them one by one since
+		g.some = nil
+	}
+	switch {
+	case n > 0 && n < len(on):
+		g.some = slices.Clone(on)
+	case n == 0 && g.some != nil:
+		copy(on, g.some)
+		g.left = slices.Clone(on)
+		return
+	}
+	for i := range on {
+		on[i] = n < len(on)
+	}
+	g.left = slices.Clone(on)
 }
 
 // Radio is one choice of a few, of which one is picked. Call Arrows before

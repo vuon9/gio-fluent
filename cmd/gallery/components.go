@@ -30,10 +30,10 @@ type parts struct {
 	slider                     widget.Float
 	budget                     rime.StepSlider
 	degrees                    rime.StepSlider
-	speed                      rime.StepSlider
+	speed, zoom                rime.StepSlider
 	price                      rime.RangeSlider
 	hours                      rime.RangeSlider
-	marks                      rime.RangeSlider
+	marks, stop, swap          rime.RangeSlider
 	least                      rime.RangeSlider
 	level                      rime.StepSlider
 	band                       rime.RangeSlider
@@ -57,6 +57,7 @@ type parts struct {
 	marker                     rime.ColorPicker
 	label                      rime.ColorPicker
 	tree                       rime.Tree
+	remembers                  rime.CheckGroup
 }
 
 // swatches are the colors to pick with a click.
@@ -78,6 +79,8 @@ func newParts() parts {
 		budget:       rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
 		price: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5}, hours: rime.RangeSlider{Values: []float64{9, 17}, Max: 24, Gap: 4},
 		least: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5, Fixed: []bool{true}},
+		zoom:  rime.StepSlider{Value: 100, Min: 50, Max: 200, Step: 10, Marks: []float64{50, 100, 150, 200}},
+		stop:  rime.RangeSlider{Values: []float64{30, 60}, Meet: rime.KnobsStop}, swap: rime.RangeSlider{Values: []float64{30, 60}, Meet: rime.KnobsSwap},
 		marks: rime.RangeSlider{Values: []float64{20, 50, 80}, Gap: 5}, level: rime.StepSlider{Value: 35, Upright: true}, band: rime.RangeSlider{Values: []float64{30, 70}, Upright: true},
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:        rime.Field{Hint: "A few lines", Lines: 2},
@@ -467,9 +470,32 @@ func (g *gallery) choices() []row {
 			in(2, check("asked", "Asked of me")),
 			in(2, check("answered", "Answers to mine")))
 	}
+	// A box over a few that goes from some to all, to none, and back to the same some.
+	remembers := func(gtx layout.Context) layout.Dimensions {
+		each := []string{"Letters", "Numbers", "Signs"}
+		on := make([]bool, len(each))
+		for i, k := range each {
+			if g.btn("in " + k).Clicked(gtx) {
+				g.on["in "+k] = !g.on["in "+k]
+			}
+			on[i] = g.on["in "+k]
+		}
+		if g.btn("All of them").Clicked(gtx) {
+			g.parts.remembers.Click(on)
+		}
+		kids, keys := []layout.FlexChild{}, []string{}
+		for i, k := range each {
+			g.on["in "+k] = on[i]
+			keys = append(keys, "in "+k)
+			kids = append(kids, in(0, func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, g.btn("in "+k), on[i], k) }))
+		}
+		kids = append([]layout.FlexChild{in(0, all("All of them", keys))}, kids...)
+		return layout.Flex{Gap: gtx.Dp(12)}.Layout(gtx, kids...)
+	}
 	return []row{
 		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
 		{name: "CheckAll", states: []layout.Widget{group}},
+		{name: "It remembers", under: true, states: []layout.Widget{remembers}},
 		{name: "Radio", states: []layout.Widget{radios, off(func(gtx layout.Context) layout.Dimensions {
 			return th.Radio(gtx, g.btn("no radio"), false, "Disabled")
 		})}},
@@ -556,6 +582,7 @@ func (g *gallery) values() []row {
 		{name: "StepSlider", states: []layout.Widget{steps(&p.budget), says("$%g", &p.budget)}},
 		{name: "From below zero", under: true, states: []layout.Widget{steps(&p.degrees), says("%g °C", &p.degrees)}},
 		{name: "Few steps", under: true, states: []layout.Widget{steps(&p.speed), says("%gx", &p.speed)}},
+		{name: "With marks", under: true, states: []layout.Widget{steps(&p.zoom), says("%g%%", &p.zoom)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(steps(&rime.StepSlider{Value: 40}))}},
 		{name: "Read-only", under: true, states: []layout.Widget{g.fixed(steps(&p.fixedSteps))}},
 		{name: "Upright", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
@@ -566,6 +593,8 @@ func (g *gallery) values() []row {
 		{name: "4 or more apart", under: true, states: ranged(&p.hours, 200, "%g:00 to %g:00")},
 		{name: "One end is fixed", under: true, states: ranged(&p.least, 200, "$%g to $%g")},
 		{name: "Three knobs", under: true, states: ranged(&p.marks, 200, "%g, %g, %g")},
+		{name: "Knobs that stop", under: true, states: ranged(&p.stop, 200, "%g to %g")},
+		{name: "Knobs that swap", under: true, states: ranged(&p.swap, 200, "%g to %g")},
 		{name: "Disabled", under: true, states: []layout.Widget{off(ranged(&rime.RangeSlider{Values: []float64{20, 60}}, 200, "")[0])}},
 		{name: "Upright", under: true, states: ranged(&p.band, 120, "%g to %g")},
 		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {

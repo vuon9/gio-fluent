@@ -147,7 +147,7 @@ func newGallery() *gallery {
 		look:       look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
 		btns:       map[string]*widget.Clickable{},
 		lists:      map[string]*rime.Scroll{},
-		on:         map[string]bool{"smooth": true, "switch on": true, "no switch on": true, "backup": true, "no backup": true, "toggle on": true, "check on": true, "builds": true, "asked": true, "Bold": true, "column Owner": true, "day Monday": true, "day Tuesday": true, "day Wednesday": true, "day Friday": true, "column Status": true, "no check on": true, "notify": true, "thinking": true},
+		on:         map[string]bool{"smooth": true, "switch on": true, "no switch on": true, "backup": true, "no backup": true, "toggle on": true, "check on": true, "in Letters": true, "builds": true, "asked": true, "Bold": true, "column Owner": true, "day Monday": true, "day Tuesday": true, "day Wednesday": true, "day Friday": true, "column Status": true, "no check on": true, "notify": true, "thinking": true},
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
 		parts:      newParts(),

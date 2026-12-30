@@ -5,6 +5,8 @@ import (
 	"image"
 	"io"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"gioui.org/f32"
 	"gioui.org/font"
@@ -31,7 +33,15 @@ type CodeField struct {
 	Field
 	Long    int  // how many characters it has, 6 when it is 0
 	Letters bool // the code has letters too, which show as capitals. Else it has only digits
-	Group   int  // so many boxes stand together, 0 for all: 3 for "123 456"
+	// Char is an own rule for the characters, in place of digits or Letters: it
+	// returns what a typed one becomes, or -1 when a code cannot have it. A code has
+	// only letters, digits and signs of ASCII.
+	Char  func(r rune) rune
+	Group int // so many boxes stand together, 0 for all: 3 for "123 456"
+
+	// Refused is what was typed or pasted in this frame that the code cannot have, to
+	// say so. Spaces and dashes are left out without a word.
+	Refused string
 
 	at    int // the box with the keys
 	was   string
@@ -47,12 +57,10 @@ func (th *Theme) CodeField(gtx layout.Context, c *CodeField) (d layout.Dimension
 		c.boxes = append(c.boxes, gesture.Click{})
 	}
 	c.whole, c.Editor.SingleLine, c.Editor.MaxLen, c.Editor.InputHint = c.Long, true, c.Long, key.HintNumeric
-	c.Editor.Filter = "0123456789"
-	if c.Letters {
-		c.Editor.Filter += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	if c.Letters || c.Char != nil {
 		c.Editor.InputHint = key.HintAny
 	}
-	c.paste = false
+	c.paste, c.Refused = false, ""
 	if c.Editor.Mask = 0; th.l.fixed {
 		c.show()
 	} else {
@@ -69,6 +77,35 @@ func (th *Theme) CodeField(gtx layout.Context, c *CodeField) (d layout.Dimension
 	d = th.Field(gtx, &c.Field)
 	c.Password = secret
 	return d, done
+}
+
+// char is what r becomes in the code, or -1.
+func (c *CodeField) char(r rune) rune {
+	switch {
+	case c.Char != nil:
+		r = c.Char(r)
+	case c.Letters && r < utf8.RuneSelf:
+		r = unicode.ToUpper(r)
+	}
+	switch {
+	case r <= ' ' || r > '~': // a box is for one byte
+		return -1
+	case c.Char != nil, r >= '0' && r <= '9', c.Letters && r >= 'A' && r <= 'Z':
+		return r
+	}
+	return -1
+}
+
+// sort is what of text can be in the code, and what cannot.
+func (c *CodeField) sort(text string) (code, refused string) {
+	for _, r := range text {
+		if to := c.char(r); to >= 0 {
+			code += string(to)
+		} else if !unicode.IsSpace(r) && !unicode.Is(unicode.Pd, r) {
+			refused += string(r)
+		}
+	}
+	return code, refused
 }
 
 // show is the update of a read-only one: all of it is selected, to copy it.
@@ -100,16 +137,20 @@ func (c *CodeField) update(gtx layout.Context) {
 		if _, ok := c.Editor.Update(gtx); !ok {
 			break
 		}
-		if len(c.Text()) < len(before) { // one that is not for a code took the place of one that is
+		text := c.Text()
+		code, refused := c.sort(text)
+		c.Refused += refused
+		if len(code) < len(text) && len(code) <= len(before) { // one that is not for a code may have taken the place of one that is
 			c.Editor.SetText(before)
 			at = -1
 		}
 		if at < 0 {
 			continue
 		}
-		c.at, _ = c.Editor.Selection()
-		if up := strings.ToUpper(c.Text()); up != c.Text() {
-			c.Editor.SetText(up)
+		caret, _ := c.Editor.Selection()
+		c.at = caret - utf8.RuneCountInString(text) + len(code)
+		if code != text {
+			c.Editor.SetText(code)
 		}
 		c.pick()
 	}
@@ -190,16 +231,12 @@ func (c *CodeField) put(gtx layout.Context) {
 		if err != nil {
 			continue
 		}
-		code := strings.Map(func(r rune) rune {
-			if !strings.ContainsRune(c.Editor.Filter, r) {
-				return -1
-			}
-			return r
-		}, string(all))
-		code = strings.ToUpper(code)
+		code, refused := c.sort(string(all))
 		text := c.Text()
 		if len(code) >= c.Long {
 			text, c.at, c.paste = "", 0, true
+		} else {
+			c.Refused += refused
 		}
 		next := text[:c.at] + code
 		if len(next) < len(text) {
