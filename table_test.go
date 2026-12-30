@@ -291,6 +291,81 @@ func TestTableResize(t *testing.T) {
 	}
 }
 
+// In little room the columns with Goes are not shown, the lowest number first. The
+// others keep their titles, their cells and what a click or a drag does.
+func TestTableGoes(t *testing.T) {
+	cols := []Column{{Title: "Name", Sort: true}, {Title: "Kind", Width: 100, Sort: true, Goes: 2}, {Title: "Date", Width: 100, Sort: true, Goes: 1}, {Title: "Size", Width: 80, Sort: true}}
+	var tb Table
+	var asked map[int]bool
+	wide := 0
+	th := New(true, NewShaper(), Accent{})
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints = layout.Exact(image.Pt(wide, 300))
+		tb.Sorted(gtx, cols)
+		asked = map[int]bool{}
+		return th.Table(gtx, &tb, cols, 3, func(int) bool { return false }, func(gtx layout.Context, _, col int) layout.Dimensions {
+			asked[col] = true
+			return th.Line(Body, th.Fg1, "a cell").Layout(gtx)
+		})
+	}}
+	drag := func(from, to float32) {
+		for i, x := range []float32{from, (from + to) / 2, to, to} {
+			k := []pointer.Kind{pointer.Press, pointer.Move, pointer.Move, pointer.Release}[i]
+			s.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(x, 17)})
+			s.frame()
+		}
+	}
+	is := func(what string, want string) {
+		t.Helper()
+		s.frame()
+		var got []string
+		for i, c := range cols {
+			titled := false
+			for _, n := range s.r.AppendSemantics(nil) {
+				titled = titled || n.Desc.Label == c.Title
+			}
+			if titled != asked[i] {
+				t.Errorf("%s: the title of %s shows %v, and its cells %v", what, c.Title, titled, asked[i])
+			}
+			if titled {
+				got = append(got, c.Title)
+			}
+		}
+		if got := strings.Join(got, " "); got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+	for _, tt := range []struct {
+		wide int
+		want string
+	}{{800, "Name Kind Date Size"}, {400, "Name Kind Date Size"}, {390, "Name Kind Size"}, {300, "Name Kind Size"}, {290, "Name Size"}, {100, "Name Size"}, {800, "Name Kind Date Size"}} {
+		wide = tt.wide
+		is(fmt.Sprint(tt.wide), tt.want)
+	}
+
+	wide = 290
+	s.frame()
+	s.press(f32.Pt(230, 17)) // the title of Size
+	if tb.SortBy != 3 {
+		t.Errorf("a click on Size sorts by column %d", tb.SortBy)
+	}
+	tb.Resize = true
+	s.frame()
+	drag(210, 180)
+	if got, want := fmt.Sprint(tb.Widths), "[180 100 100 110]"; got != want {
+		t.Errorf("after a drag the widths are %s, want %s", got, want)
+	}
+	wide = 800
+	is("wide, after a drag", "Name Kind Date Size")
+	wide = 420
+	is("with no more room than the dragged one needs", "Name Kind Size")
+	drag(210, 40) // as far as it goes, which leaves no column out
+	is("after a drag that takes all it can", "Name Kind Size")
+	if got, want := fmt.Sprint(tb.Widths), "[48 262 100 110]"; got != want {
+		t.Errorf("after the second drag the widths are %s, want %s", got, want)
+	}
+}
+
 func BenchmarkTable(b *testing.B) {
 	t := newTableBench(50_000)
 	t.box(-1, 0)

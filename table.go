@@ -1,8 +1,10 @@
 package rime
 
 import (
+	"cmp"
 	"fmt"
 	"image"
+	"slices"
 
 	"gioui.org/io/event"
 	"gioui.org/io/key"
@@ -23,6 +25,7 @@ type Column struct {
 	Width unit.Dp
 	End   bool // its cells line up at the right, as numbers do
 	Sort  bool // a click on its title sorts by it
+	Goes  int  // with too little room for all columns, those with a number are not shown, the lowest one first; 0 stays
 }
 
 // Table keeps a table's clicks, its scroll and how it is sorted. Its rows are
@@ -144,7 +147,9 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 		bar = gtx.Dp(barLane)
 	}
 	room.Constraints.Max.X -= bar
-	ws := t.widths(room, cols)
+	in := t.fit(room, cols)
+	ws := t.widths(room, cols, in)
+	cols = pick(cols, in)
 	was := t.rows
 	t.keys(gtx, n)
 	t.rows = make(map[int]*tableRow, len(was))
@@ -154,7 +159,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 				th.tableBox(gtx, &t.all, "All rows", headHeight, n > 0 && t.Picked >= n, t.Picked > 0 && t.Picked < n)
 			}
 			defer op.Offset(image.Pt(left, 0)).Push(gtx.Ops).Pop()
-			d := cells(gtx, cols, ws, headHeight, func(gtx layout.Context, i int) layout.Dimensions { return th.tableHead(gtx, t, cols[i], i) })
+			d := cells(gtx, cols, ws, headHeight, func(gtx layout.Context, i int) layout.Dimensions { return th.tableHead(gtx, t, cols[i], in[i]) })
 			th.tableGrips(gtx, t, ws, d.Size.Y)
 			d.Size.X += left
 			return d
@@ -185,7 +190,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 						Fill(gtx, size, RadiusM, th.Hover)
 					}
 					defer op.Offset(image.Pt(left, 0)).Push(gtx.Ops).Pop()
-					cells(gtx, cols, ws, rowHeight, func(gtx layout.Context, i int) layout.Dimensions { return cell(gtx, row, i) })
+					cells(gtx, cols, ws, rowHeight, func(gtx layout.Context, i int) layout.Dimensions { return cell(gtx, row, in[i]) })
 					return layout.Dimensions{Size: size}
 				})
 				if t.Boxes {
@@ -303,14 +308,54 @@ func rowKeys(on event.Tag) []event.Filter {
 	return fs
 }
 
-// widths is how wide each column is, after what was dragged.
-func (t *Table) widths(gtx layout.Context, cols []Column) []int {
-	ws := columnWidths(gtx, cols, t.Widths)
+// fit is the places in cols of those that are shown.
+func (t *Table) fit(gtx layout.Context, cols []Column) []int {
+	in := make([]int, len(cols))
+	for i := range in {
+		in[i] = i
+	}
+	for {
+		needs, next := 0, -1
+		for at, i := range in {
+			wide := cmp.Or(cols[i].Width, fillLeast)
+			if len(t.Widths) == len(cols) {
+				if wide = t.Widths[i]; cols[i].Width == 0 {
+					wide = min(wide, fillLeast)
+				}
+			}
+			needs += gtx.Dp(wide)
+			if goes := cols[i].Goes; goes > 0 && (next < 0 || goes < cols[in[next]].Goes) {
+				next = at
+			}
+		}
+		if next < 0 || needs <= gtx.Constraints.Max.X+len(in) { // the widths may be rounded up
+			return in
+		}
+		in = slices.Delete(in, next, next+1)
+	}
+}
+
+// pick is those of all at the places in.
+func pick[T any](all []T, in []int) []T {
+	out := make([]T, len(in))
+	for at, i := range in {
+		out[at] = all[i]
+	}
+	return out
+}
+
+// widths is how wide each of the columns that are in is, after what was dragged.
+func (t *Table) widths(gtx layout.Context, cols []Column, in []int) []int {
+	var had []unit.Dp
+	if len(t.Widths) == len(cols) {
+		had = pick(t.Widths, in)
+	}
+	ws := columnWidths(gtx, pick(cols, in), had)
 	if !t.Resize {
 		return ws
 	}
-	if len(t.grips) != len(cols)-1 {
-		t.grips = make([]grip, max(len(cols)-1, 0))
+	if len(t.grips) != len(in)-1 {
+		t.grips = make([]grip, max(len(in)-1, 0))
 	}
 	least, end, dragged := gtx.Dp(narrowest), 0, false
 	for i := range t.grips {
@@ -345,10 +390,16 @@ func (t *Table) widths(gtx layout.Context, cols []Column) []int {
 		}
 	}
 	if dragged {
-		t.Widths = make([]unit.Dp, len(ws))
-		for i, w := range ws {
-			t.Widths[i] = gtx.Metric.PxToDp(w)
+		wide := make([]unit.Dp, len(cols))
+		for i, c := range cols { // those that are not in keep theirs
+			if wide[i] = cmp.Or(c.Width, fillLeast); had != nil {
+				wide[i] = t.Widths[i]
+			}
 		}
+		for at, i := range in {
+			wide[i] = gtx.Metric.PxToDp(ws[at])
+		}
+		t.Widths = wide
 	}
 	return ws
 }
