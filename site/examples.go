@@ -32,9 +32,9 @@ type group struct {
 var groups = []group{
 	{"controls", "Controls", []example{
 		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
-		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff", size: image.Pt(640, 120), draw: small},
+		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff Theme.Toggle", size: image.Pt(640, 120), draw: small},
 		{id: "fields", title: "Text fields", names: "Field", size: image.Pt(640, 236), draw: fields},
-		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.Radio Theme.Switch Theme.Check", size: image.Pt(640, 244), draw: choices},
+		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 244), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider Theme.Stepper", size: image.Pt(640, 168), draw: values},
 		{id: "dates", title: "Dates and times", names: "DatePicker TimePicker Theme.DatePicker Theme.TimePicker", size: image.Pt(640, 470), draw: dates, hover: image.Pt(120, 60), click: true},
@@ -137,6 +137,11 @@ func choices(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if large.Clicked(gtx) {
 		isLarge = true
 	}
+	size := 0
+	if isLarge {
+		size = 1
+	}
+	th.Arrows(gtx, []*widget.Clickable{&normal, &large}, size, true) // the arrow keys pick the other
 	return column(gtx, 14,
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Checkbox(gtx, &mail, mailOn, "Email me when it is done")

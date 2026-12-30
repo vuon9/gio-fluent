@@ -2,8 +2,12 @@ package rime
 
 import (
 	"image"
+	"image/color"
+	"slices"
 
 	"gioui.org/gesture"
+	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -43,6 +47,59 @@ func (th *Theme) dim(gtx layout.Context) func() {
 	return paint.PushOpacity(gtx.Ops, by).Pop
 }
 
+// Arrows makes bs, a few to choose from, one stop for Tab: the arrow keys go
+// from one to the next and around, and Home and End to the first and the last.
+// Tab comes in at the picked one, -1 for none. With pick, the one the keys go
+// to is clicked too, as with radio buttons. It goes before bs are laid out, and
+// returns the one the keys went to, or -1. Segmented, Chips and TabRow do it
+// themselves.
+func (th *Theme) Arrows(gtx layout.Context, bs []*widget.Clickable, picked int, pick bool) int {
+	if !gtx.Enabled() || len(bs) == 0 {
+		return -1
+	}
+	to, at := -1, slices.IndexFunc(bs, func(b *widget.Clickable) bool { return gtx.Focused(b) })
+	for at >= 0 {
+		var filters []event.Filter
+		for _, name := range []key.Name{key.NameLeftArrow, key.NameUpArrow, key.NameRightArrow, key.NameDownArrow, key.NameHome, key.NameEnd} {
+			filters = append(filters, key.Filter{Focus: bs[at], Name: name})
+		}
+		ev, ok := gtx.Event(filters...)
+		if !ok {
+			break
+		}
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press {
+			continue
+		}
+		switch e.Name {
+		case key.NameHome:
+			to = 0
+		case key.NameEnd:
+			to = len(bs) - 1
+		case key.NameLeftArrow, key.NameUpArrow:
+			to = (at + len(bs) - 1) % len(bs)
+		default:
+			to = (at + 1) % len(bs)
+		}
+	}
+	if to >= 0 {
+		at = to
+		gtx.Execute(key.FocusCmd{Tag: bs[to]})
+		if pick && to != picked {
+			th.l.keyed = bs[to]
+		}
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	stop := at
+	if stop < 0 {
+		stop = max(picked, 0)
+	}
+	for i, b := range bs {
+		b.SkipTab = i != min(stop, len(bs)-1)
+	}
+	return to
+}
+
 // tap lays out w as something for the pointer alone, named for a screen
 // reader: a day or an arrow, which the keys of the part around it do too, so
 // that Tab does not stop at each.
@@ -69,8 +126,34 @@ func tapped(gtx layout.Context, c *gesture.Click) bool {
 	}
 }
 
-// focusRing is a strong line at the edge of a control of size. It stays
-// inside, since a list or a row of tabs cuts what goes past the control.
+// focusRing is a soft band in the accent color around a control of size, as on
+// macOS. It lies on the control's edge, so that nothing shows between the two.
+// In a table or a row of tabs, which would cut it, it is an innerRing.
 func (th *Theme) focusRing(gtx layout.Context, size image.Point, r unit.Dp) {
-	paint.FillShape(gtx.Ops, th.Fg1, ring(gtx, size, r, 2))
+	if th.l.tight {
+		th.innerRing(gtx, size, r)
+		return
+	}
+	const out, wide = 2, 3
+	px := gtx.Dp(out)
+	defer op.Offset(image.Pt(-px, -px)).Push(gtx.Ops).Pop()
+	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size.Add(image.Pt(2*px, 2*px)), r+out, wide))
+}
+
+// innerRing is a focusRing that stays inside, where there is no room around it.
+func (th *Theme) innerRing(gtx layout.Context, size image.Point, r unit.Dp) {
+	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size, r, 2))
+}
+
+func (th *Theme) ringColor() color.NRGBA {
+	if th.Dark {
+		return mix(th.Brand, white, 50)
+	}
+	return alpha(th.Brand, 0xd8)
+}
+
+// tight makes the focus rings inner ones until the func it returns is called.
+func (th *Theme) tight() func() {
+	th.l.tight = true
+	return func() { th.l.tight = false }
 }

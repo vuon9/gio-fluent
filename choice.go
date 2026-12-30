@@ -35,8 +35,8 @@ func (th *Theme) Checkbox(gtx layout.Context, c *widget.Clickable, on bool, labe
 	return th.choice(gtx, c, semantic.CheckBox, on, label, func(gtx layout.Context) layout.Dimensions { return th.Check(gtx, on) })
 }
 
-// Radio is one choice of a few, of which one is picked. In a disabled gtx it
-// is dim.
+// Radio is one choice of a few, of which one is picked. Call Arrows before
+// them, so that the arrow keys pick the next. In a disabled gtx it is dim.
 func (th *Theme) Radio(gtx layout.Context, c *widget.Clickable, on bool, label string) layout.Dimensions {
 	return th.choice(gtx, c, semantic.RadioButton, on, label, func(gtx layout.Context) layout.Dimensions {
 		return th.mark(gtx, on, pill, func(gtx layout.Context) {

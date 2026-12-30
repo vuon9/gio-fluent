@@ -47,6 +47,7 @@ func TestSemantics(t *testing.T) {
 		{"icon toggle on", func(gtx layout.Context) layout.Dimensions {
 			return th.SmallIconToggle(gtx, c, "pin", "Unpin", false, true)
 		}, "Button Unpin selected"},
+		{"toggle on", func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, c, "", "Bold", true) }, "Button Bold selected"},
 		{"small button", func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, c, Standard, "Undo") }, "Button Undo"},
 		{"nav item", func(gtx layout.Context) layout.Dimensions {
 			return th.NavItem(gtx, c, "chat", "Sessions", "", false, true)

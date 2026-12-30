@@ -3,6 +3,7 @@ package rime
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strconv"
 
 	"gioui.org/font"
@@ -217,13 +218,15 @@ func (ts *Tabs) grow(n int) {
 
 // TabRow lays out tabs side by side, SmallHeight high: the picked one on a grey
 // pill, the others dim until hovered. Read its clicks with ts.Clicked and
-// ts.Closed.
+// ts.Closed. The arrow keys go to another tab, and Enter or Space picks it.
 func (th *Theme) TabRow(gtx layout.Context, ts *Tabs, tabs []Tab, picked int) layout.Dimensions {
+	defer th.tight()()
 	ts.grow(len(tabs))
 	ts.off = ts.off[:0]
 	for _, t := range tabs {
 		ts.off = append(ts.off, t.Off)
 	}
+	th.tabKeys(gtx, ts, picked)
 	th.tabRevealNew(ts, picked)
 	ts.list.Alignment = layout.Middle
 	gtx.Constraints.Min = image.Point{}
@@ -244,6 +247,28 @@ func (th *Theme) TabRow(gtx layout.Context, ts *Tabs, tabs []Tab, picked int) la
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, &ts.at)
 	return d
+}
+
+// tabKeys makes the tabs that are not Off one stop for Tab, and the X of the
+// one with the keys the next.
+func (th *Theme) tabKeys(gtx layout.Context, ts *Tabs, picked int) {
+	var bs []*widget.Clickable
+	var at []int // the tab each is
+	for i, off := range ts.off {
+		if !off {
+			bs, at = append(bs, &ts.tabs[i]), append(at, i)
+		}
+	}
+	to := th.Arrows(gtx, bs, slices.Index(at, picked), false)
+	for i := range ts.off {
+		ts.closes[i].SkipTab = ts.tabs[i].SkipTab && !gtx.Focused(&ts.closes[i])
+	}
+	if to < 0 {
+		return
+	}
+	if p := ts.list.Position; at[to] < p.First || at[to] >= p.First+p.Count { // only what is laid out has the keys
+		ts.list.ScrollTo(at[to])
+	}
 }
 
 func (th *Theme) tabRevealNew(ts *Tabs, picked int) {
@@ -422,9 +447,11 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 
 // Chips is one look for filters: a row of outlines, the picked one filled.
 // off[i] dims a chip that has nothing to show (it still takes clicks); off is
-// nil when all have something.
+// nil when all have something. The arrow keys pick the next one, or with none
+// picked only go to it.
 func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []string, picked int, off []bool) layout.Dimensions {
 	defer th.dim(gtx)()
+	th.Arrows(gtx, bs, picked, picked >= 0)
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {
 		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -513,6 +540,7 @@ func mix(a, b color.NRGBA, alpha uint8) color.NRGBA {
 // switch that fills its place. tips are the hover titles, nil for none.
 func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
 	defer th.dim(gtx)()
+	th.Arrows(gtx, bs, picked, picked >= 0)
 	kids := make([]layout.FlexChild, 0, 2*len(bs))
 	for i, b := range bs {
 		if i > 0 {

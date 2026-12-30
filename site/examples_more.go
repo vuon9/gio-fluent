@@ -48,12 +48,15 @@ func texts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:small
-var create, more, open, clone, pin widget.Clickable
-var pinned = true
+var create, more, open, clone, pin, wrap widget.Clickable
+var pinned, wrapped = true, true
 
 func small(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if pin.Clicked(gtx) {
 		pinned = !pinned
+	}
+	if wrap.Clicked(gtx) {
+		wrapped = !wrapped
 	}
 	return row(gtx, 10,
 		func(gtx layout.Context) layout.Dimensions {
@@ -73,6 +76,9 @@ func small(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return th.SmallIconOff(gtx, "arrow_undo") // nothing to undo
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Toggle(gtx, &wrap, "wrap_text", "Wrap lines", wrapped)
 		})
 }
 
@@ -214,6 +220,7 @@ func side(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if older.Clicked(gtx) {
 		folded = !folded
 	}
+	th.Arrows(gtx, []*widget.Clickable{&places[0], &places[1], &places[2]}, place, false)
 	gtx.Constraints.Max.X = gtx.Dp(220)
 	return column(gtx, 0,
 		func(gtx layout.Context) layout.Dimensions {

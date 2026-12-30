@@ -285,17 +285,44 @@ func (g *gallery) choices() []row {
 			return th.Checkbox(gtx, g.btn(key), g.on[key], label)
 		}
 	}
-	radio := func(i int, label string) layout.Widget {
-		return func(gtx layout.Context) layout.Dimensions {
-			if g.btn("radio" + label).Clicked(gtx) {
-				g.parts.radio = i
-			}
-			return th.Radio(gtx, g.btn("radio"+label), g.parts.radio == i, label)
+	sizes := []string{"Small", "Medium", "Large"}
+	radios := func(gtx layout.Context) layout.Dimensions {
+		bs := g.choice(gtx, "radio", &g.parts.radio, sizes)
+		th.Arrows(gtx, bs, g.parts.radio, true)
+		kids := make([]layout.FlexChild, len(bs))
+		for i, b := range bs {
+			kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Radio(gtx, b, i == g.parts.radio, sizes[i])
+			})
 		}
+		return layout.Flex{Gap: gtx.Dp(12)}.Layout(gtx, kids...)
+	}
+	styles := []string{"Bold", "Italic", "Underline"}
+	toggles := func(gtx layout.Context) layout.Dimensions {
+		bs := make([]*widget.Clickable, len(styles))
+		for i, s := range styles {
+			bs[i] = g.btn("toggle " + s)
+			if bs[i].Clicked(gtx) {
+				g.on[s] = !g.on[s]
+			}
+		}
+		th.Arrows(gtx, bs, -1, false)
+		kids := make([]layout.FlexChild, len(bs))
+		for i, b := range bs {
+			kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Toggle(gtx, b, "", styles[i], g.on[styles[i]])
+			})
+		}
+		return layout.Flex{Gap: gtx.Dp(8)}.Layout(gtx, kids...)
 	}
 	return []row{
 		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
-		{name: "Radio", states: []layout.Widget{radio(0, "One"), radio(1, "Two"), off(radio(2, "Disabled"))}},
+		{name: "Radio", states: []layout.Widget{radios, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Radio(gtx, g.btn("no radio"), false, "Disabled")
+		})}},
+		{name: "Toggle", states: []layout.Widget{toggles, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Toggle(gtx, g.btn("no toggle"), "", "Disabled", true)
+		})}},
 		{name: "Switch", states: []layout.Widget{g.flip("switch off"), g.flip("switch on"), off(g.flip("no switch off")), off(g.flip("no switch on"))}},
 	}
 }
@@ -456,6 +483,7 @@ func (g *gallery) sideRows() []row {
 			p := g.picked["nav"]
 			bs := g.choice(gtx, "nav", &p, names)
 			g.picked["nav"] = p
+			th.Arrows(gtx, bs, p, false)
 			kids := make([]layout.FlexChild, len(bs))
 			for i, b := range bs {
 				kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {

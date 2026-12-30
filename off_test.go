@@ -59,6 +59,8 @@ func TestDisabledLooks(t *testing.T) {
 			{"icon toggle", func(gtx layout.Context) layout.Dimensions {
 				return th.SmallIconToggle(gtx, c, "pin", "Pin", false, true)
 			}},
+			{"toggle on", func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, c, "", "Bold", true) }},
+			{"toggle off", func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, c, "", "Bold", false) }},
 			{"date", func(gtx layout.Context) layout.Dimensions { d, _ := th.DatePicker(gtx, new(DatePicker)); return d }},
 			{"time", func(gtx layout.Context) layout.Dimensions { d, _ := th.TimePicker(gtx, new(TimePicker)); return d }},
 			{"color", func(gtx layout.Context) layout.Dimensions {

@@ -20,13 +20,14 @@ import (
 )
 
 type screen struct {
-	g   *gallery
-	r   input.Router
-	now time.Time
+	g    *gallery
+	r    input.Router
+	now  time.Time
+	high int // of the window
 }
 
 func newScreen(page string) *screen {
-	s := &screen{g: newGallery(), now: time.Unix(1000, 0)}
+	s := &screen{g: newGallery(), now: time.Unix(1000, 0), high: 3200}
 	s.g.open(page)
 	s.frame()
 	return s
@@ -36,7 +37,7 @@ func newScreen(page string) *screen {
 func (s *screen) frame() {
 	s.now = s.now.Add(time.Second)
 	ops := new(op.Ops)
-	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, 3200))})
+	s.g.layout(layout.Context{Ops: ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(1180, s.high))})
 	s.r.Frame(ops)
 }
 
@@ -560,5 +561,37 @@ func TestColorButton(t *testing.T) {
 	s.click(t, "#D13438")
 	if got := rime.Hex(s.g.parts.label.Value); open() || got != "#D13438" {
 		t.Fatalf("open %v, the color is %s", open(), got)
+	}
+}
+
+// The arrow keys pick another radio button of the form, and go through the
+// side column to the pages that are out of view.
+func TestGalleryArrows(t *testing.T) {
+	s := newScreen("Form")
+	press := func(at any, names ...key.Name) {
+		s.r.Source().Execute(key.FocusCmd{Tag: at})
+		s.frame()
+		for _, n := range names {
+			s.r.Queue(key.Event{Name: n, State: key.Press}, key.Event{Name: n, State: key.Release})
+			s.frame()
+			s.frame()
+		}
+	}
+	press(s.g.btn("whoOnly me"), key.NameDownArrow)
+	if s.g.form.who != 1 {
+		t.Error("the other radio button was not picked")
+	}
+
+	s = newScreen("Buttons")
+	s.high = 500
+	s.frame()
+	down := slices.Repeat([]key.Name{key.NameDownArrow}, len(s.g.pages())-1)
+	press(s.g.btn("pageButtons"), append(down, key.NameReturn)...)
+	if got := s.g.pages()[s.g.page].name; got != "Settings" {
+		t.Errorf("at the end of the column is %s", got)
+	}
+	press(s.g.btn("pageSettings"), append(slices.Repeat([]key.Name{key.NameUpArrow}, len(s.g.pages())-1), key.NameReturn)...)
+	if got := s.g.pages()[s.g.page].name; got != "Buttons" {
+		t.Errorf("at its start is %s", got)
 	}
 }

@@ -233,6 +233,23 @@ func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, 
 	return d
 }
 
+// Toggle is a button that stays on: tinted in the accent color while on. For a
+// few of them where any can be on, call Arrows before them.
+func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label string, on bool) layout.Dimensions {
+	return th.press(gtx, c, semantic.Button, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(on).Add(gtx.Ops)
+		defer th.dim(gtx)()
+		bg, fg := th.Control, th.Fg1
+		switch {
+		case on:
+			bg, fg = th.BrandBg, th.BrandFg
+		case c.Hovered():
+			bg = th.Picked
+		}
+		return box(gtx, ControlHeight, 16, RadiusC, bg, th.iconLabel(icon, 16, th.Label(Body, fg, label), fg))
+	})
+}
+
 // Meter is a 6 dp bar filled to frac (0 to 1), in the warning color from
 // 0.8 on. For a bar where full is not a warning, such as a share of a total,
 // use MeterIn.
@@ -331,7 +348,8 @@ func (th *Theme) tipCard(gtx layout.Context, title string) layout.Dimensions {
 }
 
 // NavItem is a row of the side column: icon, label, then its key or a
-// count at the right end, and a red dot (alert) after it.
+// count at the right end, and a red dot (alert) after it. Call Arrows before
+// them, so that the arrow keys go through the rows.
 func (th *Theme) NavItem(gtx layout.Context, c *widget.Clickable, icon, label, end string, alert, picked bool) layout.Dimensions {
 	defer th.dim(gtx)()
 	return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
@@ -516,9 +534,11 @@ const segmentGap unit.Dp = 3
 
 // Segmented is a small switch between a few views, ControlHeight high: a
 // tinted track around its choices, the picked one a raised card. tips
-// are the hover titles, nil for none. In a disabled gtx it is dim.
+// are the hover titles, nil for none. The arrow keys pick the next one. In a
+// disabled gtx it is dim.
 func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
 	defer th.dim(gtx)()
+	th.Arrows(gtx, bs, picked, picked >= 0)
 	gtx.Constraints.Min = image.Point{}
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {

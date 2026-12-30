@@ -132,7 +132,7 @@ func newGallery() *gallery {
 		look:       look{corner: slices.Index(rime.AllCorners, ""), opacity: rime.DefaultOpacity},
 		btns:       map[string]*widget.Clickable{},
 		lists:      map[string]*rime.Scroll{},
-		on:         map[string]bool{"switch on": true, "no switch on": true, "no backup": true, "toggle on": true, "check on": true, "no check on": true, "notify": true, "thinking": true},
+		on:         map[string]bool{"switch on": true, "no switch on": true, "no backup": true, "toggle on": true, "check on": true, "Bold": true, "no check on": true, "notify": true, "thinking": true},
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
 		parts:      newParts(),
@@ -338,6 +338,9 @@ func (g *gallery) side(gtx layout.Context, pages []page, nav, theme []*widget.Cl
 			list.ScrollTo(max(g.page-1, 0))
 		}
 		gtx.Execute(op.InvalidateCmd{})
+	}
+	if to, p := th.Arrows(gtx, nav, g.page, false), list.Position; to >= 0 && (to <= p.First || to >= p.First+p.Count-1) {
+		list.ScrollTo(max(min(to, p.First), to-p.Count+3)) // only what is laid out has the keys
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		inset(layout.Inset{Top: 18, Bottom: 4, Left: 22}, func(gtx layout.Context) layout.Dimensions { // the logo is over the icons, and the name over theirs
