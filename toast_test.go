@@ -210,3 +210,103 @@ func TestNote(t *testing.T) {
 		}
 	}
 }
+
+// where is the middle of the text on the stack.
+func (tt *toastTest) where(text string) f32.Point {
+	for _, n := range tt.r.AppendSemantics(nil) {
+		if n.Desc.Label == text {
+			return layout.FPt(n.Desc.Bounds.Min.Add(image.Pt(5, 5)))
+		}
+	}
+	return f32.Point{}
+}
+
+// In each corner the stack is at the edges, with the newest one nearest to that
+// corner, and no more than Most of them.
+func TestToastCorners(t *testing.T) {
+	for _, tt := range []struct {
+		corner       ToastCorner
+		left, bottom bool
+	}{{ToastTopRight, false, false}, {ToastTopLeft, true, false}, {ToastBottomRight, false, true}, {ToastBottomLeft, true, true}} {
+		s := newToastTest()
+		s.ts.Corner, s.ts.Most = tt.corner, 2
+		for _, text := range []string{"One", "Two", "Three"} {
+			s.ts.Add(Toast{Text: text})
+		}
+		s.wait(time.Second)
+		new, old, head := s.where("Three"), s.where("Two"), s.where("3 notifications, 1 older hidden")
+		if s.where("One") != (f32.Point{}) || new == old || head == (f32.Point{}) {
+			t.Fatalf("corner %d: the oldest is at %v, and the others at %v and %v under %v", tt.corner, s.where("One"), new, old, head)
+		}
+		// The window is 800 by 600, and a toast 380 wide.
+		if left := new.X < 100; left != tt.left || new.X < 10 || !left && new.X < 800-380-int2f(toastsSide()) {
+			t.Errorf("corner %d: across it is at %v", tt.corner, new.X)
+		}
+		if bottom := new.Y > old.Y && head.Y > new.Y; bottom != tt.bottom || bottom && (head.Y < 540 || head.Y > 590) || !bottom && head.Y > 100 {
+			t.Errorf("corner %d: from the top down they are at %v, %v and %v", tt.corner, head.Y, new.Y, old.Y)
+		}
+	}
+}
+
+func int2f(d unit.Dp) float32 { return float32(int(d)) }
+
+// A toast that is dragged far enough to its side goes, and else it comes back.
+func TestToastDrag(t *testing.T) {
+	for _, tt := range []struct {
+		id     string
+		corner ToastCorner
+		by     []float32 // from where it was pressed
+		cancel bool
+		want   string
+	}{
+		{"away", ToastTopRight, []float32{60, 150}, false, "One"},
+		{"not far enough", ToastTopRight, []float32{60}, false, "One, Two"},
+		{"back before it is let go", ToastTopRight, []float32{150, 20}, false, "One, Two"},
+		{"the wrong way", ToastTopRight, []float32{-60, -150}, false, "One, Two"},
+		{"to the left from there", ToastTopLeft, []float32{-60, -150}, false, "One"},
+		{"to the right from there", ToastBottomLeft, []float32{60, 150}, false, "One, Two"},
+		{"it was taken away", ToastTopRight, []float32{60, 150}, true, "One, Two"},
+	} {
+		s := newToastTest()
+		s.ts.Corner = tt.corner
+		s.ts.Add(Toast{Text: "One"})
+		s.ts.Add(Toast{Text: "Two", For: time.Minute})
+		s.wait(time.Second)
+		at := s.where("Two")
+		event := func(k pointer.Kind, by float32, b pointer.Buttons) {
+			s.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: b, Position: at.Add(f32.Pt(by, 0))})
+			s.frame()
+			s.frame()
+		}
+		event(pointer.Move, 0, 0)
+		event(pointer.Press, 0, pointer.ButtonPrimary)
+		for _, by := range tt.by {
+			event(pointer.Move, by, pointer.ButtonPrimary)
+		}
+		s.wait(2 * time.Minute)
+		s.is(t, tt.id+": while it is held", "One, Two")
+		last, side := tt.by[len(tt.by)-1], float32(1)
+		if tt.corner.left() {
+			side = -1
+		}
+		if got, want := s.where("Two").X, at.X+max(last*side, 0)*side; got != want {
+			t.Errorf("%s: it is at %v under the pointer, want %v", tt.id, got, want)
+		}
+		if tt.cancel {
+			s.r.Queue(pointer.Event{Kind: pointer.Cancel})
+			s.frame()
+		} else {
+			event(pointer.Release, last, 0)
+		}
+		s.now = s.now.Add(toastGo / 2)
+		s.frame()
+		if x := s.where("Two").X * side; tt.want == "One" && x <= (at.X+last)*side {
+			t.Errorf("%s: let go, it does not go on from %v, but is at %v", tt.id, at.X+last, x)
+		}
+		s.wait(time.Second)
+		s.is(t, tt.id, tt.want)
+		if tt.want != "One" && s.where("Two") != at {
+			t.Errorf("%s: it did not come back to %v, but is at %v", tt.id, at, s.where("Two"))
+		}
+	}
+}

@@ -339,6 +339,9 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	top := gtx
 	top.Constraints.Min = top.Constraints.Max
 	g.runUpload(gtx)
+	if g.toasts.Most = 0; g.on["two toasts"] {
+		g.toasts.Most = 2
+	}
 	layout.NE.Layout(top, func(gtx layout.Context) layout.Dimensions { return th.ToastStack(gtx, &g.toasts) })
 	switch th.Dialog(gtx, &g.dialog, g.body) {
 	case rime.Agreed:
