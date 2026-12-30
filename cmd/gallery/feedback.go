@@ -37,7 +37,8 @@ var notes = []struct {
 func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
 	th := g.th
 	rows := append([]row{{name: "Notifications"}, {name: "Toast", states: g.noteButtons()}}, g.uploadRows()...)
-	rows = append(rows, []row{{name: "Dialogs"}, {name: "Dialog", states: g.dialogButtons()}}...)
+	rows = append(rows, row{name: "Dialogs"})
+	rows = append(rows, g.dialogRows()...)
 	rows = append(rows, g.drawerRows()...)
 	rows = append(rows, row{name: "Status"})
 	rows = append(rows, g.status()...)
@@ -96,22 +97,31 @@ func (g *gallery) noteButtons() []layout.Widget {
 	return out
 }
 
-func (g *gallery) dialogButtons() []layout.Widget {
-	open := func(label string, d rime.Dialog) layout.Widget {
+// dialogRows are the dialogs, and those that a click beside them does not close.
+func (g *gallery) dialogRows() []row {
+	openWith := func(label string, d rime.Dialog, body layout.Widget) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			if g.btn("dialog " + label).Clicked(gtx) {
-				g.askWith(d, nil, func() {}, func() {})
+				g.askWith(d, body, func() {}, func() {})
 				gtx.Execute(op.InvalidateCmd{})
 			}
 			return g.th.Button(gtx, g.btn("dialog "+label), rime.Standard, "", label)
 		}
 	}
-	return []layout.Widget{
+	open := func(label string, d rime.Dialog) layout.Widget { return openWith(label, d, nil) }
+	field := func(f *rime.Field) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions { return g.th.Field(gtx, f) }
+	}
+	return []row{{name: "Dialog", states: []layout.Widget{
 		open("Question", rime.Dialog{Title: "Send it to your team?", Text: "All 6 people get an email.", Action: "Send"}),
 		open("Danger", rime.Dialog{Title: "Delete this project?", Text: "Its sessions and files are gone for good.", Action: "Delete project", Danger: true}),
 		open("Three ways", rime.Dialog{Title: "Save your changes?", Text: "server.go was changed since you opened it.", Action: "Save", Other: "Don't save"}),
 		open("Message", rime.Dialog{Title: "You are signed out", Text: "You signed in on another computer.", Action: "OK", Message: true}),
-	}
+	}}, {name: "Stays open", under: true, states: []layout.Widget{
+		openWith("With a form", rime.Dialog{Title: "Invite someone", Text: "A click beside this does not close it.", Action: "Invite", Stay: true, Focus: &g.invite.Editor}, field(&g.invite)),
+	}}, {name: "Beside the window", under: true, states: []layout.Widget{
+		openWith("Find", rime.Dialog{Title: "Find on this page", Text: "The window behind this works too.", Beside: true, Focus: &g.find.Editor}, field(&g.find)),
+	}}}
 }
 
 func (g *gallery) status() []row {

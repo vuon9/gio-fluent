@@ -98,21 +98,22 @@ type gallery struct {
 	page   int
 	opened bool // not by a click in the side column, which may have to scroll to it
 
-	btns       map[string]*widget.Clickable
-	lists      map[string]*rime.Scroll
-	on         map[string]bool
-	picked     map[string]int
-	menus      map[string]*rime.Menu
-	toasts     rime.Toasts
-	dialog     rime.Dialog
-	palette    rime.Palette
-	then       func()        // what the dialog\'s action does
-	other      func()        // and its other button
-	body       layout.Widget // what is in it
-	iconSearch rime.Field
-	rename     rime.Field
-	charts     []*rime.Chart
-	filters    [2]int // what is picked over the first two charts
+	btns         map[string]*widget.Clickable
+	lists        map[string]*rime.Scroll
+	on           map[string]bool
+	picked       map[string]int
+	menus        map[string]*rime.Menu
+	toasts       rime.Toasts
+	dialog       rime.Dialog
+	invite, find rime.Field // in dialogs of the Feedback page
+	palette      rime.Palette
+	then         func()        // what the dialog\'s action does
+	other        func()        // and its other button
+	body         layout.Widget // what is in it
+	iconSearch   rime.Field
+	rename       rime.Field
+	charts       []*rime.Chart
+	filters      [2]int // what is picked over the first two charts
 
 	parts      parts
 	pops       runFilters
@@ -154,6 +155,8 @@ func newGallery() *gallery {
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
 		areas:      newAreas(),
+		invite:     rime.Field{Hint: "nora@example.com"},
+		find:       rime.Field{Hint: "Find", Icon: "search"},
 		navigation: newNavigation(),
 		menubar:    menubar{side: true},
 		drawers:    newDrawers(),

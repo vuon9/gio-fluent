@@ -2,6 +2,7 @@ package rime
 
 import (
 	"image"
+	"slices"
 	"time"
 
 	"gioui.org/io/event"
@@ -16,11 +17,16 @@ import (
 // Dialog asks one question over the whole window. While it is open nothing
 // else takes a click, and Tab stays in it; Esc and a click beside it cancel.
 // Then the keys go back to what had them. One can open over another.
+//
+// One with Danger is not closed by a click beside it, which may be a slip, and
+// neither is one with Stay. With Beside the window stays usable while it is open.
 type Dialog struct {
 	Title, Text string
 	Action      string    // the button that does it, a verb: "Delete 3 runs"; "" for a dialog with only an X
 	Other       string    // a second way out, at the left: "Don't save"; "" for none
-	Danger      bool      // it cannot be undone: a red button, and Enter does not press it
+	Danger      bool      // it cannot be undone: a red button, and neither Enter nor a click beside it answers
+	Stay        bool      // a click beside it does not close it, such as with a form in it
+	Beside      bool      // the window takes clicks and keys too, and Esc closes it while the keys are in it
 	Message     bool      // there is nothing to decide: Action is its only button
 	Width       unit.Dp   // 0 for that of a question
 	Focus       event.Tag // what has the keys when it opens, such as the editor of a field in it; nil for none
@@ -60,24 +66,32 @@ func (th *Theme) Dialog(gtx layout.Context, d *Dialog, w layout.Widget) Answer {
 		}
 		gtx.Execute(key.FocusCmd{Tag: focus})
 	}
-	if a := d.answer(gtx, !th.onTop(d) || th.MenuOpen()); a != Unanswered {
+	esc := !th.MenuOpen() && th.onTop(d)
+	if d.Beside {
+		esc = esc && keysIn(gtx, d)
+	}
+	if a := d.answer(gtx, esc); a != Unanswered {
 		d.Open = false
-		th.giveBack(gtx, d.back)
+		if !d.Beside || keysIn(gtx, d) {
+			th.giveBack(gtx, d.back)
+		}
 		return a
 	}
-	th.l.last = d
 	size := gtx.Constraints.Max
-	g := gtx
-	g.Constraints = layout.Exact(size)
-	d.scrim.Layout(g, func(gtx layout.Context) layout.Dimensions {
-		th.scrim(gtx)
-		return layout.Dimensions{Size: size}
-	})
-	last := &d.yes
-	if d.Action == "" {
-		last = &d.no
+	if !d.Beside {
+		th.l.last = d
+		g := gtx
+		g.Constraints = layout.Exact(size)
+		d.scrim.Layout(g, func(gtx layout.Context) layout.Dimensions {
+			th.scrim(gtx)
+			return layout.Dimensions{Size: size}
+		})
+		last := &d.yes
+		if d.Action == "" {
+			last = &d.no
+		}
+		defer d.fence.open(gtx, d, last)()
 	}
-	defer d.fence.open(gtx, d, last)()
 	middle(gtx, func(gtx layout.Context) layout.Dimensions {
 		width := d.Width
 		if width == 0 {
@@ -89,20 +103,26 @@ func (th *Theme) Dialog(gtx layout.Context, d *Dialog, w layout.Widget) Answer {
 	return Unanswered
 }
 
-// answer takes the clicks and keys that close d. Esc closes what is open over
-// it first.
-func (d *Dialog) answer(gtx layout.Context, over bool) Answer {
-	a := Unanswered
+// keysIn says whether something in what tag is the area of has the keys.
+func keysIn(gtx layout.Context, tag event.Tag) bool {
+	at := gtx.Source.Focus()
+	return at != nil && (at == tag || slices.Contains(gtx.Source.StopsIn(tag).In, at))
+}
+
+// answer takes the clicks and keys that close d. esc says whether Esc is for it,
+// and not for what is open over it.
+func (d *Dialog) answer(gtx layout.Context, esc bool) Answer {
+	a, beside := Unanswered, d.scrim.Clicked(gtx) && !d.Danger && !d.Stay
 	switch {
 	case d.yes.Clicked(gtx):
 		a = Agreed
 	case d.other.Clicked(gtx):
 		a = TookOther
-	case d.no.Clicked(gtx), d.scrim.Clicked(gtx):
+	case d.no.Clicked(gtx), beside:
 		a = Cancelled
 	}
 	filters := []event.Filter{key.FocusFilter{Target: d}, key.Filter{Focus: d, Name: key.NameReturn}}
-	if !over {
+	if esc {
 		filters = append(filters, key.Filter{Name: key.NameEscape})
 	}
 	if d.Focus != nil {

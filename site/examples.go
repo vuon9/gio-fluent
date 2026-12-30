@@ -408,6 +408,8 @@ var ask = rime.Dialog{Title: "Delete 3 runs?", Text: "Their logs go too.", Actio
 
 func dialog(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	// ask.Show() opens it, for example when a button is clicked.
+	// A click beside it does not close it, because of Danger. Stay does that for any
+	// dialog, and with Beside the window can be used while it is open.
 	if th.Dialog(gtx, &ask, nil) == rime.Agreed {
 		// delete them
 	}

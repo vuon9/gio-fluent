@@ -190,3 +190,17 @@ func TestDrawerTab(t *testing.T) {
 		}
 	}
 }
+
+// With Stay a click beside it does not close it, and Esc does.
+func TestDrawerStays(t *testing.T) {
+	dt := newDrawerTest(Drawer{Title: "Details", Stay: true})
+	dt.press(f32.Pt(20, 15))
+	dt.settle()
+	if !dt.d.Open || dt.clicks != 0 {
+		t.Errorf("after a click beside it, it is open %v, with %d clicks behind it", dt.d.Open, dt.clicks)
+	}
+	dt.keys(key.NameEscape)
+	if dt.d.Open {
+		t.Error("Esc did not close it")
+	}
+}

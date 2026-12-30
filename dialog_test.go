@@ -5,12 +5,14 @@ import (
 	"testing"
 	"time"
 
+	"gioui.org/f32"
 	"gioui.org/io/event"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget"
 )
 
 // While a dialog or the palette is open, Tab and Shift-Tab go around what is
@@ -69,5 +71,66 @@ func TestKeysStay(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// What closes a dialog, and what the window behind it hears.
+func TestDialogCloses(t *testing.T) {
+	click := func(s *window, d *Dialog, t *testing.T) { s.press(f32.Pt(20, 15)) }
+	esc := func(s *window, d *Dialog, t *testing.T) { s.keys(key.NameEscape) }
+	cancel := func(s *window, d *Dialog, t *testing.T) { s.clickText(t, "Cancel") }
+	for _, tt := range []struct {
+		id     string
+		d      Dialog
+		do     func(s *window, d *Dialog, t *testing.T)
+		want   Answer
+		clicks int // on the button behind it
+	}{
+		{"danger: a click beside it", Dialog{Danger: true}, click, Unanswered, 0},
+		{"danger: Esc", Dialog{Danger: true}, esc, Cancelled, 0},
+		{"danger: Cancel", Dialog{Danger: true}, cancel, Cancelled, 0},
+		{"a click beside it", Dialog{}, click, Cancelled, 0},
+		{"stay: a click beside it", Dialog{Stay: true}, click, Unanswered, 0},
+		{"stay: Esc", Dialog{Stay: true}, esc, Cancelled, 0},
+		{"beside: a click on the window", Dialog{Beside: true}, click, Unanswered, 1},
+		{"beside: Esc in it", Dialog{Beside: true}, esc, Cancelled, 0},
+		{"beside: Esc in the window", Dialog{Beside: true}, func(s *window, d *Dialog, t *testing.T) {
+			s.r.Source().Execute(key.FocusCmd{Tag: d.back})
+			s.frame()
+			s.frame()
+			s.keys(key.NameEscape)
+		}, Unanswered, 0},
+		{"beside: Enter in it", Dialog{Beside: true}, func(s *window, d *Dialog, t *testing.T) { s.keys(key.NameReturn) }, Agreed, 0},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			th, behind, clicks, d, got := New(true, NewShaper(), Accent{}), new(widget.Clickable), 0, tt.d, Unanswered
+			d.Title, d.Action = "Delete it?", "Delete"
+			s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+				if behind.Clicked(gtx) {
+					clicks++
+				}
+				th.Button(gtx, behind, Standard, "", "Behind")
+				gtx.Constraints.Min = gtx.Constraints.Max
+				if a := th.Dialog(gtx, &d, nil); a != Unanswered {
+					got = a
+				}
+				return layout.Dimensions{Size: gtx.Constraints.Max}
+			}}
+			s.frame()
+			s.r.Source().Execute(key.FocusCmd{Tag: behind})
+			s.frame()
+			d.Show()
+			s.frame()
+			s.frame()
+			tt.do(s, &d, t)
+			s.frame()
+			s.frame()
+			if got != tt.want || d.Open != (tt.want == Unanswered) || clicks != tt.clicks {
+				t.Errorf("answer %v, open %v, %d clicks behind it; want %v, %v, %d", got, d.Open, clicks, tt.want, tt.want == Unanswered, tt.clicks)
+			}
+			if back := s.r.Source().Focused(behind); got != Unanswered && !back {
+				t.Error("the keys did not go back")
+			}
+		})
 	}
 }
