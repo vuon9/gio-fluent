@@ -107,8 +107,8 @@ func TestMenuStay(t *testing.T) {
 		t.Errorf("a name went from %d to %d when no tick was left", was, now)
 	}
 	s.keys(key.NameDownArrow, key.NameRightArrow, key.NameReturn, key.NameDownArrow, key.NameReturn)
-	if !subs[0] || !subs[1] || !m.Open || m.sub != 3 {
-		t.Fatalf("in a sub menu: %v, open %v, sub %d", subs, m.Open, m.sub)
+	if !subs[0] || !subs[1] || !m.Open || len(m.subs) != 1 {
+		t.Fatalf("in a sub menu: %v, open %v, %d sub menus", subs, m.Open, len(m.subs))
 	}
 	s.keys(key.NameLeftArrow, "R", key.NameReturn)
 	if m.Open || picks != 6 {
