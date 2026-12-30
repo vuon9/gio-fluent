@@ -1,3 +1,8 @@
+Nothing is kept of a notification that is gone (#93)
+A closed Select with many items does not slow a frame (#91)
+Site: a header with the version, the pages and GitHub (#92)
+The second line of an option is not cut off (#90)
+A changelog page, with the notes of each version (#89)
 Docs: every option, a whole window, and look and size (#84)
 Find in code, and in the rows of a list that are not in view (#88)
 The shadow of the bar of a Find is not cut at its corners (#87)
