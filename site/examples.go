@@ -79,7 +79,7 @@ var groups = []group{
 		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Status", size: image.Pt(640, 146), draw: badges},
 	}},
 	{"content", "Content", []example{
-		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Find Theme.Find Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
+		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Find Findable Theme.Find Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
 		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView", size: image.Pt(640, 212), draw: codeBlock},
 		{id: "messages", title: "Messages", names: "Theme.Message Theme.Step", size: image.Pt(640, 212), draw: messages},
 		{id: "composer", title: "Chat box", names: "Composer Theme.Composer", size: image.Pt(640, 174), draw: composer},

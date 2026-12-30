@@ -38,6 +38,19 @@ type turn struct {
 	code       *rime.Code
 }
 
+// texts is what of t can be read, for Cmd-F.
+func (t *turn) texts() []rime.Findable {
+	switch {
+	case t.kind == code:
+		return []rime.Findable{t.code}
+	case t.kind == step && !t.open:
+		return nil
+	case t.kind == step:
+		return []rime.Findable{t.read.Says(t.more)}
+	}
+	return []rime.Findable{t.read.Says(t.text)}
+}
+
 type session struct {
 	name  string
 	turns []*turn
@@ -259,6 +272,7 @@ func (g *gallery) conversation(gtx layout.Context, s *session) layout.Dimensions
 			if len(s.turns) == 0 {
 				return g.th.Empty(gtx, "sparkle", "What should we work on?", "Describe a change, or ask about the code.")
 			}
+			s.list.Texts = func(i int) []rime.Findable { return s.turns[i].texts() }
 			return g.scrolled(gtx, &s.list, 640, len(s.turns), func(gtx layout.Context, i int) layout.Dimensions {
 				in := layout.Inset{Top: rime.SpaceSNudge, Bottom: rime.SpaceSNudge}
 				if i == 0 {
