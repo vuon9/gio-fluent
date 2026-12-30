@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html/template"
 	"image"
 	"time"
 
@@ -14,13 +15,15 @@ import (
 // "//doc:end" as it is here, so it always builds, and a picture of what it draws.
 
 type example struct {
-	id, title string      // with no title, it goes on with the part before it
-	names     string      // what it shows of rime; their comments are its text
-	size      image.Point // of the picture, in dp
+	id, title string        // with no title, it goes on with the part before it
+	names     string        // what it shows of rime; their comments are its text
+	about     template.HTML // what no comment says, before them
+	size      image.Point   // of the picture, in dp
 	draw      func(gtx layout.Context, th *rime.Theme) layout.Dimensions
 	window    bool        // it lies over the whole window; the others are put on a pane
 	hover     image.Point // where the pointer is, in dp
 	click     bool        // it presses there, to open what opens
+	then      image.Point // where the pointer goes after that
 }
 
 // group is the examples about one kind of thing.
@@ -34,44 +37,57 @@ var groups = []group{
 		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
 		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff Theme.Toggle", size: image.Pt(640, 120), draw: small},
 		{id: "toolbar", title: "Toolbars", names: "Toolbar Theme.Toolbar Search Theme.Search", size: image.Pt(640, 128), draw: toolbar},
-		{id: "fields", title: "Text fields", names: "Field NumberField Theme.NumberField", size: image.Pt(640, 382), draw: fields},
+		{id: "fields", title: "Text fields", names: "Field Theme.Field", size: image.Pt(640, 382), draw: fields},
+		{id: "number", title: "Number fields", names: "NumberField Theme.NumberField", size: image.Pt(640, 148), draw: numbers},
 		{id: "autocomplete", title: "Autocomplete", names: "Autocomplete Theme.Autocomplete", size: image.Pt(640, 360), draw: autocomplete, hover: image.Pt(300, 84), click: true},
 		{id: "combobox", title: "Combobox", names: "Combobox Theme.Combobox", size: image.Pt(640, 360), draw: combobox, hover: image.Pt(500, 84), click: true},
 		{id: "code-field", title: "Sign-in codes", names: "CodeField Theme.CodeField", size: image.Pt(640, 180), draw: enterCode},
-		{id: "form", title: "Forms", names: "Form Form.Sent CheckTime Theme.FieldOf", size: image.Pt(640, 308), draw: account},
+		{id: "form", title: "Forms", names: "Form CheckTime Theme.FieldOf", size: image.Pt(640, 308), draw: account},
 		{id: "read-only", title: "Read-only controls", names: "Theme.ReadOnly", size: image.Pt(640, 206), draw: onlyRead},
+		{id: "disabled", title: "Disabled controls", about: "Every control is dim and takes no clicks in a disabled <code>gtx</code>. For one that still shows its value in full strength, use <a href=\"#read-only\">ReadOnly</a>.",
+			size: image.Pt(640, 220), draw: disabled},
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.CheckAll CheckGroup Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 288), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedUpright Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider StepSlider Theme.StepSlider RangeSlider KnobsMeet Theme.RangeSlider Theme.Stepper", size: image.Pt(640, 252), draw: values},
+		{id: "upright", title: "From the top down", about: "A toolbar, tabs, a segmented switch, sliders and a menu bar can go from the top down too. Up and Down then do what Left and Right did.",
+			size: image.Pt(640, 230), draw: upright},
 		{id: "dates", title: "Dates and times", names: "DatePicker TimePicker Theme.DatePicker Theme.TimePicker", size: image.Pt(640, 470), draw: dates, hover: image.Pt(120, 60), click: true},
 		{id: "ranges", names: "DateRange Theme.DateRange", size: image.Pt(640, 420), draw: ranges, hover: image.Pt(120, 60), click: true},
 		{id: "colors", title: "Colors", names: "ColorPicker Theme.ColorPicker Theme.ColorButton ColorMode", size: image.Pt(640, 472), draw: colors},
+		{id: "select", title: "Select", about: "A select is a <a href=\"#menu\">Menu</a> with <code>Field</code>. For a long list, use a <a href=\"#combobox\">Combobox</a>, which finds by typing.",
+			size: image.Pt(640, 320), draw: selects, hover: image.Pt(460, 88), click: true},
 		{id: "menu", title: "Menus", names: "Menu MenuItem Theme.Menu Theme.IconMenu ContextMenu Theme.Context Theme.BarMenu Theme.BarItem", size: image.Pt(640, 230), draw: menu},
+		{id: "submenu", about: "An item can have a shortcut, a hint, a line over it, and a menu of its own.",
+			size: image.Pt(640, 260), draw: subMenus, hover: image.Pt(80, 60), click: true, then: image.Pt(110, 124)},
 		{id: "menubar", title: "Menu bars", names: "Menubar MenubarMenu Theme.Menubar", size: image.Pt(640, 124), draw: appMenus},
 		{id: "popover", title: "Popovers", names: "Popover PopoverSide Theme.Popover Waits", size: image.Pt(640, 246), draw: popover, hover: image.Pt(70, 46), click: true},
-		{id: "navigation", title: "Navigation menus", names: "Toolbar Popover Item Theme.ListItem", size: image.Pt(640, 246), draw: navigation, hover: image.Pt(150, 46), click: true},
-		{id: "palette", title: "Command palette", names: "Palette", size: image.Pt(640, 400), draw: palette, window: true},
+		{id: "preview", about: "With <code>Preview</code> it is a look at what a control goes to, and with <code>Arrow</code> it points at the control.",
+			size: image.Pt(640, 200), draw: preview, hover: image.Pt(80, 58)},
+		{id: "navigation", title: "Navigation menus", about: "This is no part of its own: a <a href=\"#toolbar\">Toolbar</a> with a <a href=\"#popover\">Popover</a> for each group, and <a href=\"#list\">list items</a> on its card.", size: image.Pt(640, 246), draw: navigation, hover: image.Pt(150, 46), click: true},
+		{id: "palette", title: "Command palette", names: "Palette Theme.Palette", size: image.Pt(640, 400), draw: palette, window: true},
 	}},
 	{"layout", "Layout", []example{
-		{id: "glass", title: "Glass", names: "Theme.Backdrop Theme.Glass Theme.Float Theme.SetRoom Theme.SetOpacity Theme.CornerTiles Theme.CornerTile", size: image.Pt(640, 250), draw: glass, window: true},
+		{id: "glass", title: "Glass", names: "Theme.Backdrop Theme.Glass Theme.Float Theme.SetRoom Theme.SetOpacity Room Corners Theme.CornerTiles Theme.CornerTile", size: image.Pt(640, 250), draw: glass, window: true},
 		{id: "titlebar", title: "Title bars", names: "Theme.TitleBar Theme.PaneTitle", size: image.Pt(640, 140), draw: titleBar, window: true},
-		{id: "sidecolumn", title: "Side column", names: "SideColumn SideColumn.Folded Theme.SideColumn", size: image.Pt(640, 260), draw: sideColumn, window: true},
+		{id: "sidecolumn", title: "Side column", names: "SideColumn Theme.SideColumn", size: image.Pt(640, 260), draw: sideColumn, window: true},
 		{id: "side", names: "Theme.NavItem Theme.Section", size: image.Pt(640, 242), draw: side},
 		{id: "cards", title: "Cards", names: "Theme.Card Theme.CardButton Theme.Divider Theme.Empty", size: image.Pt(640, 384), draw: cards},
 		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
-		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row Scroll", size: image.Pt(640, 224), draw: list},
+		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row Scroll Theme.Scroll", size: image.Pt(640, 224), draw: list},
 		{id: "listbox", title: "Lists to pick from", names: "Listbox Theme.Listbox", size: image.Pt(640, 336), draw: listbox},
 		{id: "area", title: "Scroll areas", names: "ScrollArea Theme.ScrollArea", size: image.Pt(640, 260), draw: scrollArea},
 		{id: "tree", title: "Trees", names: "Tree TreeItem Theme.Tree", size: image.Pt(640, 290), draw: tree},
-		{id: "table", title: "Tables", names: "Table Table.Picks Theme.Table", size: image.Pt(640, 262), draw: table},
+		{id: "table", title: "Tables", names: "Table Column Theme.Table", size: image.Pt(640, 262), draw: table},
 		{id: "bars", title: "Charts", names: "Chart Series Theme.BarChart", size: image.Pt(640, 270), draw: bars, hover: image.Pt(300, 120)},
 		{id: "lines", names: "Theme.LineChart", size: image.Pt(640, 270), draw: lines, hover: image.Pt(420, 120)},
 	}},
 	{"feedback", "Feedback", []example{
-		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},
-		{id: "toasts", title: "Notifications", names: "Toast ToastCorner Toasts Toasts.Add Toasts.Change Theme.ToastStack Theme.ToastBell Note Theme.NoteFor", size: image.Pt(640, 210), draw: toasts, window: true},
-		{id: "dialog", title: "Dialogs", names: "Dialog", size: image.Pt(640, 240), draw: dialog, window: true},
-		{id: "drawer", title: "Drawers", names: "Drawer Drawer.Room Theme.Drawer Theme.Behind", size: image.Pt(640, 300), draw: detailsPanel, window: true},
+		{id: "alerts", title: "Alerts", names: "Alert Theme.Alert Tone", size: image.Pt(640, 198), draw: alerts},
+		{id: "toasts", title: "Notifications", names: "Toasts Toast ToastCorner Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
+		{id: "note", names: "Note Theme.NoteFor", size: image.Pt(640, 136), draw: noted, hover: image.Pt(90, 60), click: true},
+		{id: "dialog", title: "Dialogs", names: "Dialog Theme.Dialog Answer", size: image.Pt(640, 240), draw: dialog, window: true},
+		{id: "drawer", title: "Drawers", names: "Drawer Theme.Drawer Side", size: image.Pt(640, 300), draw: detailsPanel, window: true},
+		{id: "stacked", names: "Theme.Behind", size: image.Pt(640, 300), draw: stacked, window: true},
 		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
 		{id: "tips", title: "Tooltips", names: "Theme.TipFor Theme.Tips TipPlace Theme.Tip Theme.TipAbove Theme.Popup", size: image.Pt(640, 190), draw: tips, hover: image.Pt(270, 60)},
 		{id: "progress", title: "Progress", names: "Progress Theme.Progress Theme.Meter Theme.MeterIn Theme.Ring Theme.RingIn Theme.Spinner", size: image.Pt(640, 264), draw: progress},
@@ -80,10 +96,43 @@ var groups = []group{
 	}},
 	{"content", "Content", []example{
 		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
-		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView", size: image.Pt(640, 212), draw: codeBlock},
+		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView CodeToken CodeKind", size: image.Pt(640, 212), draw: codeBlock},
 		{id: "messages", title: "Messages", names: "Theme.Message Theme.Step", size: image.Pt(640, 212), draw: messages},
 		{id: "composer", title: "Chat box", names: "Composer Theme.Composer", size: image.Pt(640, 174), draw: composer},
 	}},
+}
+
+// finds are the names people look for, and where each is on the components page.
+var finds = []struct{ Name, Part, ID string }{
+	{"Accordion, collapsible", "Item in a Group, Section", "settings"},
+	{"Alert dialog", "Dialog with Danger", "dialog"},
+	{"Checkbox group", "CheckAll", "choices"},
+	{"Context menu, right-click", "ContextMenu", "menu"},
+	{"Data grid", "Table", "table"},
+	{"Disabled", "gtx.Disabled", "disabled"},
+	{"Dropdown menu", "Menu", "menu"},
+	{"Graph", "BarChart, LineChart", "bars"},
+	{"Hover card, preview card", "Popover with Preview", "preview"},
+	{"Modal", "Dialog", "dialog"},
+	{"Navigation menu", "Toolbar and Popover", "navigation"},
+	{"One-time code, PIN", "CodeField", "code-field"},
+	{"Password", "Field with Password", "fields"},
+	{"Select, dropdown list", "Menu with Field", "select"},
+	{"Separator", "Divider", "cards"},
+	{"Sheet, side panel", "Drawer", "drawer"},
+	{"Sidebar", "SideColumn", "sidecolumn"},
+	{"Snackbar, toast", "Toasts", "toasts"},
+	{"Spinbox", "NumberField, Stepper", "number"},
+	{"Spinner, loading", "Spinner, Progress", "progress"},
+	{"Submenu", "MenuItem with Sub", "submenu"},
+	{"Tags, multi-select", "Combobox with Several", "combobox"},
+	{"Toggle group", "Segmented, Chips", "views"},
+	{"Tooltip", "TipFor", "tips"},
+}
+
+// apart are pictures for the other pages.
+var apart = []example{
+	{id: "sizes", title: "The same controls in each size", size: image.Pt(640, 330), draw: sizesSide},
 }
 
 // examples are those of every group.

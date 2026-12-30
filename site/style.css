@@ -59,6 +59,12 @@ footer button { margin-left: 14px; padding: 0; border: 0; background: none; colo
 .docs main p, .docs main ul, .docs main ol { margin: 0 0 14px; max-width: 42em; }
 .about { max-width: 42em; margin-bottom: 10px; }
 .about p { margin: 2px 0 6px !important; }
+.about details, .about summary { margin-bottom: 4px; }
+.facts { grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 6px 16px; margin: 6px 0 14px; font-size: 14px; }
+.facts dt { overflow-wrap: anywhere; }
+.facts p { margin: 0 0 4px !important; }
+.type { background: none; padding: 0; color: var(--dim); }
+.next { scroll-margin-top: 24px; }
 dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; }
 dd { margin: 0; }
 .docs li { margin-bottom: 6px; }
@@ -78,6 +84,6 @@ summary { cursor: pointer; font-size: 14px; color: var(--link); margin-bottom: 1
 	.docs nav { position: static; max-height: none; }
 	.docs nav .links { display: flex; flex-wrap: wrap; }
 	.intro { padding-top: 40px; }
-	dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+	dl, .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 	dd { margin-bottom: 10px; }
 }

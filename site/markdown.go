@@ -50,7 +50,7 @@ func (c converter) blocks(n *html.Node) string {
 		case atom.H1, atom.H2, atom.H3, atom.H4:
 			s = strings.Repeat("#", int(k.Data[1]-'0')) + " " + strings.TrimSpace(c.inline(k))
 		case atom.Pre:
-			s = "```\n" + strings.Trim(text(k), "\n") + "\n```"
+			s = "```\n" + strings.Trim(plain(k), "\n") + "\n```"
 		case atom.Ul, atom.Ol, atom.Dl:
 			s = c.list(k)
 		case atom.P, atom.Div, atom.Details, atom.Summary, atom.Picture:
@@ -106,7 +106,7 @@ func (c converter) inline(n *html.Node) string {
 	case atom.Script, atom.Style, atom.Svg, atom.Button:
 		return ""
 	case atom.Code:
-		return "`" + text(n) + "`"
+		return "`" + plain(n) + "`"
 	case atom.B, atom.Strong:
 		return "**" + in + "**"
 	case atom.Img:
@@ -150,7 +150,7 @@ func spaces(s string) string {
 	return words
 }
 
-func text(n *html.Node) string {
+func plain(n *html.Node) string {
 	var b strings.Builder
 	for k := range n.Descendants() {
 		if k.Type == html.TextNode {

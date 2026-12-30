@@ -1,18 +1,35 @@
-{{define "components"}}	<p>Each picture is what the code under it draws. For all states of each one, see the <a target="_blank" href="/gallery/">gallery</a>. Some of the code uses <code>row</code> and <code>column</code>, two small helpers.</p>
+{{define "components"}}	<p>Each picture is what the code under it draws, and the options are what you can set. For all states of each one, see the <a target="_blank" href="/gallery/">gallery</a>. Some of the code uses <code>row</code> and <code>column</code>, two small helpers.</p>
 	<details><summary>The code of row and column</summary><pre><code>{{code .Helpers}}</code></pre></details>
+
+	<h2 id="find">Find it by another name</h2>
+	<p>What other sets of components call it, and what it is here.</p>
+	<dl>{{range .Finds}}
+		<dt>{{.Name}}</dt><dd><a href="#{{.ID}}">{{.Part}}</a></dd>{{end}}
+	</dl>
 {{range .Groups}}
 	<h2 id="{{.ID}}">{{.Title}}</h2>
 {{range .Examples}}
 {{if .Title}}	<h3 id="{{.ID}}">{{.Title}}</h3>
-{{end}}{{range .Names}}	<div class="about"><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime#{{.}}"><code>{{.}}</code></a>{{about .}}</div>
-{{end}}	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/{{.ID}}-light.webp"><img src="/pictures/{{.ID}}-dark.webp" width="{{.Width}}" height="{{.Height}}" loading="lazy" alt="{{or .Title .ID}}"></picture>
+{{else}}	<div class="next" id="{{.ID}}"></div>
+{{end}}{{if .About}}	<p>{{.About}}</p>
+{{end}}{{range .First}}{{template "part" part .}}{{end}}{{template "picture" .}}
 	<details><summary>Code</summary><pre><code>{{code .Source}}</code></pre></details>
-{{end}}{{end}}
+{{range .Others}}{{template "part" part .}}{{end}}{{end}}{{end}}
 	<h2 id="blocks">Building blocks</h2>
-	<p>The other methods of a <code>Theme</code>. The components are made of them, and most apps need only <code>Begin</code> and <code>End</code>.</p>
+	<p>All else that rime has: what the components are made of, and what sets how an app looks. Most apps need only <code>Begin</code>, <code>End</code> and <code>New</code>. See <a href="/docs/look/">Look and size</a> and <a href="/docs/window/">A whole window</a>.</p>
 {{range .Blocks}}{{if .Entries}}	<h3>{{.Title}}</h3>
 	<dl>{{range .Entries}}
-		<dt><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime#Theme.{{.Name}}"><code>{{.Name}}</code></a></dt><dd>{{.About}}</dd>{{end}}
+		<dt><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime#{{.Name}}"><code>{{.Name}}</code></a></dt><dd>{{.About}}{{template "lists" .}}</dd>{{end}}
 	</dl>
 {{end}}{{end}}
 {{end}}
+
+{{define "picture"}}	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/{{.ID}}-light.webp"><img src="/pictures/{{.ID}}-dark.webp" width="{{.Width}}" height="{{.Height}}" loading="lazy" alt="{{or .Title .ID}}"></picture>{{end}}
+
+{{define "part"}}	<div class="about"><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime#{{.Name}}"><code>{{.Name}}</code></a>{{.About}}{{template "lists" .}}</div>
+{{end}}
+
+{{define "lists"}}{{range .Lists}}<details><summary>{{.Title}}</summary>
+		<dl class="facts">{{range .Facts}}
+			<dt><code>{{.Name}}</code></dt><dd>{{if .Type}}<code class="type">{{.Type}}</code> {{end}}{{.About}}</dd>{{end}}
+		</dl></details>{{end}}{{end}}

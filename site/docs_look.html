@@ -1,0 +1,44 @@
+{{define "look"}}	<p>All of the look is in one <code>Theme</code>, and in four settings for the whole app. Set them in one place, and call it again when a person changes something in your settings.</p>
+	<pre><code>{{code .Look}}</code></pre>
+
+	<h2 id="size">Size</h2>
+	<p><code>rime.SetSize</code> sets the height, the room and the text of every part at once. There are three sizes. They are in <code>rime.AllSizes</code>, and their names are in <code>rime.SizeNames</code>.</p>
+	<ul>
+		<li><b>Roomy</b> is what an app starts with.</li>
+		<li><b>Compact</b> shows more in the same window, such as in a tool that is open all day.</li>
+		<li><b>Dense</b> shows the most. The panes touch, with square corners and one line between two.</li>
+	</ul>
+{{template "picture" (example "sizes")}}
+	<p>This switch lets a person pick:</p>
+	<pre><code>{{code .SizeSwitch}}</code></pre>
+	<p>For your own layout, use the steps from <code>rime.SpaceXXS</code> to <code>rime.SpaceXL</code>, heights such as <code>rime.RowHeight</code>, and text sizes such as <code>rime.Body</code>. They follow the size. They are variables, so read them in each frame, and do not keep a copy.</p>
+
+	<h2 id="gap">The gap between panes</h2>
+	<p>The gap goes with the size. <code>rime.SetGap</code> sets it on its own, to one of <code>rime.AllGaps</code>: <code>"wide"</code>, <code>"narrow"</code>, <code>"slim"</code> or <code>"none"</code>. With <code>"none"</code> the panes fill the window. Give your own panes the same gap with <code>th.Gap()</code>.</p>
+
+	<h2 id="colors">Dark, light, and the accent</h2>
+	<p>Dark and light are two themes, so make a new one with <code>rime.New</code> when the person switches. Keep one <code>rime.NewShaper</code> for all of them, as it loads the fonts.</p>
+	<p><code>rime.NewAccent</code> makes all shades of the accent from one color. White text has to be easy to read on it. The accent is for the main button and for what is on. The panes stay neutral.</p>
+	<p>For what you draw yourself, take the colors from the theme: <code>th.Fg1</code> to <code>th.Fg3</code> for text, from the strongest to the quietest, and <code>th.Success</code>, <code>th.Warning</code> and <code>th.Danger</code> for how something is.</p>
+
+	<h2 id="room">What is behind the glass</h2>
+	<p><code>th.SetRoom</code> picks the light behind the panes: <code>RoomSky</code>, <code>RoomDusk</code>, <code>RoomAurora</code>, or <code>RoomPlain</code> for none. <code>th.SetOpacity</code> sets how solid the panes are, from 20 to 100 percent. <code>RoomDesktop</code> shows the desktop, blurred. It works on macOS only, and needs a window that is see-through.</p>
+
+	<h2 id="corners">Corners</h2>
+	<p><code>rime.SetCorners</code> takes one of <code>rime.AllCorners</code>: square, subtle, rounded, or round. To let a person pick, lay out <a href="/docs/components/#glass"><code>th.CornerTiles</code></a>.</p>
+
+	<h2 id="motion">Motion</h2>
+	<ul>
+		<li><b>Scrolling is smooth.</b> On macOS, the steps of a mouse wheel glide. So do keys such as Page Down in a table. <code>rime.SetSmoothScroll(false)</code> turns that off.</li>
+		<li><b>Cards can glide.</b> With <code>th.Glide</code>, a title, a popover or a menu that opens in place of another one moves there from it.</li>
+		<li><b>The window can step back.</b> Lay out what is in the window in <a href="/docs/components/#stacked"><code>th.Behind</code></a>, and it gets a little smaller while a drawer lies over it.</li>
+		<li><b>You set the waits.</b> <code>th.Waits</code> says how long the pointer rests on something until it opens.</li>
+	</ul>
+
+	<h2 id="icons">Icons and fonts</h2>
+	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a target="_blank" href="/gallery/">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
+	<p>rime uses the font of the system. <code>th.SetFonts</code> sets another one for text and for code.</p>
+
+	<h2 id="theme">All of Theme</h2>
+	<div class="about">{{with part "Theme"}}{{.About}}{{template "lists" .}}{{end}}</div>
+{{end}}

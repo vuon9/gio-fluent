@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -45,11 +46,16 @@ func write(out string) error {
 		return err
 	}
 	_, window, _ := strings.Cut(string(first), "\n") // without its comment
-	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "about": ref.about}).ParseFS(root, "site/*.html"))
+	big, err := fs.ReadFile(root, "site/window/main.go")
+	if err != nil {
+		return err
+	}
+	_, whole, _ := strings.Cut(string(big), "\n")
+	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
 	for _, p := range pages {
 		var b strings.Builder
 		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Title": p.title, "About": p.about, "Moved": moved,
-			"Slides": slides, "Groups": groups, "Helpers": source("helpers"), "First": window, "Blocks": ref.blocks()}); err != nil {
+			"Slides": slides, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks()}); err != nil {
 			return err
 		}
 		if err := put(out, p.path+"index.html", []byte(b.String())); err != nil {
@@ -140,7 +146,9 @@ func sitemap() string {
 var pages = []struct{ path, file, name, title, about string }{
 	{"", "intro.html", "", "", ""},
 	{"docs/", "docs.html", "start", "Start", "How to add rime to a Go app, a first window, and how it works."},
-	{"docs/components/", "docs.html", "components", "Components", "Every component of rime, with a picture and its code."},
+	{"docs/window/", "docs.html", "window", "A whole window", "How the parts of a rime app go together: a side column, a page, drawers, dialogs, notifications, and the keyboard."},
+	{"docs/look/", "docs.html", "look", "Look and size", "Dark and light, the accent, the glass, the corners, and the three sizes of rime."},
+	{"docs/components/", "docs.html", "components", "Components", "Every component of rime, with a picture, its code, and its options."},
 	{"docs/examples/", "docs.html", "examples", "Examples", "Whole pages made of rime's components, with their code."},
 }
 
@@ -211,11 +219,26 @@ func source(id string) string {
 	panic("no code for " + id)
 }
 
-func (e example) ID() string      { return e.id }
-func (e example) Title() string   { return e.title }
-func (e example) Names() []string { return strings.Fields(e.names) }
-func (e example) Width() int      { return e.size.X }
-func (e example) Height() int     { return e.size.Y }
+func (e example) ID() string           { return e.id }
+func (e example) Title() string        { return e.title }
+func (e example) About() template.HTML { return e.about }
+func (e example) Names() []string      { return strings.Fields(e.names) }
+func (e example) Width() int           { return e.size.X }
+func (e example) Height() int          { return e.size.Y }
+
+// First is the part that is over the picture, and Others are under it.
+func (e example) First() []string  { return e.Names()[:min(1, len(e.Names()))] }
+func (e example) Others() []string { return e.Names()[len(e.First()):] }
+
+// shown is the picture with this ID.
+func shown(id string) (example, error) {
+	for _, e := range slices.Concat(examples(), apart) {
+		if e.id == id {
+			return e, nil
+		}
+	}
+	return example{}, fmt.Errorf("no example %s", id)
+}
 
 // code is Go code as HTML, its keywords, strings and comments marked.
 func code(src string) template.HTML {

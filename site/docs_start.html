@@ -19,7 +19,9 @@ go run .</code></pre></li>
 		<pre><code>Add rime, a set of frosted glass controls for Gio, to this Go app.
 
 Read https://rimeui.dev/docs/ first, and follow "Add it to an app".
-Components, with their code: https://rimeui.dev/docs/components/
+A whole window, as a start: https://rimeui.dev/docs/window/
+Components, with their code and options: https://rimeui.dev/docs/components/
+Colors, corners and sizes: https://rimeui.dev/docs/look/
 Whole pages, as examples: https://rimeui.dev/docs/examples/
 Keep the replace line for gioui.org in go.mod: rime does not build without it.
 Look names up with "go doc github.com/vuon9/rime". Do not guess them.
@@ -36,11 +38,14 @@ When you are done, build the app, run it, and tell me what you changed.</code></
 	<ul>
 		<li><b>A part is a struct you keep, and a method that lays it out.</b> Your app holds the <code>rime.Field</code>, and <code>th.Field</code> draws it in every frame. A method that reports something, such as a pick, does so in the frame it happens.</li>
 		<li><b>A frame goes between <code>th.Begin</code> and <code>th.End</code>.</b> After <code>Begin</code>, <code>th.Backdrop</code> paints the background, and <code>th.Glass</code> makes a pane on it. Notifications, dialogs, and the command palette come last.</li>
-		<li><b>One color makes your accent.</b> <code>rime.NewAccent</code> works out its shades. The accent is for the main button and for what is on.</li>
-		<li><b>Dark and light are two themes.</b> Make a new one with <code>rime.New</code> when the user switches.</li>
-		<li><b>The corners are one setting.</b> <code>rime.SetCorners</code> takes one of <code>rime.AllCorners</code>, from square to round.</li>
-		<li><b>The size is one setting too.</b> <code>rime.SetSize</code> takes one of <code>rime.AllSizes</code>: roomy, compact, or dense. <code>rime.SetGap</code> sets the room between panes on its own, down to none, where the panes are square. Dense starts with none. Use steps such as <code>rime.SpaceM</code> for your own layout, and it follows the size.</li>
-		<li><b>Scrolling is smooth.</b> The steps of a mouse wheel glide, on macOS. <code>rime.SetSmoothScroll(false)</code> turns that off, for a switch in your settings.</li>
+		<li><b>The look is set in one place.</b> Dark or light, your accent, the corners, and one of three sizes: roomy, compact, or dense. See <a href="/docs/look/">Look and size</a>.</li>
+	</ul>
+
+	<h2 id="next">Where to go next</h2>
+	<ul>
+		<li><a href="/docs/window/">A whole window</a>: a side column, a table, a drawer, a dialog and notifications in one app, with its code.</li>
+		<li><a href="/docs/look/">Look and size</a>: colors, glass, corners, and the three sizes.</li>
+		<li><a href="/docs/components/">Components</a>: each one with a picture, its code and its options. <a href="/docs/components/#find">Find one by the name you know</a>.</li>
 	</ul>
 
 	<h2 id="contribute">Contribute</h2>

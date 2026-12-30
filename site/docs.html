@@ -15,12 +15,17 @@
 <nav class="pane">
 	<a class="home" href="/"><img src="/rime.svg" width="22" height="22" alt="">rime</a>
 	{{template "star"}}
-	<div class="links pages"><a href="/docs/"{{if eq .Page "start"}} aria-current="page"{{end}}>Start</a><a href="/docs/components/"{{if eq .Page "components"}} aria-current="page"{{end}}>Components</a><a href="/docs/examples/"{{if eq .Page "examples"}} aria-current="page"{{end}}>Examples</a></div>
+	<div class="links pages"><a href="/docs/"{{if eq .Page "start"}} aria-current="page"{{end}}>Start</a><a href="/docs/window/"{{if eq .Page "window"}} aria-current="page"{{end}}>A whole window</a><a href="/docs/look/"{{if eq .Page "look"}} aria-current="page"{{end}}>Look and size</a><a href="/docs/components/"{{if eq .Page "components"}} aria-current="page"{{end}}>Components</a><a href="/docs/examples/"{{if eq .Page "examples"}} aria-current="page"{{end}}>Examples</a></div>
 {{if eq .Page "start"}}	<h2>On this page</h2>
-	<div class="links"><a href="#add">Add it to an app</a><a href="#agent">Let your agent do it</a><a href="#first">A first window</a><a href="#how">How it works</a><a href="#contribute">Contribute</a></div>
-{{else if eq .Page "components"}}{{range .Groups}}	<h2>{{.Title}}</h2>
+	<div class="links"><a href="#add">Add it to an app</a><a href="#agent">Let your agent do it</a><a href="#first">A first window</a><a href="#how">How it works</a><a href="#next">Where to go next</a><a href="#contribute">Contribute</a></div>
+{{else if eq .Page "window"}}	<h2>On this page</h2>
+	<div class="links"><a href="#frame">A frame</a><a href="#order">What lies over what</a><a href="#narrow">In a narrow window</a><a href="#keys">The keyboard</a></div>
+{{else if eq .Page "look"}}	<h2>On this page</h2>
+	<div class="links"><a href="#size">Size</a><a href="#gap">The gap between panes</a><a href="#colors">Dark, light, and the accent</a><a href="#room">Behind the glass</a><a href="#corners">Corners</a><a href="#motion">Motion</a><a href="#icons">Icons and fonts</a><a href="#theme">All of Theme</a></div>
+{{else if eq .Page "components"}}	<div class="links"><a href="#find">Find it by another name</a></div>
+{{range .Groups}}	<h2>{{.Title}}</h2>
 	<div class="links">{{range .Examples}}{{if .Title}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}{{end}}</div>
-{{end}}	<h2>Theme</h2>
+{{end}}	<h2>All else</h2>
 	<div class="links"><a href="#blocks">Building blocks</a></div>
 {{else}}	<h2>On this page</h2>
 	<div class="links">{{range .Slides}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</div>
@@ -30,7 +35,7 @@
 <main class="pane">
 	<h1>{{.Title}}</h1>
 
-{{if eq .Page "start"}}{{template "start" .}}{{else if eq .Page "components"}}{{template "components" .}}{{else}}{{template "examples" .}}{{end}}</main>
+{{if eq .Page "start"}}{{template "start" .}}{{else if eq .Page "window"}}{{template "window" .}}{{else if eq .Page "look"}}{{template "look" .}}{{else if eq .Page "components"}}{{template "components" .}}{{else}}{{template "examples" .}}{{end}}</main>
 </div>
 {{template "foot"}}
 {{if eq .Page "start"}}{{template "start-script" .}}{{end}}

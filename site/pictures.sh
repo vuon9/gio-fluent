@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-PICTURES=$tmp go test -count=1 -run TestPictures ./site
+PICTURES=$tmp go test -count=1 -run "TestPictures?$" ./site ./site/window
 SHOTS=$tmp go test -count=1 -run TestShots ./cmd/gallery
 for page in "Agent chat" Table Code Form Settings "Command palette"; do # as in slides, main.go
 	for theme in Dark Light; do

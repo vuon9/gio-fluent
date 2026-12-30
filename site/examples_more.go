@@ -9,6 +9,7 @@ import (
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
 
@@ -801,3 +802,285 @@ func onlyRead(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:number
+var seats = rime.NumberField{Field: rime.Field{Label: "Seats", Note: "people"}, Value: 12, Min: 1, Max: 500}
+var spend = rime.NumberField{Field: rime.Field{Label: "Budget", Before: "$"}, Value: 12500, Step: 500, Commas: true, Round: true}
+var weight = rime.NumberField{Field: rime.Field{Label: "Weight", Note: "kg"}, Value: 4.5, Step: .5, Digits: 1, Wheel: true}
+
+func numbers(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	var kids []layout.FlexChild
+	for _, n := range []*rime.NumberField{&seats, &spend, &weight} {
+		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			d, changed := th.NumberField(gtx, n)
+			if changed {
+				// save n.Value
+			}
+			return d
+		}))
+	}
+	return layout.Flex{Gap: gtx.Dp(rime.SpaceL)}.Layout(gtx, kids...)
+}
+
+//doc:end
+
+//doc:select
+var countryField = rime.Field{Label: "Country", Required: true}
+var daysField = rime.Field{Label: "Send it on", Help: "One or more days"}
+var countryMenu = rime.Menu{Field: true, Hint: "Pick a country"}
+var daysMenu = rime.Menu{Field: true, Hint: "No day"}
+var countries = []string{"Denmark", "Norway", "Vietnam"}
+var weekdays = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+var country string
+var dayOn = map[string]bool{"Monday": true, "Wednesday": true, "Friday": true}
+
+func selects(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	one := make([]rime.MenuItem, len(countries))
+	for i, name := range countries {
+		one[i] = rime.MenuItem{Label: name, Checked: name == country}
+	}
+	several := make([]rime.MenuItem, len(weekdays))
+	for i, name := range weekdays {
+		several[i] = rime.MenuItem{Label: name, Checked: dayOn[name], Stay: true} // a pick leaves it open
+	}
+	return layout.Flex{Gap: gtx.Dp(rime.SpaceXL)}.Layout(gtx,
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			// FieldOf gives it a label, a line of help, and a check in a Form.
+			return th.FieldOf(gtx, &countryField, country, func(gtx layout.Context) layout.Dimensions {
+				d, picked := th.Menu(gtx, &countryMenu, "", country, one, false)
+				if picked >= 0 {
+					country = countries[picked]
+				}
+				return d
+			})
+		}),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return th.FieldOf(gtx, &daysField, "", func(gtx layout.Context) layout.Dimensions {
+				d, picked := th.Menu(gtx, &daysMenu, "", "", several, false) // with no label it says what is picked
+				if picked >= 0 {
+					dayOn[weekdays[picked]] = !dayOn[weekdays[picked]]
+				}
+				return d
+			})
+		}))
+}
+
+//doc:end
+
+//doc:submenu
+var fileMenu rime.Menu
+var folderNames = []string{"Work", "Personal", "Archive"}
+
+func subMenus(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	items := []rime.MenuItem{
+		{Icon: "rename", Label: "Rename", Key: "F2"},
+		{Icon: "folder", Label: "Move to", Sub: []rime.MenuItem{{Label: folderNames[0]}, {Label: folderNames[1]}, {Label: folderNames[2]}}},
+		{Icon: "archive", Label: "Archive", Hint: "Stop the agent first", Off: true},
+		{Icon: "delete", Label: "Delete", Danger: true, Line: true}, // Line is a line over it
+	}
+	d, picked := th.Menu(gtx, &fileMenu, "", "main.go", items, false)
+	switch picked {
+	case 1:
+		// move it to folderNames[fileMenu.SubPicked]
+	case 3:
+		// delete it
+	}
+	return d
+}
+
+//doc:end
+
+//doc:preview
+var project = rime.Popover{Preview: true, Arrow: true, Width: 280}
+
+func preview(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if project.Button.Clicked(gtx) {
+		// open the project
+	}
+	return th.Popover(gtx, &project,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &project.Button, rime.Standard, "", "webshop")
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return column(gtx, rime.SpaceS,
+				th.Strong(rime.Body, th.Fg1, "webshop").Layout,
+				th.Text(rime.Caption, th.Fg2, "The shop and its checkout, in Go").Layout,
+				th.Status(rime.Success, "All checks pass"))
+		})
+}
+
+//doc:end
+
+//doc:upright
+var strip = rime.Toolbar{Title: "Tools", Upright: true}
+var stripButtons [3]widget.Clickable
+var openFiles = rime.Tabs{Upright: true}
+var openFile int
+var layouts [3]widget.Clickable
+var layoutOn int
+var loud = rime.StepSlider{Value: 35, Upright: true, Marks: []float64{0, 50, 100}}
+
+func upright(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	tabs := []rime.Tab{{Label: "main.go"}, {Label: "store.go", Dot: true}, {Label: "notes.md"}}
+	if i := openFiles.Clicked(gtx, len(tabs)); i >= 0 {
+		openFile = i
+	}
+	names := []string{"List", "Board", "Timeline"}
+	for i := range layouts {
+		if layouts[i].Clicked(gtx) {
+			layoutOn = i
+		}
+	}
+	tool := func(i int, icon, label string) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, &stripButtons[i], rime.Subtle, icon, label, false)
+		}
+	}
+	return row(gtx, 44,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Toolbar(gtx, &strip, tool(0, "rename", "Rename"), tool(1, "pin", "Pin"), nil, tool(2, "settings", "Settings"))
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = gtx.Dp(160)
+			return th.TabRow(gtx, &openFiles, tabs, openFile)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.SegmentedUpright(gtx, []*widget.Clickable{&layouts[0], &layouts[1], &layouts[2]}, names, nil, layoutOn)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.StepSlider(gtx, &loud, 120)
+			return d
+		})
+}
+
+//doc:end
+
+//doc:disabled
+var locked, lockedBox widget.Clickable
+var lockedName = rime.Field{Label: "Address", Hint: "https://example.com", Help: "It comes from your team's settings."}
+
+func disabled(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	gtx = gtx.Disabled() // for one control, or for all that comes after it
+	return column(gtx, rime.SpaceL,
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &lockedName) },
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, rime.SpaceXL,
+				func(gtx layout.Context) layout.Dimensions {
+					return th.Button(gtx, &locked, rime.Primary, "", "Save")
+				},
+				func(gtx layout.Context) layout.Dimensions {
+					return th.Checkbox(gtx, &lockedBox, true, "Keep a copy")
+				})
+		})
+}
+
+//doc:end
+
+//doc:note
+var copyLink widget.Clickable
+var copied rime.Note
+
+func noted(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if copyLink.Clicked(gtx) {
+		copied.Say("Copied")
+	}
+	d := th.Button(gtx, &copyLink, rime.Standard, "copy", "Copy the link")
+	th.NoteFor(gtx, &copied, &copyLink, d)
+	return d
+}
+
+//doc:end
+
+//doc:stacked
+var release = rime.Drawer{Title: "Version 2", Open: true}
+var writer = rime.Drawer{Title: "Who wrote it", Size: 280, Open: true}
+
+func stacked(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	th.Behind(gtx, func(gtx layout.Context) layout.Dimensions { return runList(gtx, th) })
+	th.Drawer(gtx, &release, th.Text(rime.Body, th.Fg2, "What is new in it").Layout)
+	th.Drawer(gtx, &writer, th.Text(rime.Body, th.Fg2, "Nora Berg, on Monday").Layout) // the one on top comes last
+	return layout.Dimensions{Size: gtx.Constraints.Max}
+}
+
+//doc:end
+
+// newTheme is called at the start, and again when a setting changes.
+//
+//doc:look
+func newTheme(dark bool, shaper *text.Shaper) *rime.Theme {
+	green := color.NRGBA{R: 0x18, G: 0x7a, B: 0x49, A: 0xff}
+	th := rime.New(dark, shaper, rime.NewAccent(green, dark))
+	th.SetRoom(rime.RoomDusk) // the colors behind the glass
+	th.SetOpacity(70)         // how solid the panes are, from 20 to 100
+	th.AmPm = true            // 2:30 PM, not 14:30
+	th.FirstDay = time.Sunday // of a week in a calendar
+	th.Glide = true           // a card goes from one button to the next
+
+	// These are for all windows of the app.
+	rime.SetSize("compact")
+	rime.SetGap("slim")
+	rime.SetCorners("subtle")
+	rime.SetSmoothScroll(true)
+	return th
+}
+
+//doc:end
+
+//doc:size-switch
+var sizeButtons [3]widget.Clickable // one for each of rime.AllSizes
+var sizeOn int
+
+func sizeSwitch(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	bs := make([]*widget.Clickable, len(sizeButtons))
+	for i := range sizeButtons {
+		bs[i] = &sizeButtons[i]
+		if bs[i].Clicked(gtx) {
+			sizeOn = i
+			rime.SetSize(rime.AllSizes[i])
+			gtx.Execute(op.InvalidateCmd{}) // all of the next frame has the new size
+		}
+	}
+	return th.Segmented(gtx, bs, rime.SizeNames, nil, sizeOn)
+}
+
+//doc:end
+
+// sizesSide draws the same controls in each size, for the page about them.
+func sizesSide(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	defer rime.SetSize("")
+	var kids []layout.FlexChild
+	for i := range rime.AllSizes {
+		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			rime.SetSize(rime.AllSizes[i])
+			return oneSize(gtx, th, i)
+		}))
+	}
+	return layout.Flex{Gap: gtx.Dp(28)}.Layout(gtx, kids...)
+}
+
+var sizeRows [3][4]widget.Clickable
+var sizeFields [3]rime.Field
+
+func oneSize(gtx layout.Context, th *rime.Theme, i int) layout.Dimensions {
+	f, c := &sizeFields[i], &sizeRows[i]
+	f.Label, f.Hint = "Name", "webshop"
+	return column(gtx, rime.SpaceM,
+		th.Strong(rime.Subtitle, th.Fg1, rime.SizeNames[i]).Layout,
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, f) },
+		func(gtx layout.Context) layout.Dimensions {
+			return column(gtx, 0,
+				func(gtx layout.Context) layout.Dimensions {
+					return th.NavItem(gtx, &c[0], "chat", "Sessions", "12", false, true)
+				},
+				func(gtx layout.Context) layout.Dimensions {
+					return th.NavItem(gtx, &c[1], "pulse", "Activity", "", false, false)
+				},
+				func(gtx layout.Context) layout.Dimensions {
+					return th.NavItem(gtx, &c[2], "settings", "Settings", "", false, false)
+				})
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = image.Point{}
+			return th.Button(gtx, &c[3], rime.Primary, "", "Save")
+		})
+}

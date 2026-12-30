@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -59,11 +60,13 @@ func TestPages(t *testing.T) {
 					t.Errorf("%s: nothing is at %s", page, to)
 				}
 			default:
-				path := filepath.Join(out, to)
-				if strings.HasSuffix(to, "/") {
+				file, id, _ := strings.Cut(to, "#")
+				path := filepath.Join(out, file)
+				if strings.HasSuffix(file, "/") {
 					path = filepath.Join(path, "index.html")
 				}
-				if _, err := os.Stat(path); err != nil {
+				there, err := os.ReadFile(path)
+				if err != nil || id != "" && !strings.Contains(string(there), `id="`+id+`"`) {
 					t.Errorf("%s: %s is not there", page, to)
 				}
 			}
@@ -85,6 +88,43 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// Every name of rime is on the components page, with every option and value.
+func TestAllNames(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "docs/components/index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := reference()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name := range ref.say {
+		if of, method, ok := strings.Cut(name, "."); ok && of != "Theme" { // it is in the list of its type
+			name = method
+		}
+		if !strings.Contains(string(b), "<code>"+name+"</code>") {
+			t.Errorf("%s is not there", name)
+		}
+	}
+	for name, lists := range ref.lists {
+		if name == "Theme" { // on the page about the look
+			continue
+		}
+		for _, l := range lists {
+			for _, f := range l.Facts {
+				if !strings.Contains(string(b), "<code>"+f.Name+"</code>") {
+					t.Errorf("%s of %s is not there", f.Name, name)
+				}
+			}
+		}
+	}
+}
+
 // Search engines find every page, and the gallery.
 func TestSearchFiles(t *testing.T) {
 	root = os.DirFS("..")
@@ -102,6 +142,8 @@ Sitemap: https://rimeui.dev/sitemap.xml
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 	<url><loc>https://rimeui.dev/</loc></url>
 	<url><loc>https://rimeui.dev/docs/</loc></url>
+	<url><loc>https://rimeui.dev/docs/window/</loc></url>
+	<url><loc>https://rimeui.dev/docs/look/</loc></url>
 	<url><loc>https://rimeui.dev/docs/components/</loc></url>
 	<url><loc>https://rimeui.dev/docs/examples/</loc></url>
 	<url><loc>https://rimeui.dev/gallery/</loc></url>
@@ -208,7 +250,7 @@ func TestPictures(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th := rime.New(dark, shaper, rime.NewAccent(color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, dark))
 		th.SetRoom(rime.RoomSky)
-		for _, e := range examples() {
+		for _, e := range slices.Concat(examples(), apart) {
 			size := e.size.Mul(scale)
 			w, err := headless.NewWindow(size.X, size.Y)
 			if err != nil {
@@ -246,6 +288,9 @@ func TestPictures(t *testing.T) {
 					for _, k := range []pointer.Kind{pointer.Press, pointer.Release} {
 						r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: layout.FPt(e.hover.Mul(scale))})
 					}
+				}
+				if e.then != (image.Point{}) && i > 0 {
+					over = []event.Event{pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(e.then.Mul(scale))}}
 				}
 			}
 			img := image.NewRGBA(image.Rectangle{Max: size})
