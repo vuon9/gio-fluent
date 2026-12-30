@@ -61,7 +61,7 @@ func speed(w *app.Window) error {
 					g.ask(rime.Dialog{Title: "Delete 2 runs?", Text: "Their messages and logs go too.", Action: "Delete 2 runs", Danger: true}, func() {})
 				}
 			}
-			g.list("controls").Position.Offset += 4 // the long page scrolls
+			g.list("icons").Position.Offset += 4 // the long page scrolls
 			gtx := app.NewContext(&ops, e)
 			g.layout(gtx)
 			gtx.Execute(op.InvalidateCmd{})
