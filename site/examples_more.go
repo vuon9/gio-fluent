@@ -628,3 +628,15 @@ func year(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	}
 	return layout.Dimensions{Size: image.Pt(12*wide, 8*high)}
 }
+
+//doc:avatars
+var nora = rime.Avatar{Name: "Nora Berg"} // set Picture once it is loaded
+var team = []*rime.Avatar{{Name: "Linh Tran"}, {Name: "Sam Okafor"}, {Name: "Mia Lund"}, {Name: "Jon Vik"}, {Name: "Ravi Iyer"}}
+
+func avatars(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return row(gtx, 24,
+		func(gtx layout.Context) layout.Dimensions { return th.Avatar(gtx, &nora, 36) },
+		func(gtx layout.Context) layout.Dimensions { return th.AvatarStack(gtx, team, 36, 4) })
+}
+
+//doc:end
