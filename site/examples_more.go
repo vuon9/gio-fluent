@@ -177,10 +177,15 @@ func colors(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:progress
+var download = rime.Progress{Label: "Downloading", Value: "18 of 40 MB", Done: 0.45}
+var updates = rime.Progress{Label: "Looking for updates", Unknown: true} // it does not say how far it is
+
 func progress(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 18,
-		func(gtx layout.Context) layout.Dimensions { return th.Meter(gtx, 0.45) },
-		func(gtx layout.Context) layout.Dimensions { return th.Meter(gtx, 0.9) }, // nearly full
+		func(gtx layout.Context) layout.Dimensions { return th.Progress(gtx, &download) },
+		func(gtx layout.Context) layout.Dimensions { return th.Progress(gtx, &updates) },
+		func(gtx layout.Context) layout.Dimensions { return th.Meter(gtx, 0.45) }, // the bar alone
+		func(gtx layout.Context) layout.Dimensions { return th.Meter(gtx, 0.9) },  // nearly full
 		func(gtx layout.Context) layout.Dimensions {
 			return row(gtx, 14,
 				func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, 0.7) },

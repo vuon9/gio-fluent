@@ -126,9 +126,12 @@ func (g *gallery) status() []row {
 	badge := func(label string, bg, fg color.NRGBA) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, label, bg, fg) }
 	}
-	return []row{
+	rows := []row{
 		{name: "Badge", states: []layout.Widget{badge("New", th.BrandBg, th.BrandFg), badge("Waiting", th.WarnBg, th.Warning), badge("Failed", th.DangerBg, th.Danger)}},
 		{name: "Status", states: []layout.Widget{th.Status(rime.Success, "Connected"), th.Status(rime.Info, "Updating"), th.Status(rime.Warning, "Almost full"), th.Status(rime.Error, "Signed out"), th.Status(rime.Quiet, "Off")}},
+	}
+	rows = append(rows, g.progressRows()...)
+	return append(rows, []row{
 		{name: "Meter", states: []layout.Widget{meter(.4), meter(.9), meterIn}},
 		{name: "Ring", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .4) },
@@ -137,5 +140,5 @@ func (g *gallery) status() []row {
 			func(gtx layout.Context) layout.Dimensions { return th.RingIn(gtx, 96, .9, th.BrandFg) },
 		}},
 		{name: "Spinner", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }}},
-	}
+	}...)
 }

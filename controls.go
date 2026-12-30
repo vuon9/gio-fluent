@@ -264,12 +264,17 @@ func (th *Theme) Meter(gtx layout.Context, frac float32) layout.Dimensions {
 // share of a total or BrandFg for a download.
 func (th *Theme) MeterIn(gtx layout.Context, frac float32, c color.NRGBA) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(6))
-	r := gtx.Dp(3)
-	paint.FillShape(gtx.Ops, th.Pressed, shape(gtx, image.Rectangle{Max: size}, r))
-	if w := int(float32(size.X) * min(max(frac, 0), 1)); w > 0 {
-		paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(0, 0, w, size.Y), r))
-	}
+	th.bar(gtx, size, 0, int(float32(size.X)*min(max(frac, 0), 1)), c)
 	return layout.Dimensions{Size: size}
+}
+
+// bar draws a bar of size, with the part between from and to in c.
+func (th *Theme) bar(gtx layout.Context, size image.Point, from, to int, c color.NRGBA) {
+	r := size.Y / 2
+	paint.FillShape(gtx.Ops, th.Pressed, shape(gtx, image.Rectangle{Max: size}, r))
+	if to > from {
+		paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(from, 0, to, size.Y), r))
+	}
 }
 
 // meterFill is the fill of a Meter or a Ring: a warning from 80%.
