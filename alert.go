@@ -63,7 +63,7 @@ func (th *Theme) Alert(gtx layout.Context, a *Alert) (layout.Dimensions, bool) {
 	icon, fg, bg := th.tone(a.Tone)
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	d := Panel(gtx, bg, transparent, RadiusL, layout.Inset{Top: 12, Bottom: 13, Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-		return th.news(gtx, icon, fg, a.Title, a.Text, a.Action, &a.act, func(gtx layout.Context) layout.Dimensions {
+		return th.news(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 20, fg) }, a.Title, a.Text, a.Action, &a.act, func(gtx layout.Context) layout.Dimensions {
 			if !a.Close {
 				return layout.Dimensions{}
 			}
@@ -75,10 +75,10 @@ func (th *Theme) Alert(gtx layout.Context, a *Alert) (layout.Dimensions, bool) {
 
 // news is what an Alert and a Toast have: an icon, a title over a text, with
 // an action under them, and an X at the right.
-func (th *Theme) news(gtx layout.Context, icon string, fg color.NRGBA, title, text, action string, act *widget.Clickable, x layout.Widget) layout.Dimensions {
+func (th *Theme) news(gtx layout.Context, lead layout.Widget, title, text, action string, act *widget.Clickable, x layout.Widget) layout.Dimensions {
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 4, Right: 11}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 20, fg) })
+			return layout.Inset{Top: 4, Right: 11}.Layout(gtx, lead)
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: 5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {

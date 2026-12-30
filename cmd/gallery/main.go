@@ -119,6 +119,7 @@ type gallery struct {
 	boxes    boxes
 	bars     bars
 	work     work
+	upload   upload
 	alerts   []*rime.Alert
 	links    []*link
 	link     string // the open one
@@ -316,6 +317,7 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	})
 	top := gtx
 	top.Constraints.Min = top.Constraints.Max
+	g.runUpload(gtx)
 	layout.NE.Layout(top, func(gtx layout.Context) layout.Dimensions { return th.ToastStack(gtx, &g.toasts) })
 	switch th.Dialog(gtx, &g.dialog, g.body) {
 	case rime.Agreed:
