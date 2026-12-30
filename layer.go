@@ -46,6 +46,8 @@ type layer struct {
 	lists            bool              // a field had its list open in the last frame
 	list             bool              // and in this one
 	dim              bool              // what is laid out is dim already
+	fixed            bool              // it is in a ReadOnly
+	still            bool              // it is a control there, which looks like one that only shows its value
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
 	pop              *Popover          // the last one that opened under the pointer

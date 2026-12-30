@@ -772,3 +772,27 @@ func navigation(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:read-only
+var owner = rime.Field{Label: "Owner"}
+var mails widget.Clickable
+var level = rime.StepSlider{Value: 40}
+
+func onlyRead(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if owner.Text() == "" {
+		owner.Editor.SetText("nora@example.com") // it can be selected and copied
+	}
+	return th.ReadOnly(gtx, func(gtx layout.Context) layout.Dimensions { // one control or a whole form
+		return column(gtx, 12,
+			func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &owner) },
+			func(gtx layout.Context) layout.Dimensions {
+				return th.Checkbox(gtx, &mails, true, "Email me when it is done")
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.StepSlider(gtx, &level, 200)
+				return d
+			})
+	})
+}
+
+//doc:end

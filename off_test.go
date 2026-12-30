@@ -333,3 +333,40 @@ func TestDimOnce(t *testing.T) {
 		}
 	}
 }
+
+// A disabled control takes no click and no key, also when the app asks for its
+// clicks in the gtx of the window, and what is behind it does not get them.
+func TestDisabledTakesNothing(t *testing.T) {
+	for _, off := range []bool{true, false} {
+		th, c, row, clicks, behind := New(true, NewShaper(), Accent{}), new(widget.Clickable), new(widget.Clickable), 0, 0
+		s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+			if c.Clicked(gtx) {
+				clicks++
+			}
+			if row.Clicked(gtx) {
+				behind++
+			}
+			row.SkipTab = true
+			row.Layout(gtx, func(layout.Context) layout.Dimensions { return layout.Dimensions{Size: image.Pt(200, 30)} })
+			if off {
+				gtx = gtx.Disabled()
+			}
+			return th.Checkbox(gtx, c, true, "Email me") // over the row
+		}}
+		s.frame()
+		s.frame()
+		s.press(f32.Pt(20, 12))
+		s.frame()
+		s.r.MoveFocus(key.FocusForward)
+		s.frame()
+		s.frame()
+		s.pressed(key.NameSpace)
+		want := 2
+		if off {
+			want = 0
+		}
+		if tab := s.r.Source().Focused(c); clicks != want || behind != 0 || tab == off {
+			t.Errorf("disabled %v: %d clicks, %d behind it, and Tab goes to it %v; want %d, 0, %v", off, clicks, behind, tab, want, !off)
+		}
+	}
+}

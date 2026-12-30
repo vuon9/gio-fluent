@@ -70,6 +70,9 @@ const swatchRow = 9
 // ColorButton is a button that shows p's color and opens p over the window.
 // A click beside it or Esc closes it, and so does a pick from a Basic one.
 func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensions {
+	if th.l.fixed {
+		return th.asFixed(gtx, &p.pop.menu.button, RadiusC, func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, p) })
+	}
 	defer th.dim(gtx)()
 	m := &p.pop.menu
 	m.Right, m.Field = p.Right, true
@@ -80,7 +83,11 @@ func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensio
 	d := th.press(gtx, &m.button, semantic.Button, p.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
 		bg, fg := th.menuPaint(m, nil)
-		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{}, tall(ControlHeight, layout.Inset{Left: SpaceMNudge, Right: SpaceMNudge}, func(gtx layout.Context) layout.Dimensions {
+		edge := transparent
+		if th.l.still {
+			bg, edge = transparent, th.Stroke1
+		}
+		return Panel(gtx, bg, edge, RadiusC, layout.Inset{}, tall(ControlHeight, layout.Inset{Left: SpaceMNudge, Right: SpaceMNudge}, func(gtx layout.Context) layout.Dimensions {
 			text := func(w unit.Sp, c color.NRGBA, s string) layout.FlexChild { // as wide for any color
 				return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.X = gtx.Sp(w)
@@ -95,7 +102,9 @@ func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensio
 			if p.Opacity {
 				kids = append(kids, text(percentWide, th.Fg3, strconv.Itoa(percent(p.Value.A))+"%"))
 			}
-			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return upDown(gtx, th.Fg2) }))
+			if !th.l.still {
+				kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return upDown(gtx, th.Fg2) }))
+			}
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 		}))
 	})

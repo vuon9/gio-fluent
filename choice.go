@@ -2,6 +2,7 @@ package rime
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
@@ -32,7 +33,7 @@ func (th *Theme) mark(gtx layout.Context, on bool, r unit.Dp, in func(gtx layout
 		Border(gtx, size, r, th.Fg3)
 		return layout.Dimensions{Size: size}
 	}
-	Fill(gtx, size, r, th.Brand)
+	Fill(gtx, size, r, th.onFill())
 	defer op.Offset(image.Pt(gtx.Dp(markIn), gtx.Dp(markIn))).Push(gtx.Ops).Pop()
 	in(gtx)
 	return layout.Dimensions{Size: size}
@@ -67,6 +68,9 @@ func (th *Theme) Radio(gtx layout.Context, c *widget.Clickable, on bool, label s
 }
 
 func (th *Theme) choice(gtx layout.Context, c *widget.Clickable, class semantic.ClassOp, on bool, label string, box layout.Widget) layout.Dimensions {
+	if th.l.fixed {
+		return th.asFixed(gtx, c, RadiusC, func(gtx layout.Context) layout.Dimensions { return th.choice(gtx, c, class, on, label, box) })
+	}
 	defer th.dim(gtx)()
 	gtx.Constraints.Min = image.Point{}
 	return th.press(gtx, c, class, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
@@ -82,8 +86,11 @@ func (th *Theme) choice(gtx layout.Context, c *widget.Clickable, class semantic.
 // it counts, what names the buttons for screen readers. In a disabled gtx it is
 // dim.
 func (th *Theme) Stepper(gtx layout.Context, less, more *widget.Clickable, value, what string) layout.Dimensions {
+	if th.l.fixed {
+		return th.asFixed(gtx, less, RadiusC, func(gtx layout.Context) layout.Dimensions { return th.Stepper(gtx, less, more, value, what) })
+	}
 	track, text := th.Control, th.Fg1
-	if !gtx.Enabled() {
+	if th.off(gtx) {
 		track, text = th.Hover, th.Disabled
 	}
 	side := func(c *widget.Clickable, icon, name string) layout.FlexChild {
@@ -94,13 +101,15 @@ func (th *Theme) Stepper(gtx layout.Context, less, more *widget.Clickable, value
 			})
 		})
 	}
-	return box(gtx, ControlHeight, 0, RadiusC, track, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-			side(less, "subtract", "Less"),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X = gtx.Dp(stepperWide)
-				return layout.Center.Layout(gtx, th.Line(Body, text, value).Layout)
-			}),
-			side(more, "add", "More"))
+	return th.shell(gtx, track, func(bg color.NRGBA) layout.Dimensions {
+		return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				side(less, "subtract", "Less"),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Min.X = gtx.Dp(stepperWide)
+					return layout.Center.Layout(gtx, th.Line(Body, text, value).Layout)
+				}),
+				side(more, "add", "More"))
+		})
 	})
 }

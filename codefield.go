@@ -53,7 +53,11 @@ func (th *Theme) CodeField(gtx layout.Context, c *CodeField) (d layout.Dimension
 		c.Editor.InputHint = key.HintAny
 	}
 	c.paste = false
-	c.update(gtx)
+	if c.Editor.Mask = 0; th.l.fixed {
+		c.show()
+	} else {
+		c.update(gtx)
+	}
 	text := c.Text()
 	done = len(text) == c.Long && (len(c.was) < c.Long || c.paste)
 	c.was = text
@@ -65,6 +69,14 @@ func (th *Theme) CodeField(gtx layout.Context, c *CodeField) (d layout.Dimension
 	d = th.Field(gtx, &c.Field)
 	c.Password = secret
 	return d, done
+}
+
+// show is the update of a read-only one: all of it is selected, to copy it.
+func (c *CodeField) show() {
+	if c.at = -1; c.Password {
+		c.Editor.Mask = '•' // which does not copy
+	}
+	c.Editor.SetCaret(c.Editor.Len(), 0)
 }
 
 func (c *CodeField) update(gtx layout.Context) {
@@ -246,7 +258,12 @@ func (th *Theme) codeBox(gtx layout.Context, c *CodeField, i int, size image.Poi
 	case c.Err != "":
 		line = th.Danger
 	}
-	Fill(gtx, size, RadiusM, th.Bg1)
+	switch {
+	case !th.l.fixed:
+		Fill(gtx, size, RadiusM, th.Bg1)
+	case focused: // there is no box to type in
+		line = th.BrandFg
+	}
 	paint.FillShape(gtx.Ops, line, ring(gtx, size, RadiusM, wide))
 	gtx.Constraints = layout.Exact(size)
 	switch {

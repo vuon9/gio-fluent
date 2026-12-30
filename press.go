@@ -21,6 +21,15 @@ import (
 // screen reader, and name what it is called where its text does not.
 // While the keys are on it, it shows a ring with corners of r.
 func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.ClassOp, name string, r unit.Dp, w layout.Widget) layout.Dimensions {
+	if th.l.still {
+		return showsOnly(gtx, c, class, name, w)
+	}
+	if !gtx.Enabled() {
+		if gtx.Source.Focus() == c { // it cannot keep them, and gets them back when it works again
+			th.l.held = c
+		}
+		return showsOnly(gtx, c, class, name, w)
+	}
 	d := c.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		class.Add(gtx.Ops)
 		if name != "" {
@@ -29,12 +38,10 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 		return w(gtx)
 	})
 	switch focus := gtx.Source.Focus(); {
-	case !gtx.Enabled():
-		if focus == c { // it cannot keep them, and gets them back when it works again
-			th.l.held = c
-		}
 	case focus == c:
 		th.focusRing(gtx, d.Size, r)
+	case focus == event.Tag(fixedStop{c}): // it is not read-only any more
+		gtx.Execute(key.FocusCmd{Tag: c})
 	case th.l.held == c:
 		th.l.held = nil
 		if focus == nil {
@@ -47,7 +54,7 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 // dim fades what is drawn until the func it returns is called, in a disabled
 // gtx: for a control whose own colors do not say that it does nothing now.
 func (th *Theme) dim(gtx layout.Context) func() {
-	if gtx.Enabled() || th.l.dim { // or in something that is dim
+	if gtx.Enabled() || th.l.dim || th.l.still { // or in something that is dim
 		return func() {}
 	}
 	th.l.dim = true

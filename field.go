@@ -63,6 +63,10 @@ func (f *Field) Text() string { return f.Editor.Text() }
 // disabled gtx it is dim.
 func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	defer th.dim(gtx)()
+	if th.l.fixed {
+		defer func(was bool) { f.Editor.ReadOnly = was }(f.Editor.ReadOnly)
+		f.Editor.ReadOnly = true
+	}
 	f.Editor.SingleLine, f.Editor.Submit = f.Lines == 0, f.Submit
 	f.checked(gtx)
 	if f.Password {
@@ -82,7 +86,7 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			over = layout.Inset{Left: SpaceXS, Bottom: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				need := ""
-				if f.Required {
+				if f.Required && !th.l.fixed {
 					need = "Required"
 				}
 				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.fieldLabel(gtx, f) }),
@@ -198,7 +202,10 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	}
 	lead := gtx.Dp(in.Left) // what is before the text
 	var tagText, tagSize image.Point
-	edge, w := th.Stroke1, unit.Dp(1)
+	edge, w, bg := th.Stroke1, unit.Dp(1), th.Bg1
+	if th.l.fixed {
+		bg = transparent
+	}
 	switch {
 	case f.Err != "":
 		edge = th.Danger
@@ -212,7 +219,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 		if f.Label != "" {
 			semantic.LabelOp(f.Label).Add(gtx.Ops)
 		}
-		d := Panel(gtx, th.Bg1, transparent, r, layout.Inset{}, tall(least, in, func(gtx layout.Context) layout.Dimensions {
+		d := Panel(gtx, bg, transparent, r, layout.Inset{}, tall(least, in, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if f.Icon == "" {
