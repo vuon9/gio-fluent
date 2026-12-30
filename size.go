@@ -173,6 +173,7 @@ const (
 	focusLine unit.Dp = 2 // around what has the keys
 	ringOut   unit.Dp = 2 // how far a focus ring reaches out of its control
 	ringWide  unit.Dp = 3
+	caretWide unit.Dp = 2 // of a CodeField
 
 	icon10 unit.Dp = 10
 	icon12 unit.Dp = 12

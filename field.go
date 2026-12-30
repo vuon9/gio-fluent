@@ -42,6 +42,8 @@ type Field struct {
 	drag                               *gesture.Drag                                        // takes a drag of the label
 	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
 	lead                               unit.Dp                                              // from the edge of the box to the icon, 0 for the usual
+	face                               func(gtx layout.Context) layout.Dimensions           // the box, when it is not the usual one
+	whole                              int                                                  // how long the text has to be, 0 for any length
 	tags                               *chips                                               // before what is typed
 	textAt                             image.Point                                          // where the text was in the box, in the last frame
 	value                              func() string                                        // what is checked, when it is not the text
@@ -86,7 +88,11 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 		}))
 	}
 	kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-		box = th.fieldBox(gtx, f)
+		if f.face != nil {
+			box = f.face(gtx)
+		} else {
+			box = th.fieldBox(gtx, f)
+		}
 		return box
 	}))
 	if say, c, icon := f.Help, th.Fg3, ""; say != "" || f.Err != "" {

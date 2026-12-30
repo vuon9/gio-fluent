@@ -223,7 +223,7 @@ func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layo
 }
 
 func (th *Theme) chipText(gtx layout.Context, name string) layout.Dimensions {
-	return layout.Inset{Left: SpaceS, Right: SpaceXL}.Layout(gtx, th.Line(List, th.Fg1, name).Layout)
+	return layout.Inset{Left: SpaceS, Right: ControlHeight - 2*SpaceXS}.Layout(gtx, th.Line(List, th.Fg1, name).Layout) // the X is as wide as the chip is high
 }
 
 // draw draws the chips where flow put them, over the box and not in it, where
