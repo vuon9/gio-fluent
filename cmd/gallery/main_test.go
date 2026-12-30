@@ -278,7 +278,7 @@ func TestSettings(t *testing.T) {
 
 // Picking a tab moves no other tab.
 func TestTabsStay(t *testing.T) {
-	s := newScreen("Controls")
+	s := newScreen("Tabs")
 	places := func() (out []image.Rectangle) {
 		for _, l := range []string{"Files", "Changes", "server.go"} {
 			b, _ := s.find(l)
@@ -297,7 +297,7 @@ func TestTabsStay(t *testing.T) {
 
 // A field with an error stands level with the one beside it.
 func TestFieldsLevel(t *testing.T) {
-	s := newScreen("Controls")
+	s := newScreen("Text fields")
 	a, _ := s.find("Write something")
 	b, _ := s.find("you@example.com")
 	if a.Min.Y != b.Min.Y || a.Dy() != b.Dy() {
@@ -354,10 +354,10 @@ func TestPalette(t *testing.T) {
 		{"any words, any order", "runs FAILED", 0, func(g *gallery) bool { return g.runs.only == 3 && g.pages()[g.page].name == "Table" }},
 		{"down picks the next", "accent", 1, func(g *gallery) bool { return g.th.Brand == hues[1].c }},
 		{"down stops at the last", "theme", 9, func(g *gallery) bool { return !g.th.Dark }},
-		{"nothing found runs nothing", "zzz", 0, func(g *gallery) bool { return g.palette.Open && g.pages()[g.page].name == "Controls" }},
+		{"nothing found runs nothing", "zzz", 0, func(g *gallery) bool { return g.palette.Open && g.pages()[g.page].name == "Buttons" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := newScreen("Controls")
+			s := newScreen("Buttons")
 			press(s, "K", key.ModShortcut)
 			s.typed(tc.typed)
 			for range tc.down {
@@ -417,7 +417,7 @@ func TestItemRows(t *testing.T) {
 
 // A list's row is picked by a click, but not by one on its button.
 func TestListItem(t *testing.T) {
-	s := newScreen("Controls")
+	s := newScreen("Lists")
 	s.click(t, "dark-theme")
 	if s.g.picked["branch"] != 1 {
 		t.Fatal("the row was not picked")
@@ -531,7 +531,7 @@ func TestCopyCode(t *testing.T) {
 // A color button opens its picker, which stays open while one picks in it,
 // keeps Tab in it, and closes with Esc. A basic one closes with a pick.
 func TestColorButton(t *testing.T) {
-	s := newScreen("Controls")
+	s := newScreen("Colors")
 	s.g.parts.color = rime.ColorPicker{Basic: true} // the one in the page has the same names
 	open := func() bool { return s.g.th.MenuOpen() }
 	s.click(t, "Marker")

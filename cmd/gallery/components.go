@@ -16,7 +16,7 @@ import (
 	"github.com/vuon9/rime"
 )
 
-// parts is what the controls on the Controls page keep.
+// parts is what the controls on their pages keep.
 type parts struct {
 	ctx         rime.ContextMenu
 	tabs        rime.Tabs
@@ -115,11 +115,20 @@ func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
 	})
 }
 
-func (g *gallery) controls(gtx layout.Context) layout.Dimensions {
-	rows := g.rows()
-	return g.pane(gtx, "Controls", func(gtx layout.Context) layout.Dimensions {
-		return g.scrolled(gtx, g.list("controls"), 780, len(rows), func(gtx layout.Context, i int) layout.Dimensions { return g.row(gtx, rows[i]) })
-	})
+// sheet is a page of one kind of control: a line for each, in all its states.
+func (g *gallery) sheet(name, icon string, rows func() []row) page {
+	return page{name: name, icon: icon, draw: func(gtx layout.Context) layout.Dimensions {
+		rows := rows()
+		return g.pane(gtx, name, func(gtx layout.Context) layout.Dimensions {
+			return g.scrolled(gtx, g.list(name), 780, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
+				in := layout.Inset{}
+				if i == 0 {
+					in.Top = 15
+				}
+				return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return g.row(gtx, rows[i]) })
+			})
+		})
+	}}
 }
 
 func (g *gallery) iconPage(gtx layout.Context) layout.Dimensions {
@@ -139,19 +148,6 @@ func (g *gallery) iconPage(gtx layout.Context) layout.Dimensions {
 	}))
 }
 
-func (g *gallery) rows() []row {
-	rows := []row{{name: "Text"}, g.text(), {name: "Buttons"}}
-	rows = append(rows, g.buttons()...)
-	rows = append(rows, row{name: "Choices"})
-	rows = append(rows, g.choices()...)
-	rows = append(rows, row{name: "Fields"})
-	rows = append(rows, g.fields()...)
-	rows = append(rows, row{name: "Menus"})
-	rows = append(rows, g.menuRows()...)
-	rows = append(rows, row{name: "Lists and panes"})
-	return append(rows, g.panes()...)
-}
-
 // corners picks how round the gallery is.
 func (g *gallery) corners(gtx layout.Context) layout.Dimensions {
 	return g.th.CornerTiles(gtx, g.choice(gtx, "corner", &g.look.corner, rime.CornerNames), g.look.corner)
@@ -165,6 +161,18 @@ func (g *gallery) fields() []row {
 			return th.Field(gtx, f)
 		}
 	}
+	return []row{
+		{name: "Field", states: []layout.Widget{field(&p.field), field(&p.bad)}, line: layout.Baseline},
+		{name: "Field, Lines", states: []layout.Widget{field(&p.many)}},
+		{name: "Field, Mono", states: []layout.Widget{field(&p.mono)}},
+		{name: "Field, MaxLines", states: []layout.Widget{field(&p.grow)}},
+		{name: "Field, Small", states: []layout.Widget{field(&p.small)}},
+		{name: "Field, disabled", states: []layout.Widget{off(field(&p.off))}},
+	}
+}
+
+func (g *gallery) dates() []row {
+	th, p := g.th, &g.parts
 	day := func(p *rime.DatePicker) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.DatePicker(gtx, p)
@@ -178,23 +186,6 @@ func (g *gallery) fields() []row {
 		}
 	}
 	return []row{
-		{name: "Field", states: []layout.Widget{field(&p.field), field(&p.bad)}, line: layout.Baseline},
-		{name: "Field, Lines", states: []layout.Widget{field(&p.many)}},
-		{name: "Field, Mono", states: []layout.Widget{field(&p.mono)}},
-		{name: "Field, MaxLines", states: []layout.Widget{field(&p.grow)}},
-		{name: "Field, Small", states: []layout.Widget{field(&p.small)}},
-		{name: "Field, disabled", states: []layout.Widget{off(field(&p.off))}},
-		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
-			if g.btn("step less").Clicked(gtx) {
-				p.steps--
-			}
-			if g.btn("step more").Clicked(gtx) {
-				p.steps++
-			}
-			return th.Stepper(gtx, g.btn("step less"), g.btn("step more"), fmt.Sprint(p.steps), "steps")
-		}, off(func(gtx layout.Context) layout.Dimensions {
-			return th.Stepper(gtx, g.btn("no less"), g.btn("no more"), "3", "steps")
-		})}},
 		{name: "TimePicker", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions {
 				d, _ := th.TimePicker(gtx, &p.clock)
@@ -207,6 +198,12 @@ func (g *gallery) fields() []row {
 		}},
 		{name: "DatePicker", states: []layout.Widget{day(&p.days[0]), day(&p.days[1])}},
 		{name: "DateRange", states: []layout.Widget{span(&p.ranges[0]), span(&p.ranges[1])}},
+	}
+}
+
+func (g *gallery) colors() []row {
+	th, p := g.th, &g.parts
+	return []row{
 		{name: "ColorButton", states: []layout.Widget{
 			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.accent) },
 			func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, &p.marker) },
@@ -218,14 +215,22 @@ func (g *gallery) fields() []row {
 	}
 }
 
-func (g *gallery) text() row {
+func (g *gallery) text() []row {
 	th := g.th
-	return row{name: "Text, Strong", states: []layout.Widget{
-		th.Text(rime.Caption, th.Fg1, "Caption").Layout, th.Text(rime.Body, th.Fg1, "Body").Layout,
-		th.Text(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Strong(rime.Title, th.Fg1, "Title").Layout,
-		th.Text(rime.Body, th.Fg2, "Fg2").Layout, th.Text(rime.Body, th.Fg3, "Fg3").Layout,
-		th.Text(rime.Body, th.Disabled, "Disabled").Layout, th.Text(rime.Body, th.BrandFg, "BrandFg").Layout,
-	}}
+	return []row{
+		{name: "Text", states: []layout.Widget{
+			th.Text(rime.Caption, th.Fg1, "Caption").Layout, th.Text(rime.Body, th.Fg1, "Body").Layout,
+			th.Text(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Text(rime.Title, th.Fg1, "Title").Layout,
+		}},
+		{name: "Strong", states: []layout.Widget{
+			th.Strong(rime.Caption, th.Fg1, "Caption").Layout, th.Strong(rime.Body, th.Fg1, "Body").Layout,
+			th.Strong(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Strong(rime.Title, th.Fg1, "Title").Layout,
+		}},
+		{name: "Colors", states: []layout.Widget{
+			th.Text(rime.Body, th.Fg1, "Fg1").Layout, th.Text(rime.Body, th.Fg2, "Fg2").Layout, th.Text(rime.Body, th.Fg3, "Fg3").Layout,
+			th.Text(rime.Body, th.Disabled, "Disabled").Layout, th.Text(rime.Body, th.BrandFg, "BrandFg").Layout,
+		}},
+	}
 }
 
 func (g *gallery) buttons() []row {
@@ -272,14 +277,6 @@ func (g *gallery) buttons() []row {
 
 func (g *gallery) choices() []row {
 	th := g.th
-	pick := func(group string, labels []string, draw func(gtx layout.Context, bs []*widget.Clickable, picked int) layout.Dimensions) layout.Widget {
-		return func(gtx layout.Context) layout.Dimensions {
-			p := g.picked[group]
-			bs := g.choice(gtx, group, &p, labels)
-			g.picked[group] = p
-			return draw(gtx, bs, p)
-		}
-	}
 	check := func(key, label string) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			if g.btn(key).Clicked(gtx) {
@@ -296,16 +293,26 @@ func (g *gallery) choices() []row {
 			return th.Radio(gtx, g.btn("radio"+label), g.parts.radio == i, label)
 		}
 	}
+	return []row{
+		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
+		{name: "Radio", states: []layout.Widget{radio(0, "One"), radio(1, "Two"), off(radio(2, "Disabled"))}},
+		{name: "Switch", states: []layout.Widget{g.flip("switch off"), g.flip("switch on"), off(g.flip("no switch off")), off(g.flip("no switch on"))}},
+	}
+}
+
+func (g *gallery) views() []row {
+	th := g.th
+	pick := func(group string, labels []string, draw func(gtx layout.Context, bs []*widget.Clickable, picked int) layout.Dimensions) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			p := g.picked[group]
+			bs := g.choice(gtx, group, &p, labels)
+			g.picked[group] = p
+			return draw(gtx, bs, p)
+		}
+	}
 	views := []string{"List", "Board", "Timeline"}
 	return []row{
-		{name: "Switch", states: []layout.Widget{g.flip("switch off"), g.flip("switch on"), off(g.flip("no switch off")), off(g.flip("no switch on"))}},
-		{name: "Slider", states: []layout.Widget{
-			func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &g.parts.slider, 200) },
-			func(gtx layout.Context) layout.Dimensions {
-				return th.Text(rime.Body, th.Fg2, fmt.Sprintf("%.0f%%", g.parts.slider.Value*100)).Layout(gtx)
-			},
-			off(func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &widget.Float{Value: .4}, 200) }),
-		}},
+		{name: "TabRow", states: []layout.Widget{wide(480, g.tabRow)}},
 		{name: "Segmented", states: []layout.Widget{pick("seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.Segmented(gtx, bs, views, views, p)
 		}), off(pick("no seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
@@ -318,9 +325,30 @@ func (g *gallery) choices() []row {
 		{name: "Chips", states: []layout.Widget{pick("chips", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.Chips(gtx, bs, views, p, []bool{false, false, true})
 		})}},
-		{name: "CornerTiles", states: []layout.Widget{g.corners}},
-		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
-		{name: "Radio", states: []layout.Widget{radio(0, "One"), radio(1, "Two"), off(radio(2, "Disabled"))}},
+	}
+}
+
+func (g *gallery) values() []row {
+	th, p := g.th, &g.parts
+	return []row{
+		{name: "Slider", states: []layout.Widget{
+			func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &p.slider, 200) },
+			func(gtx layout.Context) layout.Dimensions {
+				return th.Text(rime.Body, th.Fg2, fmt.Sprintf("%.0f%%", p.slider.Value*100)).Layout(gtx)
+			},
+			off(func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, &widget.Float{Value: .4}, 200) }),
+		}},
+		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			if g.btn("step less").Clicked(gtx) {
+				p.steps--
+			}
+			if g.btn("step more").Clicked(gtx) {
+				p.steps++
+			}
+			return th.Stepper(gtx, g.btn("step less"), g.btn("step more"), fmt.Sprint(p.steps), "steps")
+		}, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Stepper(gtx, g.btn("no less"), g.btn("no more"), "3", "steps")
+		})}},
 	}
 }
 
@@ -398,16 +426,31 @@ func (g *gallery) listItems(gtx layout.Context) layout.Dimensions {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 }
 
-func (g *gallery) panes() []row {
-	th := g.th
-	wide := func(w unit.Dp, draw layout.Widget) layout.Widget {
-		return func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(w))
-			return draw(gtx)
-		}
+// wide is draw in no more than w.
+func wide(w unit.Dp, draw layout.Widget) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(w))
+		return draw(gtx)
 	}
+}
+
+func (g *gallery) cards() []row {
+	th := g.th
 	return []row{
-		{name: "TabRow", states: []layout.Widget{wide(480, g.tabRow)}},
+		{name: "Card", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			return th.Card(gtx, th.Text(rime.Body, th.Fg1, "A raised surface").Layout)
+		}}},
+		{name: "Float", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			return th.Float(gtx, rime.Clear, layout.UniformInset(12), th.Text(rime.Body, th.Fg1, "Frosted glass").Layout)
+		}}},
+		{name: "Divider", states: []layout.Widget{wide(300, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) })}},
+		{name: "CornerTiles", states: []layout.Widget{g.corners}},
+	}
+}
+
+func (g *gallery) sideRows() []row {
+	th := g.th
+	return []row{
 		{name: "NavItem", states: []layout.Widget{wide(240, func(gtx layout.Context) layout.Dimensions {
 			names, icons := []string{"Sessions", "Activity", "Settings"}, []string{"chat", "pulse", "settings"}
 			p := g.picked["nav"]
@@ -420,11 +463,6 @@ func (g *gallery) panes() []row {
 				})
 			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-		})}},
-		{name: "ListItem", states: []layout.Widget{wide(340, g.listItems)}},
-		{name: "Tree", states: []layout.Widget{wide(340, func(gtx layout.Context) layout.Dimensions {
-			d, _ := th.Tree(gtx, &g.parts.tree)
-			return d
 		})}},
 		{name: "Section", states: []layout.Widget{wide(300, func(gtx layout.Context) layout.Dimensions {
 			if g.btn("section").Clicked(gtx) {
@@ -444,6 +482,17 @@ func (g *gallery) panes() []row {
 		{name: "Section, disabled", states: []layout.Widget{wide(300, off(func(gtx layout.Context) layout.Dimensions {
 			return th.Section(gtx, g.btn("no section"), "Details", true)
 		}))}},
+	}
+}
+
+func (g *gallery) listRows() []row {
+	th := g.th
+	return []row{
+		{name: "ListItem", states: []layout.Widget{wide(340, g.listItems)}},
+		{name: "Tree", states: []layout.Widget{wide(340, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.Tree(gtx, &g.parts.tree)
+			return d
+		})}},
 		{name: "Group, disabled", states: []layout.Widget{wide(400, off(func(gtx layout.Context) layout.Dimensions {
 			return th.Group(gtx, "Backups",
 				th.Setting("Back up each night", "Pick a folder first", g.flip("no backup")),
@@ -452,13 +501,6 @@ func (g *gallery) panes() []row {
 		{name: "Confirm", states: []layout.Widget{wide(480, func(gtx layout.Context) layout.Dimensions {
 			return th.Confirm(gtx, "Remove this session?", "Remove", g.btn("yes"), g.btn("no"))
 		})}},
-		{name: "Card", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
-			return th.Card(gtx, th.Text(rime.Body, th.Fg1, "A raised surface").Layout)
-		}}},
-		{name: "Float", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
-			return th.Float(gtx, rime.Clear, layout.UniformInset(12), th.Text(rime.Body, th.Fg1, "Frosted glass").Layout)
-		}}},
-		{name: "Divider", states: []layout.Widget{wide(300, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) })}},
 	}
 }
 

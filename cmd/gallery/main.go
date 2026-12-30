@@ -87,6 +87,7 @@ var hues = []struct {
 type page struct {
 	name, icon string
 	draw       func(gtx layout.Context) layout.Dimensions
+	group      string // the title over it in the column, when it starts a group
 }
 
 type gallery struct {
@@ -94,6 +95,7 @@ type gallery struct {
 	th     *rime.Theme
 	look   look
 	page   int
+	opened bool // not by a click in the side column, which may have to scroll to it
 
 	btns       map[string]*widget.Clickable
 	lists      map[string]*rime.Scroll
@@ -238,6 +240,7 @@ func (g *gallery) flip(key string) layout.Widget {
 // open goes to the page of that name.
 func (g *gallery) open(name string) {
 	g.page = slices.IndexFunc(g.pages(), func(p page) bool { return p.name == name })
+	g.opened = true
 }
 
 // ask opens the dialog; then runs when its action is taken.
@@ -250,11 +253,27 @@ func (g *gallery) askWith(d rime.Dialog, body layout.Widget, then, other func())
 }
 
 func (g *gallery) pages() []page {
-	return []page{
-		{"Controls", "wrench", g.controls}, {"Feedback", "alert", g.feedbackPage}, {"Charts", "data_bar_vertical", g.chartPage}, {"Icons", "sparkle", g.iconPage},
-		{"Agent chat", "chat", g.agentPage}, {"Form", "document_edit", g.formPage},
-		{"Table", "task_list_ltr", g.runsPage}, {"Code", "document_text", g.codePage}, {"Command palette", "search", g.palettePage}, {"Settings", "settings", g.settingsPage},
+	var all []page
+	group := func(title string, ps ...page) {
+		ps[0].group = title
+		all = append(all, ps...)
 	}
+	// The groups and names of the docs, where a page of the docs has them.
+	group("Controls",
+		g.sheet("Buttons", "play", g.buttons), g.sheet("Text fields", "rename", g.fields), g.sheet("Choices", "checkbox_checked", g.choices),
+		g.sheet("Tabs", "window_console", g.views), g.sheet("Sliders", "filter", g.values), g.sheet("Dates and times", "calendar_ltr", g.dates),
+		g.sheet("Colors", "image", g.colors), g.sheet("Menus", "more_horizontal", g.menuRows))
+	group("Layout",
+		g.sheet("Cards", "notebook", g.cards), g.sheet("Side column", "panel_left_contract", g.sideRows), g.sheet("Lists", "list", g.listRows),
+		page{name: "Charts", icon: "data_bar_vertical", draw: g.chartPage})
+	group("Feedback and content",
+		page{name: "Feedback", icon: "alert", draw: g.feedbackPage}, g.sheet("Text", "wrap_text", g.text),
+		page{name: "Icons", icon: "sparkle", draw: g.iconPage})
+	group("Put together",
+		page{name: "Agent chat", icon: "chat", draw: g.agentPage}, page{name: "Form", icon: "document_edit", draw: g.formPage},
+		page{name: "Table", icon: "task_list_ltr", draw: g.runsPage}, page{name: "Code", icon: "document_text", draw: g.codePage},
+		page{name: "Command palette", icon: "search", draw: g.palettePage}, page{name: "Settings", icon: "settings", draw: g.settingsPage})
+	return all
 }
 
 func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
@@ -308,33 +327,44 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 // side is the column with the pages, the parts first and then what they make.
 func (g *gallery) side(gtx layout.Context, pages []page, nav, theme []*widget.Clickable) layout.Dimensions {
 	th := g.th
-	head := func(s string) layout.FlexChild {
-		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 16, Bottom: 6, Left: 12}.Layout(gtx, th.Line(rime.Caption, th.Fg3, s).Layout)
-		})
+	const pad = 12
+	inset := func(in layout.Inset, w layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx layout.Context) layout.Dimensions { return in.Layout(gtx, w) })
 	}
-	kids := []layout.FlexChild{
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 8, Left: 12}.Layout(gtx, th.Strong(rime.Subtitle, th.Fg1, "rime").Layout)
-		}),
-		head("Parts"),
-	}
-	for i, p := range pages {
-		if p.name == "Agent chat" {
-			kids = append(kids, head("Put together"))
+	list := g.list("pages")
+	if p := list.Position; g.opened && p.Count > 0 {
+		g.opened = false
+		if g.page < p.First || g.page >= p.First+p.Count-1 {
+			list.ScrollTo(max(g.page-1, 0))
 		}
-		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.NavItem(gtx, nav[i], p.icon, p.name, "", false, i == g.page)
-		}))
+		gtx.Execute(op.InvalidateCmd{})
 	}
-	kids = append(kids, layout.Flexed(1, layout.Spacer{}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		inset(layout.Inset{Top: 18, Bottom: 4, Left: 22}, func(gtx layout.Context) layout.Dimensions { // the logo is over the icons, and the name over theirs
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return logo(gtx, 22) }),
+				layout.Rigid(layout.Spacer{Width: 9}.Layout),
+				layout.Rigid(th.Strong(rime.Subtitle, th.Fg1, "rime").Layout))
+		}),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return th.Scroll(gtx, list, len(pages), func(gtx layout.Context, i int) layout.Dimensions {
+				p := pages[i]
+				return layout.Inset{Left: pad, Right: pad}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					row := layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.NavItem(gtx, nav[i], p.icon, p.name, "", false, i == g.page)
+					})
+					if p.group == "" {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, row)
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						inset(layout.Inset{Top: 12, Bottom: 6, Left: 12}, th.Line(rime.Caption, th.Fg3, p.group).Layout), row)
+				})
+			})
+		}),
+		inset(layout.UniformInset(pad), func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return th.SegmentedFill(gtx, theme, themes, nil, g.look.dark)
 		}))
-	return layout.UniformInset(12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-	})
 }
 
 // pane is a pane of glass with a title bar over what fills it.
