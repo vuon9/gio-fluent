@@ -121,7 +121,7 @@ func views(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:values
 var volume = widget.Float{Value: 0.4}
-var budget = rime.StepSlider{Value: 60, Max: 200, Step: 5}
+var budget = rime.StepSlider{Value: 60, Max: 200, Step: 5, Marks: []float64{0, 100, 200}}
 var price = rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5}
 var less, plus widget.Clickable
 var copies = 2

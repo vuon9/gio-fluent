@@ -17,12 +17,14 @@ import (
 type people struct {
 	sizes, team  []*rime.Avatar
 	late, broken rime.Avatar
+	quick        rime.Avatar // its picture comes before the initials show
 	agent        rime.Avatar
 	asked        time.Time // when the late picture was asked for
+	quickAt      time.Time // when the quick one comes
 }
 
 func newPeople() people {
-	p := people{late: rime.Avatar{Name: "Nora Berg"}, broken: rime.Avatar{Name: "Đặng Thị Hà"}, agent: rime.Avatar{Name: "Agent", Icon: "bot"}}
+	p := people{quick: rime.Avatar{Name: "Nora Berg"}, late: rime.Avatar{Name: "Nora Berg"}, broken: rime.Avatar{Name: "Đặng Thị Hà"}, agent: rime.Avatar{Name: "Agent", Icon: "bot"}}
 	for range 3 {
 		p.sizes = append(p.sizes, &rime.Avatar{Name: "Linh Tran", Picture: hills(2)})
 	}
@@ -82,9 +84,24 @@ func (g *gallery) avatarRows() []row {
 		return th.SmallButton(gtx, g.btn("load picture"), rime.Standard, "Load its picture")
 	}
 	stack := func(gtx layout.Context) layout.Dimensions { return th.AvatarStack(gtx, p.team, 36, 5) }
+	quick := func(gtx layout.Context) layout.Dimensions {
+		if g.btn("load fast").Clicked(gtx) {
+			p.quick, p.quickAt = rime.Avatar{Name: "Nora Berg", Wait: 600 * time.Millisecond}, gtx.Now.Add(400*time.Millisecond)
+		}
+		if !p.quickAt.IsZero() && gtx.Now.Before(p.quickAt) {
+			gtx.Execute(op.InvalidateCmd{At: p.quickAt})
+		} else if p.quick.Picture == nil {
+			p.quick.Picture = hills(5)
+		}
+		return th.Avatar(gtx, &p.quick, 40)
+	}
+	loadFast := func(gtx layout.Context) layout.Dimensions {
+		return th.SmallButton(gtx, g.btn("load fast"), rime.Standard, "Load it fast")
+	}
 	return []row{
 		{name: "Avatar", states: []layout.Widget{one(p.sizes[0], 24), one(p.sizes[1], 40), one(p.sizes[2], 64)}},
 		{name: "Without a picture", under: true, states: []layout.Widget{late, load, one(&p.broken, 40), one(&p.agent, 40)}},
+		{name: "No initials first", under: true, states: []layout.Widget{quick, loadFast}},
 		{name: "AvatarStack", states: []layout.Widget{stack}},
 	}
 }

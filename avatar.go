@@ -27,13 +27,15 @@ import (
 // the name, in a color that goes with the name.
 type Avatar struct {
 	Name    string
-	Picture image.Image // nil while there is none. The middle of it shows. It is made smaller when it first shows, so do not give a whole photo
-	Icon    string      // in place of the initials, such as "bot" for an agent
+	Picture image.Image   // nil while there is none. The middle of it shows. It is made smaller when it first shows, so do not give a whole photo
+	Icon    string        // in place of the initials, such as "bot" for an agent
+	Wait    time.Duration // how long it is empty before the initials show, for a picture that loads fast
 
-	img paint.ImageOp // Picture, as large as it is drawn
-	of  image.Image
-	px  int
-	at  time.Time // when the picture came
+	img   paint.ImageOp // Picture, as large as it is drawn
+	of    image.Image
+	px    int
+	at    time.Time // when the picture came
+	first time.Time // when it was first drawn
 }
 
 // Avatar lays out a, size wide and high.
@@ -109,6 +111,9 @@ type avatarLetters struct {
 // avatarFace fills a circle px wide.
 func (th *Theme) avatarFace(gtx layout.Context, a *Avatar, px int, letters avatarLetters) {
 	semantic.LabelOp(a.Name).Add(gtx.Ops)
+	if a.first.IsZero() {
+		a.first = gtx.Now
+	}
 	if a.Picture != a.of || a.px != px {
 		if a.of == nil {
 			a.at = gtx.Now
@@ -118,13 +123,17 @@ func (th *Theme) avatarFace(gtx layout.Context, a *Avatar, px int, letters avata
 			a.img = paint.NewImageOp(square(a.of, px))
 		}
 	}
-	in := float32(0) // how far the picture is there
+	in, came := float32(0), gtx.Now // how far the picture is there
 	if a.of != nil {
+		came = a.at
 		if in = min(float32(gtx.Now.Sub(a.at))/float32(appearFor), 1); in < 1 {
 			gtx.Execute(op.InvalidateCmd{})
 		}
 	}
-	if in < 1 {
+	if wait := a.first.Add(a.Wait); in < 1 && came.Before(wait) {
+		paint.Fill(gtx.Ops, th.Pressed)
+		gtx.Execute(op.InvalidateCmd{At: wait})
+	} else if in < 1 {
 		bg, fg := th.nameColors(a.Name)
 		paint.Fill(gtx.Ops, bg)
 		if a.Icon != "" {
