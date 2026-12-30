@@ -48,6 +48,7 @@ var groups = []group{
 		{id: "menu", title: "Menus", names: "Menu MenuItem Theme.Menu Theme.IconMenu ContextMenu Theme.Context Theme.BarMenu Theme.BarItem", size: image.Pt(640, 230), draw: menu},
 		{id: "menubar", title: "Menu bars", names: "Menubar MenubarMenu Theme.Menubar", size: image.Pt(640, 124), draw: appMenus},
 		{id: "popover", title: "Popovers", names: "Popover PopoverSide Theme.Popover", size: image.Pt(640, 246), draw: popover, hover: image.Pt(70, 46), click: true},
+		{id: "navigation", title: "Navigation menus", names: "Toolbar Popover Item Theme.ListItem", size: image.Pt(640, 246), draw: navigation, hover: image.Pt(150, 46), click: true},
 		{id: "palette", title: "Command palette", names: "Palette", size: image.Pt(640, 400), draw: palette, window: true},
 	}},
 	{"layout", "Layout", []example{

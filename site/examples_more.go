@@ -701,3 +701,33 @@ func appMenus(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:navigation
+var siteBar rime.Toolbar                           // it is made of other parts: a toolbar with a popover for each group
+var guides = rime.Popover{Hover: true, Width: 300} // from one that is open, the pointer goes on to the next
+var overview, firstWindow, lookOfIt widget.Clickable
+
+func navigation(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if firstWindow.Clicked(gtx) {
+		guides.Open = false // and show that page
+	}
+	return th.Toolbar(gtx, &siteBar,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &overview, rime.Subtle, "", "Overview")
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Popover(gtx, &guides, func(gtx layout.Context) layout.Dimensions {
+				return th.Button(gtx, &guides.Button, rime.Subtle, "chevron_down", "Learn")
+			}, func(gtx layout.Context) layout.Dimensions {
+				return column(gtx, 0,
+					func(gtx layout.Context) layout.Dimensions {
+						return th.ListItem(gtx, rime.Item{Icon: "notebook", Name: "First window", About: "What every app starts with", Click: &firstWindow}, true)
+					},
+					func(gtx layout.Context) layout.Dimensions {
+						return th.ListItem(gtx, rime.Item{Icon: "settings", Name: "Colors and glass", About: "Make it look like your app", Click: &lookOfIt}, false)
+					})
+			})
+		})
+}
+
+//doc:end

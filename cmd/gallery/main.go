@@ -113,28 +113,29 @@ type gallery struct {
 	charts     []*rime.Chart
 	filters    [2]int // what is picked over the first two charts
 
-	parts    parts
-	pops     runFilters
-	lookup   lookup
-	boxes    boxes
-	areas    areas
-	menubar  menubar
-	drawers  drawers
-	codes    codes
-	people   people
-	bars     bars
-	work     work
-	upload   upload
-	alerts   []*rime.Alert
-	links    []*link
-	link     string // the open one
-	agent    agent
-	form     form
-	runs     runs
-	files    []*rime.Code
-	file     int
-	opacity  widget.Float
-	textSize int
+	parts      parts
+	pops       runFilters
+	lookup     lookup
+	boxes      boxes
+	areas      areas
+	navigation navigation
+	menubar    menubar
+	drawers    drawers
+	codes      codes
+	people     people
+	bars       bars
+	work       work
+	upload     upload
+	alerts     []*rime.Alert
+	links      []*link
+	link       string // the open one
+	agent      agent
+	form       form
+	runs       runs
+	files      []*rime.Code
+	file       int
+	opacity    widget.Float
+	textSize   int
 }
 
 func newGallery() *gallery {
@@ -151,6 +152,7 @@ func newGallery() *gallery {
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
 		areas:      newAreas(),
+		navigation: newNavigation(),
 		menubar:    menubar{side: true},
 		drawers:    newDrawers(),
 		codes:      newCodes(),
