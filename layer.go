@@ -77,6 +77,9 @@ type barIn struct {
 	upright bool // it goes from the top down
 	wide    int  // its buttons with a text, when it is upright
 	most    int  // what the widest of them needs
+	texts   bool // it counts in lacks how much wider all of its texts would make it
+	lacks   int
+	icons   bool // what has an icon and a text shows only its icon
 	offToo  bool // its keys go to what is disabled too, with source
 	source  input.Source
 }

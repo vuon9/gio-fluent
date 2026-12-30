@@ -3,6 +3,7 @@ package rime
 import (
 	"image"
 	"testing"
+	"time"
 
 	"gioui.org/io/event"
 	"gioui.org/io/input"
@@ -313,5 +314,103 @@ func TestToolbarPopover(t *testing.T) {
 	}
 	if radios[0].SkipTab || !radios[1].SkipTab {
 		t.Error("the arrow keys in the popover are not its own")
+	}
+}
+
+// A Toolbar with Icons shows all of its texts, or with too little room for them only
+// the icons of what has one. The names, the clicks and the keys stay.
+func TestToolbarIcons(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	bar, menu := Toolbar{Icons: true}, Menu{}
+	var add, bold, plain widget.Clickable
+	label, wide, clicks := "New file", 800, 0
+	var got []image.Point
+	var d layout.Dimensions
+	part := func(w layout.Widget) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			d := w(gtx)
+			got = append(got, d.Size)
+			return d
+		}
+	}
+	s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+		if add.Clicked(gtx) {
+			clicks++
+		}
+		gtx.Constraints.Max.X = wide
+		d = th.Toolbar(gtx, &bar,
+			func(gtx layout.Context) layout.Dimensions {
+				got = nil // of the last time it is laid out
+				return part(func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, &add, Subtle, "add", label) })(gtx)
+			},
+			part(func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, &bold, "pin", "Pinned", true) }), nil,
+			part(func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.Menu(gtx, &menu, "filter", "Filter", []MenuItem{{Label: "All"}}, false)
+				return d
+			}),
+			part(func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, &plain, Subtle, "", "Done") }))
+		return d
+	}}
+	at := func(w int) []image.Point {
+		wide = w
+		s.frame()
+		return got
+	}
+	full := at(800)
+	all := d.Size.X // what it needs with its texts
+	is := func(what string, small bool) {
+		t.Helper()
+		for i, size := range got {
+			icon := size.X < full[i].X
+			if want := small && i < 3; icon != want {
+				t.Errorf("%s: part %d is %v, and with its text %v", what, i, size, full[i])
+			}
+		}
+		names := map[string]bool{}
+		for _, n := range s.r.AppendSemantics(nil) {
+			names[n.Desc.Label] = true
+		}
+		for _, name := range []string{label, "Pinned", "Filter", "Done"} {
+			if !names[name] {
+				t.Errorf("%s: nothing is called %q", what, name)
+			}
+		}
+	}
+	is("a lot of room", false)
+	at(all)
+	is("just enough room", false)
+	at(all - 1)
+	is("too little by one", true)
+	if got[0] != image.Pt(int(ControlHeight), int(ControlHeight)) {
+		t.Errorf("a button with only its icon is %v", got[0])
+	}
+	for range 5 { // it stays so
+		s.frame()
+		is("some frames later", true)
+	}
+	s.click(t, label)
+	if clicks != 1 {
+		t.Errorf("%d clicks on the icon, want 1", clicks)
+	}
+	s.r.Source().Execute(key.FocusCmd{Tag: &add})
+	s.frame()
+	at(all)
+	is("enough again", false)
+	if !s.r.Source().Focused(&add) {
+		t.Error("the button lost the keys")
+	}
+	at(all - 1)
+	label = "New" // with the same room
+	s.frame()
+	full[0] = image.Pt(1e6, 0) // it is narrower than it was
+	for i, size := range got[1:] {
+		if size != full[i+1] {
+			t.Errorf("a shorter text: part %d is %v, want %v", i+1, size, full[i+1])
+		}
+	}
+	bar.Icons, label = false, "New file"
+	at(all - 40)
+	if got[0] != at(800)[0] {
+		t.Errorf("without Icons the first button is %v", got[0])
 	}
 }

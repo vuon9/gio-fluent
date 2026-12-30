@@ -21,7 +21,7 @@ type bars struct {
 func newBars() bars {
 	return bars{
 		across:  rime.Toolbar{Title: "Files", OffToo: true},
-		named:   rime.Toolbar{Title: "Project"},
+		named:   rime.Toolbar{Title: "Project", Icons: true},
 		slim:    rime.Toolbar{Title: "Notes"},
 		right:   rime.Toolbar{Title: "Note"},
 		side:    rime.Toolbar{Title: "Note", Upright: true},
