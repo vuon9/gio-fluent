@@ -25,6 +25,12 @@ type parts struct {
 	budget      rime.StepSlider
 	degrees     rime.StepSlider
 	speed       rime.StepSlider
+	price       rime.RangeSlider
+	hours       rime.RangeSlider
+	marks       rime.RangeSlider
+	least       rime.RangeSlider
+	level       rime.StepSlider
+	band        rime.RangeSlider
 	field, bad  rime.Field
 	off         rime.Field
 	many, mono  rime.Field
@@ -51,6 +57,9 @@ var swatches = []color.NRGBA{
 func newParts() parts {
 	p := parts{names: []string{"Files", "Changes", "Preview", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
 		budget: rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
+		price: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5}, hours: rime.RangeSlider{Values: []float64{9, 17}, Max: 24, Gap: 4},
+		least: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5, Fixed: []bool{true}},
+		marks: rime.RangeSlider{Values: []float64{20, 50, 80}, Gap: 5}, level: rime.StepSlider{Value: 35, Upright: true}, band: rime.RangeSlider{Values: []float64{30, 70}, Upright: true},
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:  rime.Field{Hint: "A few lines", Lines: 2},
 		mono:  rime.Field{Lines: 3, Mono: true},
@@ -416,6 +425,18 @@ func (g *gallery) values() []row {
 			return d
 		}
 	}
+	ranged := func(s *rime.RangeSlider, long unit.Dp, format string) []layout.Widget {
+		return []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.RangeSlider(gtx, s, long)
+			return d
+		}, func(gtx layout.Context) layout.Dimensions {
+			vs := make([]any, len(s.Values))
+			for i, v := range s.Values {
+				vs[i] = v
+			}
+			return th.Text(rime.Body, th.Fg2, fmt.Sprintf(format, vs...)).Layout(gtx)
+		}}
+	}
 	says := func(format string, s *rime.StepSlider) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			return th.Text(rime.Body, th.Fg2, fmt.Sprintf(format, s.Value)).Layout(gtx)
@@ -433,6 +454,16 @@ func (g *gallery) values() []row {
 		{name: "From below zero", under: true, states: []layout.Widget{steps(&p.degrees), says("%g °C", &p.degrees)}},
 		{name: "Few steps", under: true, states: []layout.Widget{steps(&p.speed), says("%gx", &p.speed)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(steps(&rime.StepSlider{Value: 40}))}},
+		{name: "Upright", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.StepSlider(gtx, &p.level, 120)
+			return d
+		}, says("%g%%", &p.level)}},
+		{name: "RangeSlider", states: ranged(&p.price, 200, "$%g to $%g")},
+		{name: "4 or more apart", under: true, states: ranged(&p.hours, 200, "%g:00 to %g:00")},
+		{name: "One end is fixed", under: true, states: ranged(&p.least, 200, "$%g to $%g")},
+		{name: "Three knobs", under: true, states: ranged(&p.marks, 200, "%g, %g, %g")},
+		{name: "Disabled", under: true, states: []layout.Widget{off(ranged(&rime.RangeSlider{Values: []float64{20, 60}}, 200, "")[0])}},
+		{name: "Upright", under: true, states: ranged(&p.band, 120, "%g to %g")},
 		{name: "Stepper", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			if g.btn("step less").Clicked(gtx) {
 				p.steps--
