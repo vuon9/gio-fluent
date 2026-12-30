@@ -297,5 +297,7 @@ const (
 	paletteWide  unit.Dp = 560
 	paletteHigh  unit.Dp = 478
 	toastWide    unit.Dp = 380
+	findWide     unit.Dp = 380 // the bar of a Find
+	findRoom     unit.Dp = 60  // around what it scrolls to
 	searchWide   unit.Dp = 200 // a Search that is open
 )

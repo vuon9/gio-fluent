@@ -55,6 +55,7 @@ func (th *Theme) ScrollArea(gtx layout.Context, s *ScrollArea, w layout.Widget) 
 		in.Constraints.Min.X = gtx.Constraints.Min.X
 	}
 	m := op.Record(gtx.Ops)
+	defer th.scrollsIn(s)()
 	d := w(in)
 	call := m.Stop()
 	s.full, s.view = d.Size, gtx.Constraints.Constrain(d.Size)
@@ -101,6 +102,13 @@ func (s *ScrollArea) showBars(gtx layout.Context, th *Theme) {
 	for axis := range s.bars {
 		s.bars[axis].layout(gtx, th, s, layout.Axis(axis))
 	}
+}
+
+func (s *ScrollArea) show(gtx layout.Context, r image.Rectangle) image.Point {
+	was := s.At
+	s.left = [2]gesture.Glide{}
+	s.At = clampTo(s.At.Add(into(gtx, r, gtx.Source.Bounds(s))), s.more())
+	return s.At.Sub(was)
 }
 
 // more is how far it can scroll.

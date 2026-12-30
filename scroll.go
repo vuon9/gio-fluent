@@ -243,6 +243,7 @@ func (th *Theme) Scroll(gtx layout.Context, s *Scroll, n int, row layout.ListEle
 		s.bar.tall = append(s.bar.tall, make([]int, max(n-len(s.bar.tall), 0))...)[:n]
 	}
 	s.bar.update(gtx, &s.List, n)
+	defer th.scrollsIn(s)()
 	one := func(gtx layout.Context, i int) layout.Dimensions {
 		d := row(gtx, i)
 		if !s.Even {
@@ -257,7 +258,20 @@ func (th *Theme) Scroll(gtx layout.Context, s *Scroll, n int, row layout.ListEle
 		d = s.List.Layout(gtx, n, one)
 	}
 	s.bar.layout(gtx, th, &s.List, n, d.Size)
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, s)
 	return d
+}
+
+func (s *Scroll) show(gtx layout.Context, r image.Rectangle) image.Point {
+	by := into(gtx, r, gtx.Source.Bounds(s))
+	by.X = 0
+	if by.Y != 0 {
+		s.Stop()
+		s.Position.Offset, s.Position.BeforeEnd = s.Position.Offset+by.Y, true
+	}
+	return by
 }
 
 // pickedRow fills a picked row with c. With picked rows over or under it, they

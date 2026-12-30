@@ -38,8 +38,10 @@ func rigid(ws []layout.Widget) []layout.FlexChild {
 
 //doc:text
 var passage rime.Selectable // what is selected in a text, which Cmd-C or Ctrl-C copies
+var finder rime.Find        // Cmd-F or Ctrl-F opens it, and it finds in each Selectable
 
 func texts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	defer th.Find(gtx, &finder) // after all that is in the window
 	return column(gtx, 8,
 		th.Strong(rime.Title, th.Fg1, "Strong, in the size Title").Layout,
 		func(gtx layout.Context) layout.Dimensions {

@@ -242,6 +242,9 @@ func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 		}))
 	}
 	in := layout.Inset{Right: toastsSide(), Left: toastsSide(), Top: toastsTop()}
+	if !ts.Corner.left() { // a Find is there
+		in.Top += gtx.Metric.PxToDp(th.l.findHigh)
+	}
 	if ts.Corner.bottom() {
 		in.Top, in.Bottom = 0, toastsSide()
 		slices.Reverse(kids)

@@ -58,6 +58,11 @@ type layer struct {
 	still            bool              // it is a control there, which looks like one that only shows its value
 	drawers          []*Drawer         // those over the window in the last frame, the lowest first
 	drawn            []*Drawer         // and in this one
+	find             *Find             // the one that is open
+	finds            bool              // it was laid out in this frame
+	findHigh         int               // how much of the top it takes
+	reads            []*Selectable     // the texts of this frame, while it is open
+	within           []shower          // what is laid out scrolls in these
 	scaled           bool              // what is laid out is drawn smaller
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
@@ -122,6 +127,10 @@ func (th *Theme) End(gtx layout.Context) {
 	}
 	th.l.back, th.l.gave = nil, false
 	th.l.top, th.l.last = th.l.last, nil
+	if !th.l.finds {
+		th.l.find, th.l.findHigh = nil, 0
+	}
+	th.l.finds, th.l.reads = false, th.l.reads[:0]
 	th.l.drawers, th.l.drawn = th.l.drawn, th.l.drawers[:0]
 	if f := gtx.Source.Focus(); f != nil && f != th.l.held {
 		th.l.held = nil
