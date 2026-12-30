@@ -430,7 +430,7 @@ func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 			if t.Busy {
 				lead = func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, icon20) }
 			}
-			return th.news(gtx, lead, t.Title, t.Text, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
+			return th.news(gtx, lead, t.Title, t.Text, nil, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
 				return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
 			})
 		})

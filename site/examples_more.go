@@ -37,10 +37,15 @@ func rigid(ws []layout.Widget) []layout.FlexChild {
 //doc:end
 
 //doc:text
+var passage rime.Selectable // what is selected in a text, which Cmd-C or Ctrl-C copies
+
 func texts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 8,
 		th.Strong(rime.Title, th.Fg1, "Strong, in the size Title").Layout,
-		th.Text(rime.Body, th.Fg1, "Text, in the size Body. It goes on in the next line when there is no more room in this one, as you can see here.").Layout,
+		func(gtx layout.Context) layout.Dimensions {
+			l := th.Text(rime.Body, th.Fg1, "Text, in the size Body. It goes on in the next line when there is no more room in this one. The mouse can select it.")
+			return th.Selectable(gtx, &passage, l)
+		},
 		th.Line(rime.Body, th.Fg2, "Line, in the quieter color Fg2. It stays on one line, and what does not fit in that line is cut at the end.").Layout,
 		th.Label(rime.Body, th.BrandFg, "Label, in the accent color BrandFg").Layout,
 		th.Text(rime.Caption, th.Fg3, "Text, in the size Caption and the quietest color, Fg3").Layout)

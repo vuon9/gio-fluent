@@ -5,10 +5,12 @@ import (
 	"image"
 	"testing"
 
+	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/font/gofont"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/text"
@@ -117,5 +119,44 @@ func TestSelectableConfigurations(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Tab goes past a text with SkipTab. A press still gives it the focus, and its
+// selection goes with that.
+func TestSelectableSkipTab(t *testing.T) {
+	r := new(input.Router)
+	cache := text.NewShaper(text.NoSystemFonts(), text.WithCollection(gofont.Collection()))
+	s, b := &Selectable{SkipTab: true}, new(Clickable)
+	s.SetText("0123456789")
+	frame := func() {
+		gtx := layout.Context{Ops: new(op.Ops), Locale: english, Source: r.Source(), Constraints: layout.Constraints{Max: image.Pt(200, 200)}}
+		s.Layout(gtx, cache, font.Font{}, 10, op.CallOp{}, op.CallOp{})
+		b.Layout(gtx, func(layout.Context) layout.Dimensions { return layout.Dimensions{Size: image.Pt(10, 100)} })
+		r.Frame(gtx.Ops)
+	}
+	frame()
+	for range 3 {
+		r.MoveFocus(key.FocusForward)
+		frame()
+		if !r.Source().Focused(b) {
+			t.Fatal("Tab did not go to the button alone")
+		}
+	}
+	for _, e := range []pointer.Event{{Kind: pointer.Press, Buttons: pointer.ButtonPrimary, Position: f32.Pt(30, 5)},
+		{Kind: pointer.Move, Buttons: pointer.ButtonPrimary, Position: f32.Pt(55, 5)}, {Kind: pointer.Release, Position: f32.Pt(55, 5)}} {
+		e.Source = pointer.Mouse
+		r.Queue(e)
+		frame()
+	}
+	frame()
+	if !r.Source().Focused(s) || !s.Focused() || s.SelectedText() == "" {
+		t.Fatalf("after a drag it has the focus: %v, with %q", r.Source().Focused(s), s.SelectedText())
+	}
+	r.Source().Execute(key.FocusCmd{Tag: b})
+	frame()
+	frame()
+	if s.Focused() {
+		t.Error("it has the focus after the button got it")
 	}
 }
