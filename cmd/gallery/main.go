@@ -117,6 +117,7 @@ type gallery struct {
 	pops     runFilters
 	lookup   lookup
 	boxes    boxes
+	areas    areas
 	bars     bars
 	work     work
 	upload   upload
@@ -145,6 +146,7 @@ func newGallery() *gallery {
 		pops:       newFilters(),
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
+		areas:      newAreas(),
 		bars:       newBars(),
 		alerts:     newAlerts(),
 		charts:     newCharts(),

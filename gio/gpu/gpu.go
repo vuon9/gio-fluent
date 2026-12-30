@@ -89,6 +89,7 @@ type drawOps struct {
 
 type opacityLayer struct {
 	opacity float32
+	fade    *fade
 	parent  int
 	// depth of the opacity stack. Layers of equal depth are
 	// independent and may be packed into one atlas.
@@ -148,6 +149,8 @@ type imageOp struct {
 	// place is either a placement in the path fbos or intersection fbos,
 	// depending on clipType.
 	place placement
+	// fade is set for a layer with see-through ends (fade.go).
+	fade *fade
 	// layerOps is the number of operations this
 	// operation replaces.
 	layerOps int
@@ -881,6 +884,10 @@ func (r *renderer) drawLayers(layers []opacityLayer, ops []imageOp) {
 			},
 			layerOps: l.opEnd - l.opStart - 1,
 		}
+		if l.fade != nil {
+			l.fade.at, l.fade.size = l.place.Pos, f.size
+			ops[l.opStart].fade = l.fade
+		}
 	}
 	if fbo != -1 {
 		r.ctx.EndRenderPass()
@@ -997,8 +1004,13 @@ loop:
 			state.t = d.transStack[n-1]
 			d.transStack = d.transStack[:n-1]
 
-		case ops.TypePushOpacity:
-			opacity := ops.DecodeOpacity(encOp.Data)
+		case ops.TypePushOpacity, ops.TypePushFade:
+			opacity, ends := float32(1), (*fade)(nil)
+			if ops.OpType(encOp.Data[0]) == ops.TypePushFade {
+				ends = decodeFade(encOp.Data, state.t)
+			} else {
+				opacity = ops.DecodeOpacity(encOp.Data)
+			}
 			parent := -1
 			depth := len(d.opacityStack)
 			if depth > 0 {
@@ -1007,6 +1019,7 @@ loop:
 			lidx := len(d.layers)
 			d.layers = append(d.layers, opacityLayer{
 				opacity: opacity,
+				fade:    ends,
 				parent:  parent,
 				depth:   depth,
 				opStart: len(d.imageOps),
@@ -1265,6 +1278,12 @@ func (r *renderer) drawOps(isFBO bool, opOff, viewport image.Point, ops []imageO
 			under.material = material{material: materialColor, color: f32color.RGBA{A: 1}, opacity: 1}
 			r.drawOp(r.backdrops.erase, isFBO, opOff, viewport, under)
 			r.drawOp(r.backdrops.add, isFBO, opOff, viewport, img)
+			continue
+		}
+		if img.fade != nil {
+			for part := range img.fade.parts(img) {
+				r.drawOp(over, isFBO, opOff, viewport, part)
+			}
 			continue
 		}
 		r.drawOp(over, isFBO, opOff, viewport, img)
