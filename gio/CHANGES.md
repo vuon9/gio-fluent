@@ -26,6 +26,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | `Source.Focus`: which tag has the keys, to give them back later | `io/input/router.go` | Has a test, `TestSourceFocus` |
 | `Source.FocusBounds`: where that tag is in the window, to put a popup beside it | `io/input/router.go` | Has a test, `TestSourceFocusBounds` |
 | An `Editor` with a `Mask` does not copy or cut what it hides, such as a password | `widget/editor.go`, `command` | Has a test, `TestEditorMaskCopy` |
+| Enter in an `Editor` with `SingleLine` adds no space to the text | `widget/editor.go`, `command` | Has a test, `TestEditorEnter` |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
 
 ## To ask about first

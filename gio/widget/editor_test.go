@@ -1406,3 +1406,36 @@ func TestEditorMaskCopy(t *testing.T) {
 		}
 	}
 }
+
+// Enter is a new line in text of many lines, and nothing in text of one line.
+func TestEditorEnter(t *testing.T) {
+	for _, tc := range []struct {
+		single bool
+		key    key.Event
+		want   string
+	}{
+		{true, key.Event{Name: key.NameReturn, State: key.Press}, "ab"},
+		{true, key.Event{Name: key.NameReturn, Modifiers: key.ModShift, State: key.Press}, "ab"},
+		{true, key.Event{Name: key.NameEnter, State: key.Press}, "ab"},
+		{false, key.Event{Name: key.NameReturn, State: key.Press}, "ab\n"},
+	} {
+		e, r := &Editor{SingleLine: tc.single}, new(input.Router)
+		e.SetText("ab")
+		e.SetCaret(2, 2)
+		gtx := layout.Context{Ops: new(op.Ops), Source: r.Source(), Constraints: layout.Exact(image.Pt(100, 100))}
+		cache := text.NewShaper(text.NoSystemFonts(), text.WithCollection(gofont.Collection()))
+		frame := func() {
+			gtx.Reset()
+			e.Layout(gtx, cache, font.Font{}, unit.Sp(10), op.CallOp{}, op.CallOp{})
+			r.Frame(gtx.Ops)
+		}
+		gtx.Execute(key.FocusCmd{Tag: e})
+		frame()
+		frame()
+		r.Queue(tc.key)
+		frame()
+		if got := e.Text(); got != tc.want {
+			t.Errorf("one line %v, %v with %q: %q, want %q", tc.single, tc.key.Name, tc.key.Modifiers, got, tc.want)
+		}
+	}
+}
