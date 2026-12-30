@@ -3,6 +3,10 @@ package rime
 import (
 	"cmp"
 	"image"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
@@ -14,24 +18,28 @@ import (
 )
 
 // SideColumn is the column at the left of a window, with what to go to, beside
-// the page that is open. The gap between the two drags. In a window with too
-// little room for both, the column folds away, and a button in the first
-// TitleBar of the page opens it over the page.
+// the page that is open. The gap between the two drags. A button in the first
+// TitleBar of the page closes it and opens it again. In a window with too little
+// room for both, the column folds away, and that button opens it over the page.
 type SideColumn struct {
-	Title string  // of the button that opens it, such as "Pages"
-	Size  unit.Dp // how wide it is: 216 when it is 0, and dragging changes it
-	Page  unit.Dp // the least room for the page, 480 when it is 0. With less than that the column folds
-	Open  bool    // it is over the page, while it is folded. The app clears it when something in it is picked
+	Title  string  // of the button that opens it, such as "Pages". The one that closes it is then "Hide pages"
+	Size   unit.Dp // how wide it is: 216 when it is 0, and dragging changes it
+	Page   unit.Dp // the least room for the page, 480 when it is 0. With less than that the column folds
+	Closed bool    // it was closed with its button, and the page has all the room. The app can set it, such as to what it was the last time
+	Open   bool    // it is over the page, while it is folded. The app clears it when something in it is picked
 
 	button      widget.Clickable
 	over        Drawer
 	folded      bool
+	drawn       bool
+	in          Ease // how far it is in beside the page, up to 1
 	grip        bool // the tag of the gap
 	held, hover bool
 	from, size  int // where the pointer took the gap, and how wide the column was
 }
 
-// Folded says whether there is too little room for it beside the page.
+// Folded says whether there is too little room for it beside the page. One that is
+// Closed in a window with room is not folded.
 func (s *SideColumn) Folded() bool { return s.folded }
 
 // SideColumn lays out s with side in it, and page beside it, in the whole
@@ -44,22 +52,37 @@ func (th *Theme) SideColumn(gtx layout.Context, s *SideColumn, side, page layout
 	s.folded = most < gtx.Dp(sideLeast)
 	s.drag(gtx, th, most)
 	if s.button.Clicked(gtx) {
-		s.Open = true
+		if s.folded {
+			s.Open = true
+		} else {
+			s.Closed = !s.Closed
+		}
 	}
 	s.Open = s.Open && s.folded
+	to := float32(1)
+	if s.Closed {
+		to = 0
+	}
+	if s.folded || !s.drawn { // it glides for a click, and not as the window changes
+		s.in.From(to, gtx.Now)
+	}
+	s.drawn = true
+	in := s.in.Step(gtx, to, 45*time.Millisecond)
 
 	r := image.Rectangle{Max: win}.Inset(gap)
 	if !s.folded {
 		wide := min(gtx.Dp(s.Size), most)
-		put(gtx, image.Rect(r.Min.X, r.Min.Y, r.Min.X+wide, r.Max.Y), func(gtx layout.Context) layout.Dimensions { return th.Glass(gtx, side) })
-		r.Min.X += wide + gap
+		room := int(in * float32(wide+gap))
+		if room > 0 {
+			at := r.Min.X + room - wide - gap
+			put(gtx, image.Rect(at, r.Min.Y, at+wide, r.Max.Y), func(gtx layout.Context) layout.Dimensions { return th.Glass(gtx, side) })
+		}
+		r.Min.X += room
 	}
-	if s.folded {
-		th.l.side = s
-	}
+	th.l.side = s
 	put(gtx, r, page)
-	if th.l.side != nil { // the page has no TitleBar
-		th.l.side = nil
+	none := th.l.side != nil // the page has no TitleBar
+	if th.l.side = nil; none && (s.folded || s.Closed) {
 		at := r.Min.Add(image.Pt(gtx.Dp(SpaceM), gtx.Dp(TitleBarHeight-SmallHeight)/2))
 		put(gtx, image.Rectangle{Min: at, Max: r.Max}, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = image.Point{}
@@ -68,7 +91,9 @@ func (th *Theme) SideColumn(gtx layout.Context, s *SideColumn, side, page layout
 	}
 	if !s.folded { // side is laid out once, so a larger window closes it at once
 		s.over = Drawer{}
-		s.gap(gtx, th, r.Min.X-gap, gap, win.Y)
+		if in == 1 {
+			s.gap(gtx, th, r.Min.X-gap, gap, win.Y)
+		}
 		return layout.Dimensions{Size: win}
 	}
 	s.over.From, s.over.Size, s.over.Open, s.over.bare = FromLeft, s.Size, s.Open, true
@@ -84,8 +109,15 @@ func put(gtx layout.Context, r image.Rectangle, w layout.Widget) {
 	w(gtx)
 }
 
-// sideButton opens a column that is folded.
+// sideButton opens and closes a column.
 func (th *Theme) sideButton(gtx layout.Context, s *SideColumn) layout.Dimensions {
+	if !s.folded && !s.Closed {
+		name := s.Title
+		if first, size := utf8.DecodeRuneInString(name); strings.ToUpper(name) != name { // not one such as "FAQ"
+			name = string(unicode.ToLower(first)) + name[size:]
+		}
+		return th.SmallIconButton(gtx, &s.button, "panel_left_contract", "Hide "+name, false)
+	}
 	return th.SmallIconButton(gtx, &s.button, "panel_left_expand", s.Title, false)
 }
 

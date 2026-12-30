@@ -695,7 +695,7 @@ func sideColumn(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		})
 	}, func(gtx layout.Context) layout.Dimensions {
 		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-			return th.TitleBar(gtx, th.PaneTitle(names[openRun])) // the first one has the button of a folded column
+			return th.TitleBar(gtx, th.PaneTitle(names[openRun])) // the first one has the button of the column
 		})
 	})
 }
