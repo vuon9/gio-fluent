@@ -71,7 +71,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 	p.list.Axis = layout.Vertical
 	p.rows = grown(p.rows, len(cmds))
 	found := p.found(cmds)
-	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading })
+	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading || cmds[i].Off })
 	run, esc := p.keys(gtx, can)
 	for _, i := range can {
 		if p.rows[i].Clicked(gtx) {
@@ -198,6 +198,10 @@ func (th *Theme) paletteList(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 		i := found[row]
 		if cmds[i].Heading {
 			return th.menuItem(gtx, &p.rows[i], cmds[i], false)
+		}
+		if cmds[i].Off {
+			gtx = gtx.Disabled()
+			defer th.dim(gtx)()
 		}
 		return th.press(gtx, &p.rows[i], semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 			semantic.SelectedOp(i == picked).Add(gtx.Ops)

@@ -77,6 +77,7 @@ const (
 // ColorButton is a button that shows p's color and opens p over the window.
 // A click beside it or Esc closes it, and so does a pick from a Basic one.
 func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensions {
+	defer th.dim(gtx)()
 	m := &p.pop.menu
 	m.Right, m.Field = p.Right, true
 	p.pop.update(gtx, th)

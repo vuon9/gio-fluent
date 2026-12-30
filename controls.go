@@ -79,6 +79,7 @@ func (th *Theme) Card(gtx layout.Context, w layout.Widget) layout.Dimensions {
 // fill, as large as the least room there is. name is what a screen reader
 // calls it.
 func (th *Theme) CardButton(gtx layout.Context, c *widget.Clickable, name string, picked bool, w layout.Widget) layout.Dimensions {
+	defer th.dim(gtx)()
 	return th.press(gtx, c, semantic.Button, name, RadiusL, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(picked).Add(gtx.Ops)
 		bg, edge := th.Hover, transparent
@@ -215,6 +216,9 @@ func (th *Theme) SmallIconOff(gtx layout.Context, icon string) layout.Dimensions
 // SmallIconToggle is a SmallIconButton that shows whether what it
 // toggles is on: a picked background while on.
 func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, title string, end, on bool) layout.Dimensions {
+	if on { // buttonPaint has a color for one that is not
+		defer th.dim(gtx)()
+	}
 	d := th.press(gtx, c, semantic.Button, title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		bg, fg := th.buttonPaint(gtx, c, Subtle)
@@ -268,7 +272,7 @@ func (th *Theme) TipAbove(gtx layout.Context, d layout.Dimensions, title string,
 }
 
 func (th *Theme) tip(gtx layout.Context, d layout.Dimensions, title string, end, up bool) {
-	if title == "" {
+	if title == "" || !gtx.Enabled() { // a disabled control is not told that the pointer left
 		return
 	}
 	l := &th.l
@@ -329,6 +333,7 @@ func (th *Theme) tipCard(gtx layout.Context, title string) layout.Dimensions {
 // NavItem is a row of the side column: icon, label, then its key or a
 // count at the right end, and a red dot (alert) after it.
 func (th *Theme) NavItem(gtx layout.Context, c *widget.Clickable, icon, label, end string, alert, picked bool) layout.Dimensions {
+	defer th.dim(gtx)()
 	return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(picked).Add(gtx.Ops)
 		return th.Row(gtx, c.Hovered(), picked, func(gtx layout.Context) layout.Dimensions {
@@ -384,8 +389,9 @@ func (th *Theme) Badge(gtx layout.Context, label string, bg, fg color.NRGBA) lay
 	return Panel(gtx, bg, color.NRGBA{}, pill, layout.Inset{Top: 2, Bottom: 3, Left: 9, Right: 9}, th.Label(Caption, fg, label).Layout)
 }
 
-// Switch is an on and off toggle.
+// Switch is an on and off toggle. In a disabled gtx it is dim.
 func (th *Theme) Switch(gtx layout.Context, c *widget.Clickable, on bool) layout.Dimensions {
+	defer th.dim(gtx)()
 	return th.press(gtx, c, semantic.Switch, "", pill, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		size, knob, gap := image.Pt(gtx.Dp(44), gtx.Dp(24)), image.Pt(gtx.Dp(27), gtx.Dp(20)), gtx.Dp(2)
@@ -407,8 +413,9 @@ func (th *Theme) knob(gtx layout.Context, size image.Point) {
 }
 
 // Slider picks a value: a track filled up to a knob that drags. Left and
-// Right move it a step while the keys are on it.
+// Right move it a step while the keys are on it. In a disabled gtx it is dim.
 func (th *Theme) Slider(gtx layout.Context, f *widget.Float, width unit.Dp) layout.Dimensions {
+	defer th.dim(gtx)()
 	sliderKeys(gtx, f)
 	size, knob, line := image.Pt(gtx.Dp(width), gtx.Dp(24)), gtx.Dp(26), gtx.Dp(6)
 	x := int(f.Value * float32(size.X-knob))
@@ -509,8 +516,9 @@ const segmentGap unit.Dp = 3
 
 // Segmented is a small switch between a few views, ControlHeight high: a
 // tinted track around its choices, the picked one a raised card. tips
-// are the hover titles, nil for none.
+// are the hover titles, nil for none. In a disabled gtx it is dim.
 func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
+	defer th.dim(gtx)()
 	gtx.Constraints.Min = image.Point{}
 	kids := make([]layout.FlexChild, len(bs))
 	for i, b := range bs {

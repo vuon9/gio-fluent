@@ -24,6 +24,7 @@ import (
 type MenuItem struct {
 	Icon, Label, Hint string
 	Checked, Danger   bool
+	Off               bool       // it cannot be picked now: dim, and the keys go past it
 	Heading           bool       // a group's caption, not an item
 	Line              bool       // a line over it: it starts a group
 	Sub               []MenuItem // a sub menu: a click opens it beside the menu
@@ -95,8 +96,10 @@ func (m *Menu) shown(items []MenuItem, body int) []int {
 }
 
 // Menu draws a menu button (icon, label, a chevron) and, when open, its
-// items above it (up) or below it. It returns the item picked, or -1.
+// items above it (up) or below it. It returns the item picked, or -1. In a
+// disabled gtx the button is dim.
 func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []MenuItem, up bool) (layout.Dimensions, int) {
+	defer th.dim(gtx)()
 	picked := m.update(gtx, th, items)
 	name := ""
 	if label == "" {
@@ -191,6 +194,7 @@ func (th *Theme) menuLabel(gtx layout.Context, m *Menu, label string, fg color.N
 // IconMenu is a Menu whose button is an icon alone, in the accent color
 // when on (a filter that hides something).
 func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, items []MenuItem) (layout.Dimensions, int) {
+	defer th.dim(gtx)()
 	picked := m.update(gtx, th, items)
 	d := th.press(gtx, &m.button, semantic.Button, m.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		bg, fg := transparent, th.Fg2
@@ -213,6 +217,7 @@ func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, ite
 // BarMenu is a Menu whose button is a slim bar item showing w. It opens
 // upward, lined up with the button's right edge when m.Right is set.
 func (th *Theme) BarMenu(gtx layout.Context, m *Menu, items []MenuItem, w layout.Widget) (layout.Dimensions, int) {
+	defer th.dim(gtx)()
 	picked := m.update(gtx, th, items)
 	d := th.press(gtx, &m.button, semantic.Button, m.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		return th.BarItem(gtx, m.button.Hovered() || m.Open, w)
@@ -249,6 +254,9 @@ func (th *Theme) BarItem(gtx layout.Context, hover bool, w layout.Widget) layout
 // update takes the button's and the items' clicks and keys, and returns
 // the item picked, or -1.
 func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
+	if !gtx.Enabled() { // nothing could close it
+		m.Open = false
+	}
 	if m.button.Clicked(gtx) {
 		m.Open, m.sub = !m.Open, 0
 		m.search.SingleLine = true
@@ -280,7 +288,7 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 		}
 	}
 	for i := range items {
-		if m.items[i].Clicked(gtx) {
+		if m.items[i].Clicked(gtx) && !items[i].Off {
 			pick(i)
 		}
 	}
@@ -322,7 +330,7 @@ func (m *Menu) pickSubs(gtx layout.Context, th *Theme, items []MenuItem, picked 
 		m.subItems = append(m.subItems, widget.Clickable{})
 	}
 	for j := range sub {
-		if m.subItems[j].Clicked(gtx) {
+		if m.subItems[j].Clicked(gtx) && !sub[j].Off {
 			picked, m.SubPicked, m.Open, m.sub = m.sub-1, j, false, 0
 			th.closed(gtx, m)
 		}
@@ -368,7 +376,18 @@ func (m *Menu) keyRows(items []MenuItem) []int {
 	for i := body; i < len(items); i++ {
 		rows = append(rows, i)
 	}
-	return slices.DeleteFunc(rows, func(i int) bool { return items[i].Heading || items[i].Seg != nil })
+	return slices.DeleteFunc(rows, func(i int) bool { return items[i].Heading || items[i].Off || items[i].Seg != nil })
+}
+
+// subRows are the rows of a sub menu the keys go to.
+func subRows(sub []MenuItem) []int {
+	var out []int
+	for i, it := range sub {
+		if !it.Off {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 func menuStep(at, by, n int) int {
@@ -396,16 +415,13 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, rows []
 }
 
 func (m *Menu) keySub(items []MenuItem, e key.Event) {
+	rows := subRows(items[m.sub-1].Sub)
+	at := slices.Index(rows, m.shl)
 	switch {
-	case e.Name == key.NameUpArrow || e.Name == key.NameDownArrow:
-		by := 1
-		if e.Name == key.NameUpArrow {
-			by = -1
-		}
-		if m.shl < 0 && by < 0 {
-			m.shl = 0
-		}
-		m.shl = menuStep(m.shl, by, len(items[m.sub-1].Sub))
+	case e.Name == key.NameUpArrow && len(rows) > 0:
+		m.shl = rows[menuStep(max(at, 0), -1, len(rows))]
+	case e.Name == key.NameDownArrow && len(rows) > 0:
+		m.shl = rows[menuStep(at, 1, len(rows))]
 	case m.shl >= 0 && (e.Name == key.NameReturn || e.Name == key.NameEnter):
 		m.subItems[m.shl].Click()
 	}
@@ -421,13 +437,22 @@ func (m *Menu) keyMain(items []MenuItem, rows []int, e key.Event, pick func(int)
 		m.hl = rows[max(menuStep(at, -1, len(rows)), 0)]
 	case e.Name == key.NameDownArrow && len(rows) > 0:
 		m.hl = rows[menuStep(at, 1, len(rows))]
-	case m.hl >= 0 && m.hl < len(items) && e.Name == key.NameRightArrow && len(items[m.hl].Sub) > 0:
-		m.sub, m.shl = m.hl+1, 0
-	case m.hl >= 0 && m.hl < len(items) && (e.Name == key.NameReturn || e.Name == key.NameEnter):
+	case at >= 0 && e.Name == key.NameRightArrow && len(items[m.hl].Sub) > 0:
+		m.sub = m.hl + 1
+		m.firstSub(items)
+	case at >= 0 && (e.Name == key.NameReturn || e.Name == key.NameEnter):
 		pick(m.hl)
 		if m.sub > 0 {
-			m.shl = 0
+			m.firstSub(items)
 		}
+	}
+}
+
+// firstSub puts the keys on the first row of the open sub menu they can go to.
+func (m *Menu) firstSub(items []MenuItem) {
+	m.shl = -1
+	if rows := subRows(items[m.sub-1].Sub); len(rows) > 0 {
+		m.shl = rows[0]
 	}
 }
 
@@ -809,11 +834,15 @@ func (th *Theme) menuItem(gtx layout.Context, c *widget.Clickable, it MenuItem, 
 	if it.Heading {
 		return layout.Inset{Top: 8, Bottom: 4, Left: menuPad}.Layout(gtx, th.Strong(Caption, th.Fg3, it.Label).Layout)
 	}
+	if it.Off {
+		gtx = gtx.Disabled()
+		defer th.dim(gtx)()
+	}
 	return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(it.Checked).Add(gtx.Ops)
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		bg := transparent
-		if c.Hovered() || hl {
+		if c.Hovered() && !it.Off || hl {
 			bg = th.Hover
 		}
 		fg := th.Fg1

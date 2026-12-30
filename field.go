@@ -34,8 +34,10 @@ type Field struct {
 func (f *Field) Text() string { return f.Editor.Text() }
 
 // Field lays out f as wide as it can be. Its baseline is that of what is typed,
-// so fields side by side line up (layout.Baseline) when one has an error.
+// so fields side by side line up (layout.Baseline) when one has an error. In a
+// disabled gtx it is dim.
 func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
+	defer th.dim(gtx)()
 	f.Editor.SingleLine, f.Editor.Submit = f.Lines == 0, f.Submit
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	var kids []layout.FlexChild
