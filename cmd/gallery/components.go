@@ -388,6 +388,11 @@ var menuItems = []rime.MenuItem{
 	{Icon: "delete", Label: "Delete", Danger: true},
 }
 
+var (
+	countries = []string{"Denmark", "Finland", "Iceland", "Norway", "Sweden", "Vietnam"}
+	weekdays  = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday"}
+)
+
 func (g *gallery) menuRows() []row {
 	th := g.th
 	sizes := []rime.MenuItem{{Label: "Small"}, {Label: "Medium"}, {Label: "Large"}}
@@ -424,10 +429,58 @@ func (g *gallery) menuRows() []row {
 		}
 		return d
 	}
+	ask := g.menu("hint")
+	ask.Field, ask.Hint = true, "Pick a country"
+	hint := func(gtx layout.Context) layout.Dimensions {
+		items := make([]rime.MenuItem, len(countries))
+		label := ""
+		for i, n := range countries {
+			items[i] = rime.MenuItem{Label: n, Checked: g.picked["country"] == i+1}
+			if items[i].Checked {
+				label = n
+			}
+		}
+		d, i := th.Menu(gtx, ask, "", label, items, false)
+		if i >= 0 {
+			g.picked["country"] = i + 1
+		}
+		return d
+	}
+	// days is a menu of the same picks each time, with room for so much. says
+	// is the app's own text for them, if it has one.
+	days := func(key string, room unit.Dp, says func(n int) string) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			m := g.menu(key)
+			m.Field, m.Hint = true, "Any day"
+			items, n := make([]rime.MenuItem, len(weekdays)), 0
+			for i, d := range weekdays {
+				items[i] = rime.MenuItem{Label: d, Checked: g.on["day "+d], Stay: true}
+				if items[i].Checked {
+					n++
+				}
+			}
+			label := ""
+			if n > 0 && says != nil {
+				label = says(n)
+			}
+			gtx.Constraints.Max.X = gtx.Dp(room)
+			d, i := th.Menu(gtx, m, "", label, items, false)
+			if i >= 0 {
+				g.on["day "+weekdays[i]] = !items[i].Checked
+			}
+			return d
+		}
+	}
+	count := func(n int) string { return fmt.Sprint(n, " of 5 days") }
+	long := func(n int) string { return fmt.Sprint(n, " days of the working week") }
 	noField := g.menu("no field")
 	noField.Field = true
 	return []row{
 		{name: "Menu, Field", states: []layout.Widget{size(g.menu("size")), size(field), off(size(noField))}},
+		{name: "Menu, Hint", states: []layout.Widget{hint}},
+		{name: "Menu, several", states: []layout.Widget{days("wide", 360, nil)}},
+		{name: "Menu, less room", states: []layout.Widget{days("medium", 220, nil), days("narrow", 130, nil)}},
+		{name: "Menu, own text", states: []layout.Widget{days("count", 220, count), days("long", 160, long)}},
 		{name: "Menu, Stay", states: []layout.Widget{show}},
 		{name: "Menu, Hover", states: []layout.Widget{hover}},
 		{name: "IconMenu", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
