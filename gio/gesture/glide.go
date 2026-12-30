@@ -22,6 +22,10 @@ const (
 	glideStart = 8 * time.Millisecond
 )
 
+// Smooth is whether a Glide takes its time. Without it, it is there in its
+// first frame.
+var Smooth = true
+
 // Add makes the way longer by d. The other way around, it starts again.
 func (g *Glide) Add(now time.Time, d float32) {
 	if g.left*d <= 0 {
@@ -37,7 +41,7 @@ func (g *Glide) Left() float32 { return g.left }
 func (g *Glide) Tick(now time.Time) float32 {
 	d := g.left * float32(1-math.Exp(-float64(now.Sub(g.at))/float64(glideTime)))
 	g.at = now
-	if math.Abs(float64(g.left-d)) < 1 {
+	if !Smooth || math.Abs(float64(g.left-d)) < 1 {
 		d = g.left
 	}
 	g.left -= d

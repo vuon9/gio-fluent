@@ -26,7 +26,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | `Source.Focus`: which tag has the keys, to give them back later | `io/input/router.go` | Has a test, `TestSourceFocus` |
 | `Source.FocusBounds`: where that tag is in the window, to put a popup beside it | `io/input/router.go` | Has a test, `TestSourceFocusBounds` |
 | `Source.StopsIn`: what Tab stops at in an area, and before and after it, for a toolbar that is one stop | `io/input/router.go`, `io/input/key.go` | Has a test, `TestSourceStopsIn` |
-| The steps of a mouse wheel glide (macOS), with `pointer.Event.Steps` and `gesture.Glide`. `List.Glide`, `List.Stop`, and `List.Take` scroll a list the same way from outside | `gesture/glide.go`, `gesture/gesture.go`, `layout/list.go`, `io/pointer/pointer.go`, `app/os_macos.go` | Has a test, `TestScrollSteps`. Set `Steps` on the other systems too |
+| The steps of a mouse wheel glide (macOS), with `pointer.Event.Steps` and `gesture.Glide`, unless `gesture.Smooth` is off. `List.Glide`, `List.Stop`, and `List.Take` scroll a list the same way from outside | `gesture/glide.go`, `gesture/gesture.go`, `layout/list.go`, `io/pointer/pointer.go`, `app/os_macos.go` | Has a test, `TestScrollSteps`. Set `Steps` on the other systems too |
 | `paint.PushFade`: a layer that gets see-through at its ends, over any background | `op/paint/paint.go`, `internal/ops/ops.go`, `gpu/fade.go`, `gpu/gpu.go` | Has a test, `TestFade` |
 | An `Editor` with a `Mask` does not copy or cut what it hides, such as a password | `widget/editor.go`, `command` | Has a test, `TestEditorMaskCopy` |
 | Enter in an `Editor` with `SingleLine` adds no space to the text | `widget/editor.go`, `command` | Has a test, `TestEditorEnter` |

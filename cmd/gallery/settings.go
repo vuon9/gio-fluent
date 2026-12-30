@@ -31,7 +31,8 @@ func (g *gallery) settingsPage(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Top: rime.SpaceM, Bottom: rime.SpaceMNudge}.Layout(gtx, g.corners)
 				}),
 				th.Setting("Size", "How much room everything takes", g.pick("set size", &g.look.size, rime.SizeNames)),
-				th.Setting("Gap", "Between the panes", g.pick("set gap", &g.look.gap, rime.GapNames)))
+				th.Setting("Gap", "Between the panes", g.pick("set gap", &g.look.gap, rime.GapNames)),
+				th.Setting("Smooth scrolling", "With a mouse wheel, and Page Up and Page Down", g.flip("smooth")))
 		},
 		g.linkGroup,
 		func(gtx layout.Context) layout.Dimensions {

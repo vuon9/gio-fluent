@@ -198,13 +198,17 @@ func TestScrollSteps(t *testing.T) {
 		by    []float32
 		first int // in the first frame
 		all   int
+		jump  bool // not Smooth
 	}{
-		{"trackpad", false, []float32{60}, 60, 60},
-		{"trackpad, slow", false, []float32{.4, .4, .4}, 1, 1},
-		{"wheel", true, []float32{60}, 6, 60},
-		{"wheel, and back", true, []float32{60, -30}, -3, -30},
+		{"trackpad", false, []float32{60}, 60, 60, false},
+		{"trackpad, slow", false, []float32{.4, .4, .4}, 1, 1, false},
+		{"wheel", true, []float32{60}, 6, 60, false},
+		{"wheel, and back", true, []float32{60, -30}, -3, -30, false},
+		{"wheel, not smooth", true, []float32{60}, 60, 60, true},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
+			Smooth = !tc.jump
+			defer func() { Smooth = true }()
 			var s Scroll
 			r, now := new(input.Router), time.Unix(1000, 0)
 			frame := func() int {

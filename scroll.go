@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 
+	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -13,6 +14,11 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 )
+
+// SetSmoothScroll sets whether the steps of a mouse wheel, and keys such as Page
+// Down, glide to where they go. They do at first. An app may call it at any time,
+// for a switch in its settings.
+func SetSmoothScroll(on bool) { gesture.Smooth = on }
 
 // scroller is the bar at the right edge of a long list: its thumb drags, and a
 // press beside the thumb brings it there.
