@@ -45,6 +45,7 @@ type layer struct {
 	press            bool              // a press came in this frame, at ptr
 	lists            bool              // a field had its list open in the last frame
 	list             bool              // and in this one
+	dim              bool              // what is laid out is dim already
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
 	pop              *Popover          // the last one that opened under the pointer

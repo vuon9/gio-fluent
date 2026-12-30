@@ -47,14 +47,19 @@ func (th *Theme) press(gtx layout.Context, c *widget.Clickable, class semantic.C
 // dim fades what is drawn until the func it returns is called, in a disabled
 // gtx: for a control whose own colors do not say that it does nothing now.
 func (th *Theme) dim(gtx layout.Context) func() {
-	if gtx.Enabled() {
+	if gtx.Enabled() || th.l.dim { // or in something that is dim
 		return func() {}
 	}
+	th.l.dim = true
 	by := float32(.6)
 	if th.Dark { // Gio blends light itself, so the same share of white is far stronger
 		by = .22
 	}
-	return paint.PushOpacity(gtx.Ops, by).Pop
+	fade := paint.PushOpacity(gtx.Ops, by)
+	return func() {
+		fade.Pop()
+		th.l.dim = false
+	}
 }
 
 // Arrows makes bs, a few to choose from, one stop for Tab: the arrow keys go
