@@ -3,6 +3,7 @@ package rime
 import (
 	"fmt"
 	"image"
+	"strings"
 	"testing"
 
 	"gioui.org/f32"
@@ -121,6 +122,63 @@ func TestSideColumnOpens(t *testing.T) {
 			})
 		}
 	}
+}
+
+// Its button closes it in a window with room for both, and opens it again. In a
+// narrow window the button still opens it over the page.
+func TestSideColumnCloses(t *testing.T) {
+	ct := newColumnTest(800)
+	is := func(what string, side, page int, button string) {
+		t.Helper()
+		ct.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(500, 400)}) // or its title shows
+		ct.settle()
+		if ct.side.X != side || ct.page.X != page {
+			t.Errorf("%s: the column is %d wide and the page %d, want %d and %d", what, ct.side.X, ct.page.X, side, page)
+		}
+		var got []string
+		for _, n := range ct.r.AppendSemantics(nil) {
+			if l := n.Desc.Label; l == "Pages" || l == "Hide pages" {
+				got = append(got, l)
+			}
+		}
+		if s := strings.Join(got, ", "); s != button {
+			t.Errorf("%s: its button is %q, want %q", what, s, button)
+		}
+	}
+	is("at first", 216, 548, "Hide pages")
+	ct.click(t, "Hide pages")
+	if ct.side.X != 216 || ct.page.X <= 548 || ct.page.X >= 776 {
+		t.Errorf("it does not glide: in the next frame the page is %d wide", ct.page.X)
+	}
+	is("closed", 0, 776, "Pages")
+	if ct.s.Folded() || !ct.s.Closed {
+		t.Errorf("folded %v and closed %v", ct.s.Folded(), ct.s.Closed)
+	}
+	ct.wide = 600
+	is("closed, in a narrow window", 0, 576, "Pages")
+	ct.click(t, "Pages")
+	is("opened there", 216, 576, "Pages")
+	ct.wide = 800
+	is("and in a wide one again", 0, 776, "Pages")
+	ct.click(t, "Pages")
+	is("opened", 216, 548, "Hide pages")
+
+	ct.untitled = true
+	is("a page with no title", 216, 548, "")
+	ct.s.Closed = true
+	is("and closed by the app", 0, 776, "Pages")
+
+	for closed, page := range map[bool]int{false: 548, true: 776} { // it does not glide in as the app starts
+		ct = newColumnTest(800)
+		ct.s = SideColumn{Title: "FAQ", Closed: closed}
+		ct.frame()
+		if ct.page.X != page {
+			t.Errorf("closed %v from the start, the page is %d wide in the first frame, want %d", closed, ct.page.X, page)
+		}
+	}
+	ct.s.Closed = false
+	ct.settle()
+	ct.click(t, "Hide FAQ")
 }
 
 // The gap drags, within what the page leaves, also when there is none.

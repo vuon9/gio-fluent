@@ -177,7 +177,7 @@ func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = gtx.Dp(224)
 			return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.UniformInset(rime.SpaceM).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				list := func(gtx layout.Context) layout.Dimensions {
 					kids := []layout.FlexChild{
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return th.NavItem(gtx, g.btn("new session"), "compose", "New session", "", false, false)
@@ -193,7 +193,12 @@ func (g *gallery) agentPage(gtx layout.Context) layout.Dimensions {
 						}))
 					}
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-				})
+				}
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.TitleBar(gtx, th.PaneTitle("Sessions")) }),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return layout.UniformInset(rime.SpaceM).Layout(gtx, list)
+					}))
 			})
 		}),
 		layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),

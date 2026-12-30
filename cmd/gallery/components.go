@@ -804,7 +804,7 @@ func (g *gallery) cards() []row {
 func (g *gallery) sideRows() []row {
 	th := g.th
 	return []row{
-		{name: "SideColumn", states: []layout.Widget{wide(360, th.Text(rime.Body, th.Fg2, "It is the column at the left. Drag the gap beside it, or make the window narrow to fold it away.").Layout)}},
+		{name: "SideColumn", states: []layout.Widget{wide(360, th.Text(rime.Body, th.Fg2, "It is the column at the left. Drag the gap beside it, or close it with the button at the top of this page.").Layout)}},
 		{name: "NavItem", states: []layout.Widget{wide(240, func(gtx layout.Context) layout.Dimensions {
 			names, icons := []string{"Sessions", "Activity", "Settings"}, []string{"chat", "pulse", "settings"}
 			p := g.picked["nav"]
