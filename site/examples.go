@@ -34,7 +34,7 @@ var groups = []group{
 		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
 		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff Theme.Toggle", size: image.Pt(640, 120), draw: small},
 		{id: "fields", title: "Text fields", names: "Field", size: image.Pt(640, 236), draw: fields},
-		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 244), draw: choices},
+		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.CheckAll Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 288), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider Theme.Stepper", size: image.Pt(640, 168), draw: values},
 		{id: "dates", title: "Dates and times", names: "DatePicker TimePicker Theme.DatePicker Theme.TimePicker", size: image.Pt(640, 470), draw: dates, hover: image.Pt(120, 60), click: true},
@@ -118,12 +118,30 @@ func fields(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:choices
-var mail, notify, normal, large, logs widget.Clickable
+var mail, notify, normal, large, logs, all widget.Clickable
 var mailOn, notifyOn, isLarge, logsOn = true, true, false, true
+var systems [2]widget.Clickable
+var systemOn = [2]bool{true, false}
 
 func choices(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	if mail.Clicked(gtx) {
 		mailOn = !mailOn
+	}
+	count := 0
+	for i := range systems {
+		if systems[i].Clicked(gtx) {
+			systemOn[i] = !systemOn[i]
+		}
+		if systemOn[i] {
+			count++
+		}
+	}
+	if all.Clicked(gtx) { // on for all, or off when all are on
+		on := count < 2
+		systemOn, count = [2]bool{on, on}, 0
+		if on {
+			count = 2
+		}
 	}
 	if notify.Clicked(gtx) {
 		notifyOn = !notifyOn
@@ -145,6 +163,16 @@ func choices(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 14,
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Checkbox(gtx, &mail, mailOn, "Email me when it is done")
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return row(gtx, 20,
+				func(gtx layout.Context) layout.Dimensions { return th.CheckAll(gtx, &all, count, 2, "Every system") },
+				func(gtx layout.Context) layout.Dimensions {
+					return th.Checkbox(gtx, &systems[0], systemOn[0], "macOS")
+				},
+				func(gtx layout.Context) layout.Dimensions {
+					return th.Checkbox(gtx, &systems[1], systemOn[1], "Linux")
+				})
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return row(gtx, 20,

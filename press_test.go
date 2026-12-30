@@ -62,6 +62,10 @@ func TestSemantics(t *testing.T) {
 			return d
 		}, "Button Size"},
 		{"checkbox", func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, c, true, "Email me") }, "CheckBox Email me selected"},
+		{"check all, all on", func(gtx layout.Context) layout.Dimensions { return th.CheckAll(gtx, c, 3, 3, "All") }, "CheckBox All selected"},
+		{"check all, some on", func(gtx layout.Context) layout.Dimensions { return th.CheckAll(gtx, c, 2, 3, "All") }, "CheckBox All"},
+		{"check all, none on", func(gtx layout.Context) layout.Dimensions { return th.CheckAll(gtx, c, 0, 3, "All") }, "CheckBox All"},
+		{"check all of nothing", func(gtx layout.Context) layout.Dimensions { return th.CheckAll(gtx, c, 0, 0, "All") }, "CheckBox All"},
 		{"radio", func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, c, false, "My team") }, "RadioButton My team"},
 		{"stepper", func(gtx layout.Context) layout.Dimensions { return th.Stepper(gtx, c, x, "3", "text size") }, "Button Less text size, Button More text size"},
 		{"time", func(gtx layout.Context) layout.Dimensions {

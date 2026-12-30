@@ -321,8 +321,51 @@ func (g *gallery) choices() []row {
 		}
 		return layout.Flex{Gap: gtx.Dp(8)}.Layout(gtx, kids...)
 	}
+	count := func(keys []string) (n int) {
+		for _, k := range keys {
+			if g.on[k] {
+				n++
+			}
+		}
+		return n
+	}
+	all := func(label string, keys []string) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return th.CheckAll(gtx, g.btn(label), count(keys), len(keys), label)
+		}
+	}
+	in := func(level unit.Dp, w layout.Widget) layout.FlexChild {
+		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: 27 * level}.Layout(gtx, w) // under the label before it
+		})
+	}
+	group := func(gtx layout.Context) layout.Dimensions {
+		each := []string{"builds", "asked", "answered"}
+		reviews := each[1:]
+		// Every click comes first, so that the boxes over a group count what is on now.
+		for _, k := range each {
+			if g.btn(k).Clicked(gtx) {
+				g.on[k] = !g.on[k]
+			}
+		}
+		for label, keys := range map[string][]string{"Tell me about": each, "Reviews": reviews} {
+			if g.btn(label).Clicked(gtx) {
+				on := count(keys) < len(keys)
+				for _, k := range keys {
+					g.on[k] = on
+				}
+			}
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			in(0, all("Tell me about", each)),
+			in(1, check("builds", "Builds")),
+			in(1, all("Reviews", reviews)),
+			in(2, check("asked", "Asked of me")),
+			in(2, check("answered", "Answers to mine")))
+	}
 	return []row{
 		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
+		{name: "CheckAll", states: []layout.Widget{group}},
 		{name: "Radio", states: []layout.Widget{radios, off(func(gtx layout.Context) layout.Dimensions {
 			return th.Radio(gtx, g.btn("no radio"), false, "Disabled")
 		})}},
