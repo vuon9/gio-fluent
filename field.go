@@ -41,6 +41,8 @@ type Field struct {
 	eye                                widget.Clickable
 	drag                               *gesture.Drag                                        // takes a drag of the label
 	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
+	under                              func(gtx layout.Context, box, org image.Point)       // draws what opens under the box, which is at org in the window
+	picks                              bool                                                 // Enter picks from that list, and does not send the form
 }
 
 // Text is what is typed in it.
@@ -111,22 +113,27 @@ func (th *Theme) fieldLabel(gtx layout.Context, f *Field) layout.Dimensions {
 	return d
 }
 
-// fieldEye is the button that shows a password, over the end of its box.
+// fieldEye is the button that shows a password.
 func (th *Theme) fieldEye(gtx layout.Context, f *Field, box image.Point, r unit.Dp) {
+	icon := "eye"
+	if f.Shown {
+		icon = "eye_off"
+	}
+	th.fieldButton(gtx, &f.eye, box, r, icon, "Show password", f.Shown)
+}
+
+// fieldButton is a button over the end of a field's box.
+func (th *Theme) fieldButton(gtx layout.Context, c *widget.Clickable, box image.Point, r unit.Dp, icon, name string, on bool) {
 	defer th.tight()()
 	gap := gtx.Dp(stepGap)
 	side := box.Y - 2*gap
 	round := max(min(r, gtx.Metric.PxToDp(box.Y/2))-stepGap, 0)
 	defer op.Offset(image.Pt(box.X-gap-side, gap)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(side, side))
-	th.press(gtx, &f.eye, semantic.Button, "Show password", round, func(gtx layout.Context) layout.Dimensions {
-		semantic.SelectedOp(f.Shown).Add(gtx.Ops)
-		bg, fg := th.buttonPaint(gtx, &f.eye, Subtle)
+	th.press(gtx, c, semantic.Button, name, round, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(on).Add(gtx.Ops)
+		bg, fg := th.buttonPaint(gtx, c, Subtle)
 		Fill(gtx, gtx.Constraints.Max, round, bg)
-		icon := "eye"
-		if f.Shown {
-			icon = "eye_off"
-		}
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
 	})
 }
@@ -144,14 +151,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	if f.end != nil {
 		in.Right = stepRoom + 2
 	}
-	quiet := func(s string, in layout.Inset) layout.FlexChild {
-		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if s == "" {
-				return layout.Dimensions{}
-			}
-			return in.Layout(gtx, th.Line(Caption, th.Fg3, s).Layout)
-		})
-	}
+	lead := gtx.Dp(in.Left) // what is before the text
 	edge, w := th.Stroke1, unit.Dp(1)
 	switch {
 	case f.Err != "":
@@ -172,9 +172,18 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					if f.Icon == "" {
 						return layout.Dimensions{}
 					}
-					return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, f.Icon, 16, th.Fg3) })
+					d := layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, f.Icon, 16, th.Fg3) })
+					lead += d.Size.X
+					return d
 				}),
-				quiet(f.Before, layout.Inset{Right: 6}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if f.Before == "" {
+						return layout.Dimensions{}
+					}
+					d := layout.Inset{Right: 6}.Layout(gtx, th.Line(Caption, th.Fg3, f.Before).Layout)
+					lead += d.Size.X
+					return d
+				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					if f.Lines > 0 {
 						line := gtx.Sp(Body) * 5 / 4
@@ -186,11 +195,22 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					}
 					return e.Layout(gtx)
 				}),
-				quiet(f.Note, layout.Inset{Left: 8}))
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if f.Note == "" {
+						return layout.Dimensions{}
+					}
+					return layout.Inset{Left: 8}.Layout(gtx, th.Line(Caption, th.Fg3, f.Note).Layout)
+				}))
 		})
 		paint.FillShape(gtx.Ops, edge, ring(gtx, d.Size, r, w))
 		return d
 	})
+	if f.under != nil {
+		// The caret's place is known while the field has the keys, and the box is
+		// around it.
+		text := gtx.Source.FocusBounds()
+		f.under(gtx, d.Size, image.Pt(text.Min.X-lead, text.Min.Y-(d.Size.Y-text.Dy())/2))
+	}
 	if f.end != nil { // over the box and not in it, where the cursor is the one for text
 		f.end(gtx, d.Size, r)
 	}

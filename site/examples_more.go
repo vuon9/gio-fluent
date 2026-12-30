@@ -522,3 +522,23 @@ func popover(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:autocomplete
+var city = rime.Autocomplete{Field: rime.Field{Label: "Where to", Hint: "Find a city", Icon: "search"},
+	Nothing: "No such city", Clear: true, OnClick: true} // with Fuzzy, "hni" finds Hanoi too
+var towns = []rime.MenuItem{
+	{Label: "Asia", Heading: true}, {Label: "Hanoi", Hint: "Vietnam"}, {Label: "Osaka", Hint: "Japan"},
+	{Label: "Europe", Heading: true}, {Label: "Hamburg", Hint: "Germany"}, {Label: "Oslo", Hint: "Norway"},
+}
+
+func autocomplete(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	// taken is the town that was picked now, or -1. For towns from a server, set
+	// Found and Loading, and give what came so far.
+	d, taken := th.Autocomplete(gtx, &city, towns)
+	if taken >= 0 {
+		fmt.Println("off to", towns[taken].Label)
+	}
+	return d
+}
+
+//doc:end

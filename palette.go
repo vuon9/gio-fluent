@@ -21,17 +21,22 @@ type Palette struct {
 	Hint string // in the empty search box
 	Open bool
 
+	finder
 	search   widget.Editor
-	list     widget.List
-	rows     []widget.Clickable
 	scrim    widget.Clickable
-	at       int // the picked one of the commands found
-	ptr      image.Point
 	shown    bool
 	fence    fence
 	since    time.Time
 	searched string
 	back     event.Tag // what had the keys before
+}
+
+// finder is a list of the items that were found, and the picked one of them.
+type finder struct {
+	list widget.List
+	rows []widget.Clickable // of all the items
+	at   int                // the picked one of those that can be, or -1
+	ptr  image.Point
 }
 
 // Show opens it, with nothing typed.
@@ -44,14 +49,13 @@ func (p *Palette) Show() {
 // found is the commands that have every word of what is typed, in their name
 // or their hint. Headings are only there while nothing is typed.
 func (p *Palette) found(cmds []MenuItem) []int {
-	words := strings.Fields(strings.ToLower(p.search.Text()))
+	typed := p.search.Text()
 	var out []int
 	for i, c := range cmds {
-		if len(words) > 0 && c.Heading {
+		if strings.TrimSpace(typed) != "" && c.Heading {
 			continue
 		}
-		in := strings.ToLower(c.Label + " " + c.Hint)
-		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(in, w) }) {
+		if c.has(typed) {
 			out = append(out, i)
 		}
 	}
@@ -69,7 +73,6 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 		gtx.Execute(key.FocusCmd{Tag: &p.search})
 	}
 	p.search.SingleLine = true
-	p.list.Axis = layout.Vertical
 	p.rows = grown(p.rows, len(cmds))
 	found := p.found(cmds)
 	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading || cmds[i].Off })
@@ -161,7 +164,7 @@ func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 				if len(found) == 0 {
 					return th.Empty(gtx, "search", "Nothing found", "Try another word.")
 				}
-				return th.paletteList(gtx, p, cmds, found, can)
+				return th.found(gtx, &p.finder, cmds, found, can)
 			})
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
@@ -176,7 +179,9 @@ func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 	return layout.Dimensions{Size: size}
 }
 
-func (th *Theme) paletteList(gtx layout.Context, p *Palette, cmds []MenuItem, found, can []int) layout.Dimensions {
+// found lists the items that were found, of which can can be picked.
+func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, can []int) layout.Dimensions {
+	p.list.Axis = layout.Vertical
 	if ptr := th.Pointer(); ptr != p.ptr { // the pointer picks when it moves, not when the list does under it
 		p.ptr = ptr
 		if i := slices.IndexFunc(can, func(i int) bool { return p.rows[i].Hovered() }); i >= 0 {
@@ -184,10 +189,10 @@ func (th *Theme) paletteList(gtx layout.Context, p *Palette, cmds []MenuItem, fo
 		}
 	}
 	picked := -1
-	if p.at < len(can) {
+	if p.at >= 0 && p.at < len(can) {
 		picked = can[p.at]
 	}
-	if row := slices.Index(found, picked); row >= 0 {
+	if row := slices.Index(found, picked); picked >= 0 && row >= 0 {
 		pos := p.list.Position
 		switch {
 		case p.at == 0:

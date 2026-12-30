@@ -209,7 +209,7 @@ func (g *gallery) fields() []row {
 			return d
 		})
 	}
-	return []row{
+	return append([]row{
 		{name: "Field", states: []layout.Widget{wide(200, field(&p.field)), wide(200, field(&p.bad))}, line: layout.Baseline},
 		{name: "Small, for slim bars", under: true, states: []layout.Widget{field(&p.small)}},
 		{name: "More lines", under: true, states: []layout.Widget{field(&p.many)}},
@@ -223,7 +223,7 @@ func (g *gallery) fields() []row {
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},
 		{name: "Whole, with limits", under: true, states: []layout.Widget{number(&p.guests)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(number(&p.noNumber))}},
-	}
+	}, g.lookups()...)
 }
 
 func (g *gallery) dates() []row {
