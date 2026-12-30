@@ -1,6 +1,8 @@
 package rime
 
 import (
+	"image"
+
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -23,11 +25,38 @@ type Selectable struct {
 	widget.Selectable
 	in struct{ _ byte } // the tag of a press on it
 
-	take   bool      // it gets the keys in the next frame
-	all    [][2]int  // where what a Find looks for is, in runes
-	of     [2]string // in what, and what it is
-	found  [][2]int  // those of all that show
-	within []shower  // what it scrolls in, from the outside in
+	hunt
+	text  string
+	found [][2]int // those of a Find that show
+	take  int      // the frame it gets the keys in
+}
+
+// Says is s for the Texts of a Scroll, with its text.
+func (s *Selectable) Says(text string) Findable {
+	s.text = text
+	return s
+}
+
+func (s *Selectable) tag() event.Tag { return &s.in }
+
+func (s *Selectable) search(th *Theme, what string) [][2]int {
+	if s.laid == th.l.frame {
+		return s.found
+	}
+	return s.look(s.text, what, false)
+}
+
+func (s *Selectable) box(gtx layout.Context, from, to int) (r image.Rectangle, there bool) {
+	area, rs := gtx.Source.Bounds(&s.in), s.Regions(from, to, nil)
+	if area.Empty() || len(rs) == 0 {
+		return r, false
+	}
+	return rs[0].Bounds.Add(area.Min), true
+}
+
+func (s *Selectable) pick(gtx layout.Context, th *Theme, from, to int) {
+	s.SetCaret(to, from)
+	s.take = th.l.frame + 1
 }
 
 // Selectable lays out l, such as a Text, so that it can be selected.
@@ -43,8 +72,7 @@ func (th *Theme) Selectable(gtx layout.Context, s *Selectable, l material.LabelS
 		s.ClearSelection()
 	}
 	s.SkipTab, l.State = true, &s.Selectable
-	if s.take {
-		s.take = false
+	if s.take == th.l.frame && s.take > 0 {
 		gtx.Execute(key.FocusCmd{Tag: &s.Selectable})
 	}
 	m := op.Record(gtx.Ops)

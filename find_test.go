@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -33,9 +34,19 @@ func TestOccurs(t *testing.T) {
 		{"a b", "", nil},
 		{"a b", "a b c", nil},
 		{"", "a", nil},
+		{"a\xffbc", "bc", [][2]int{{2, 4}}}, // not UTF-8
 	} {
-		if got := occurs(tt.text, tt.what); !slices.Equal(got, tt.want) {
+		if got := occurs(tt.text, tt.what, false); !slices.Equal(got, tt.want) {
 			t.Errorf("%q in %q: %v, want %v", tt.what, tt.text, got, tt.want)
+		}
+		inBytes := occurs(tt.text, tt.what, true)
+		if len(inBytes) != len(tt.want) {
+			t.Fatalf("%q in %q in bytes: %v", tt.what, tt.text, inBytes)
+		}
+		for i, r := range tt.want {
+			if got, want := tt.text[inBytes[i][0]:inBytes[i][1]], string([]rune(tt.text)[r[0]:r[1]]); got != want {
+				t.Errorf("%q in %q in bytes is %q, want %q", tt.what, tt.text, got, want)
+			}
 		}
 	}
 }
@@ -97,12 +108,6 @@ func newFindTest() *findTest {
 	return ft
 }
 
-func (ft *findTest) settle() {
-	for range 6 {
-		ft.frame()
-	}
-}
-
 func (ft *findTest) key(name key.Name, mods key.Modifiers) {
 	ft.r.Queue(key.Event{Name: name, Modifiers: mods, State: key.Press})
 	ft.settle()
@@ -121,11 +126,11 @@ func (ft *findTest) is() string {
 	}
 	text := -1
 	for i := range ft.texts {
-		if ft.f.at.s == &ft.texts[i] {
+		if ft.f.at == Findable(&ft.texts[i]) {
 			text = i
 		}
 	}
-	return fmt.Sprintf("%d of %d, text %d from %d", ft.f.n, ft.f.of, text, ft.f.at.from)
+	return fmt.Sprintf("%d of %d, text %d from %d", ft.f.n, ft.f.of, text, ft.f.from)
 }
 
 func TestFindKeys(t *testing.T) {
@@ -314,4 +319,246 @@ func TestFindShadow(t *testing.T) {
 			t.Errorf("at the corner %v the shadow goes from %d to %d in one step", at, in.R, out.R)
 		}
 	}
+}
+
+// chatTest is a window with a list of 400 rows, which the app gives the Texts of, and a
+// Find. Each row says "row" and its number, row 300 is code, and row 350 has two texts.
+type chatTest struct {
+	*window
+	f     Find
+	list  Scroll
+	rows  [400]Selectable
+	more  Selectable
+	code  Code
+	drawn map[int]bool
+	other widget.Clickable // over the list
+}
+
+const chatMore = "and more of row 350"
+
+func chatText(i int) string {
+	if i%100 == 50 {
+		return fmt.Sprint("Row ", i, " has the needle")
+	}
+	return fmt.Sprint("Row ", i)
+}
+
+func newChatTest(texts bool) *chatTest {
+	ct := new(chatTest)
+	ct.code.SetText(strings.Repeat("line\n", 60) + "the needle in code\n" + strings.Repeat("line\n", 60))
+	th := New(true, NewShaper(), Accent{})
+	if texts {
+		ct.list.Texts = func(i int) []Findable {
+			switch i {
+			case 300:
+				return []Findable{&ct.code}
+			case 350:
+				return []Findable{ct.rows[i].Says(chatText(i)), ct.more.Says(chatMore)}
+			}
+			return []Findable{ct.rows[i].Says(chatText(i))}
+		}
+	}
+	ct.window = &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		ct.drawn = map[int]bool{}
+		gtx.Constraints.Min = gtx.Constraints.Max
+		th.Scroll(gtx, &ct.list, len(ct.rows), func(gtx layout.Context, i int) layout.Dimensions {
+			ct.drawn[i] = true
+			gtx.Constraints.Min.Y = 0
+			if i == 300 {
+				return th.Code(gtx, "a.go", &ct.code)
+			}
+			d := layout.UniformInset(10).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Selectable(gtx, &ct.rows[i], th.Text(Body, th.Fg1, chatText(i)))
+			})
+			if i == 350 {
+				off := op.Offset(image.Pt(10, d.Size.Y)).Push(gtx.Ops)
+				d.Size.Y += th.Selectable(gtx, &ct.more, th.Text(Body, th.Fg1, chatMore)).Size.Y
+				off.Pop()
+			}
+			return d
+		})
+		offsetBy(gtx, image.Pt(700, 560), func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = image.Point{}
+			return th.Button(gtx, &ct.other, Standard, "", "Other")
+		})
+		th.Find(gtx, &ct.f)
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}}
+	ct.settle()
+	return ct
+}
+
+func (s *window) settle() {
+	for range 12 {
+		s.frame()
+	}
+}
+
+func (s *window) shortcut(name key.Name, mods key.Modifiers) {
+	s.r.Queue(key.Event{Name: name, Modifiers: mods, State: key.Press})
+	s.settle()
+}
+
+// searches opens the Find of a window and types text over what is there.
+func (s *window) searches(f *Find, text string) {
+	s.shortcut("F", key.ModShortcut)
+	s.r.Queue(key.EditEvent{Range: key.Range{End: f.field.Editor.Len()}, Text: text})
+	s.settle()
+}
+
+// With Texts it finds in rows that are not in view, in their order, goes there, and Esc
+// selects it.
+func TestFindRows(t *testing.T) {
+	ct := newChatTest(true)
+	ct.searches(&ct.f, "needle")
+	if ct.f.of != 5 {
+		t.Fatalf("it finds %d, want 5", ct.f.of)
+	}
+	view := image.Rect(0, 0, 800, 600)
+	for n, row := range []int{50, 150, 250, 300, 350, 50} {
+		if ct.f.n != n%5+1 || !ct.drawn[row] {
+			t.Errorf("number %d is %d, and row %d is laid out: %v", n+1, ct.f.n, row, ct.drawn[row])
+		}
+		gtx := layout.Context{Source: ct.r.Source(), Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+		if r, there := ct.f.at.box(gtx, ct.f.from, ct.f.to); !there || !r.In(view) || r.Min.Y < 50 {
+			t.Errorf("number %d is at %v: %v", n+1, r, there)
+		}
+		ct.shortcut(key.NameReturn, 0)
+	}
+	ct.shortcut(key.NameReturn, key.ModShift)
+	ct.shortcut(key.NameReturn, key.ModShift)
+	ct.shortcut(key.NameEscape, 0)
+	if got := ct.copied(); got != "needle" || !ct.r.Source().Focused(&ct.rows[350].Selectable) {
+		t.Errorf("Esc at the last one, and %q was copied from row 350: %v", got, ct.r.Source().Focused(&ct.rows[350].Selectable))
+	}
+
+	ct = newChatTest(true)
+	ct.searches(&ct.f, "row 350")
+	if ct.f.of != 2 || ct.f.at != Findable(&ct.rows[350]) {
+		t.Errorf("of two texts in a row it is at %T, one of %d", ct.f.at, ct.f.of)
+	}
+	ct.shortcut(key.NameReturn, 0)
+	if ct.f.at != Findable(&ct.more) {
+		t.Error("the second text of the row does not come second")
+	}
+	ct.searches(&ct.f, "row 35") // it stays at that one, as it has this too
+	ct.shortcut(key.NameReturn, 0)
+	if ct.f.n != 4 || ct.f.at != Findable(&ct.rows[351]) {
+		t.Errorf("number %d is in %q, and row 351 comes after both texts of row 350", ct.f.n, ct.f.at.(*Selectable).text)
+	}
+
+	ct = newChatTest(false)
+	ct.searches(&ct.f, "needle")
+	if ct.f.of != 0 {
+		t.Errorf("without Texts it finds %d in rows that are not in view", ct.f.of)
+	}
+}
+
+// When the app says a text that it does not lay out, it gives up, and does not ask for
+// frames for ever. The person can scroll away from one, too.
+func TestFindGivesUp(t *testing.T) {
+	ct := newChatTest(true)
+	ghost := new(Selectable)
+	texts := ct.list.Texts
+	ct.list.Texts = func(i int) []Findable {
+		if i == 200 {
+			return []Findable{ghost.Says("a ghost")}
+		}
+		return texts(i)
+	}
+	ct.searches(&ct.f, "ghost")
+	ct.settle()
+	if ct.f.of != 1 || ct.f.moved {
+		t.Errorf("it finds %d, and still looks for it: %v", ct.f.of, ct.f.moved)
+	}
+	ct.shortcut(key.NameEscape, 0)
+	ct.r.Source().Execute(key.FocusCmd{Tag: &ct.other})
+	ct.settle()
+	ct.searches(&ct.f, "needle")
+	ct.list.ScrollTo(200)
+	ct.settle()
+	if ct.drawn[50] {
+		t.Error("it holds the list where it is")
+	}
+	ct.shortcut(key.NameEscape, 0)
+	ct.list.ScrollTo(50)
+	ct.settle()
+	if !ct.r.Source().Focused(&ct.other) {
+		t.Errorf("after Esc away from it, the keys do not go back, but are at %T", ct.r.Source().Focus())
+	}
+}
+
+// In a file it goes to the line, also far down, and selects it with Esc.
+func TestFindCode(t *testing.T) {
+	c := &Code{Numbers: true}
+	c.SetText("func first() {}\n" + strings.Repeat("\tx := 1 // đường\n", 3000) + "func Last() {}")
+	th, f := New(true, NewShaper(), Accent{}), new(Find)
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = gtx.Constraints.Max
+		th.CodeView(gtx, c)
+		th.Find(gtx, f)
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}}
+	s.settle()
+	s.searches(f, "FUNC")
+	if f.of != 2 || f.n != 1 || c.list.Position.First != 0 {
+		t.Errorf("it is at %d of %d, and scrolled to line %d", f.n, f.of, c.list.Position.First)
+	}
+	s.shortcut(key.NameReturn, 0)
+	gtx := layout.Context{Source: s.r.Source()}
+	r, there := c.box(gtx, f.from, f.to)
+	if f.n != 2 || !there || !r.In(image.Rect(0, 0, 800, 600)) {
+		t.Errorf("the last one is at %v: %v", r, there)
+	}
+	c.list.ScrollTo(2950)
+	c.list.Position.Offset = 15 // of a line that is 20 high
+	s.settle()
+	if r, there = c.box(gtx, f.from, f.to); there {
+		t.Errorf("it is at %v, and its line is not in view", r)
+	}
+	c.list.ScrollTo(0)
+	c.list.Position.Offset = 15
+	s.settle()
+	r, there = c.box(gtx, 0, len("func"))
+	if at := c.at(layout.FPt(r.Min.Add(r.Max).Div(2))); !there || at > len("func") || c.list.Position.Offset != 15 {
+		t.Errorf("in the middle of %v is the text at %d, scrolled by %d", r, at, c.list.Position.Offset)
+	}
+	s.shortcut(key.NameEscape, 0)
+	if got := s.copied(); got != "func" || c.lo != strings.LastIndex(c.text, "func") {
+		t.Errorf("Esc selects %q at %d", got, c.lo)
+	}
+	s.searches(f, "duong")
+	if f.of != 3000 {
+		t.Errorf("without accents it finds %d", f.of)
+	}
+	s.shortcut(key.NameEscape, 0)
+	if got := s.copied(); got != "đường" {
+		t.Errorf("Esc selects %q", got)
+	}
+}
+
+// A frame of a large file with nothing typed and with 100,000 found, and what each typed
+// letter costs before that.
+func BenchmarkFindCode(b *testing.B) {
+	c, th, f := new(Code), New(true, NewShaper(), Accent{}), new(Find)
+	c.SetText(strings.Repeat("\tif err != nil { return err }\n", 50000))
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = gtx.Constraints.Max
+		th.CodeView(gtx, c)
+		th.Find(gtx, f)
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}}
+	for _, what := range []string{"", "err"} {
+		b.Run("finds "+what, func(b *testing.B) {
+			s.searches(f, what)
+			for b.Loop() {
+				s.frame()
+			}
+		})
+	}
+	b.Run("a letter", func(b *testing.B) {
+		for b.Loop() {
+			occurs(c.text, "err", true)
+		}
+	})
 }

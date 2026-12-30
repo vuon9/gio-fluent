@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -50,6 +51,7 @@ type Code struct {
 
 	look codeLook
 	laid map[int][]codeRow
+	hunt hunt
 }
 
 // CodeToken is a part of a line, Len bytes long.
@@ -197,6 +199,9 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 		c.look, c.laid = look, nil
 	}
 	c.update(gtx)
+	if th.l.find != nil {
+		th.lays(c)
+	}
 	c.bar.update(gtx, &c.list, len(c.lines))
 
 	m := op.Record(gtx.Ops)
@@ -229,8 +234,14 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i int) layout.Dimensions 
 		marked = th.Select
 	}
 	lo, hi := c.lo-c.starts[i], c.hi-c.starts[i]
+	found := c.found(th, i)
 	for j, r := range rows {
 		at := image.Pt(look.left, top+j*look.height)
+		for _, f := range found {
+			if box, ok := c.span(r, f[0]-c.starts[i], f[1]-c.starts[i]); ok {
+				th.light(gtx, box.Add(at), th.l.find.at == Findable(c) && th.l.find.from == f[0])
+			}
+		}
 		if a, b := max(lo, r.start()), min(hi, r.to); lo < hi && (a < b || a == b && hi > b && j == len(rows)-1) {
 			x0, x1 := r.x(a).Floor(), r.x(b).Ceil()
 			if hi > r.to && j == len(rows)-1 { // the end of the line too
@@ -546,4 +557,84 @@ func runeStart(s string, n int) int {
 		n--
 	}
 	return n
+}
+
+func (c *Code) hunted() *hunt  { return &c.hunt }
+func (c *Code) tag() event.Tag { return c }
+
+func (c *Code) search(_ *Theme, what string) [][2]int { return c.hunt.look(c.text, what, true) }
+
+// found is what an open Find finds in line i.
+func (c *Code) found(th *Theme, i int) [][2]int {
+	if th.l.find == nil {
+		return nil
+	}
+	all := c.search(th, th.l.find.field.Text())
+	from, _ := slices.BinarySearchFunc(all, c.starts[i], func(h [2]int, at int) int { return h[0] - at })
+	to := from
+	for to < len(all) && all[to][0] <= c.starts[i]+len(c.lines[i]) {
+		to++
+	}
+	return all[from:to]
+}
+
+// span is where the bytes from and to of a line are in one of its rows, if there.
+func (c *Code) span(r codeRow, from, to int) (image.Rectangle, bool) {
+	a, b := max(from, r.start()), min(to, r.to)
+	if a >= b {
+		return image.Rectangle{}, false
+	}
+	return image.Rect(r.x(a).Floor(), 0, r.x(b).Ceil(), c.look.height), true
+}
+
+// line is the one that a place in the text is in.
+func (c *Code) line(at int) int {
+	i, ok := slices.BinarySearch(c.starts, at)
+	if !ok {
+		i--
+	}
+	return i
+}
+
+func (c *Code) box(gtx layout.Context, from, to int) (image.Rectangle, bool) {
+	area, p, i := gtx.Source.Bounds(c), c.list.Position, c.line(from)
+	if area.Empty() || i < p.First || i >= p.First+p.Count {
+		return image.Rectangle{}, false
+	}
+	y := c.over(i) - p.Offset
+	for j := p.First; j < i; j++ {
+		y += c.tall(j)
+	}
+	for j, r := range c.rows(i) {
+		if box, ok := c.span(r, from-c.starts[i], to-c.starts[i]); ok {
+			return box.Add(area.Min).Add(image.Pt(c.look.left, y+j*c.look.height)), true
+		}
+	}
+	return image.Rectangle{}, false
+}
+
+func (c *Code) pick(gtx layout.Context, _ *Theme, from, to int) {
+	c.lo, c.hi, c.anchor, c.pressed = from, to, [2]int{from, to}, true
+	gtx.Execute(key.FocusCmd{Tag: c})
+}
+
+// toRow is for a place in the text, whose line is the row.
+func (c *Code) toRow(at int) {
+	if i, p := c.line(at), c.list.Position; c.scrolls() && (i < p.First || i >= p.First+p.Count) {
+		c.list.Stop()
+		c.list.ScrollTo(i)
+	}
+}
+
+func (c *Code) show(gtx layout.Context, r image.Rectangle) image.Point {
+	if !c.scrolls() {
+		return image.Point{}
+	}
+	by := into(gtx, r, gtx.Source.Bounds(c))
+	by.X = 0
+	if by.Y != 0 {
+		c.list.Stop()
+		c.list.Position.Offset, c.list.Position.BeforeEnd = c.list.Position.Offset+by.Y, true
+	}
+	return by
 }

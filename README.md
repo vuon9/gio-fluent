@@ -67,7 +67,7 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 - **Charts:** bars and lines, with the values under the pointer. They can move when a filter changes them.
 - **Feedback:** alerts, notifications that can follow a task from start to end, a note beside a button, dialogs with one to three buttons or anything else in them, drawers that slide in from a side, badges, avatars, progress bars, also for work with no known end, meters, rings, and spinners.
 - **Chat:** messages, steps, and the box to write in.
-- **Text:** what people read can be selected with the mouse and copied, such as a reply or the text of a dialog. Cmd-F, or Ctrl-F, finds in it.
+- **Text:** what people read can be selected with the mouse and copied, such as a reply or the text of a dialog. Cmd-F, or Ctrl-F, finds in it and in code, also in the rows of a long list that are not in view.
 - **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.
 - **Command palette:** find a command by typing a part of its name.
 - **Icons:** a set from Microsoft's Fluent System Icons.

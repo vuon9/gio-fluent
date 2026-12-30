@@ -199,6 +199,11 @@ type Scroll struct {
 	// the round corners of a row.
 	Rows bool
 
+	// Texts is what a person can read in row i, from the top down, so that a Find finds
+	// in the rows that are not in view too: a Selectable with Says, or a Code. It is
+	// asked for all rows while a Find is open.
+	Texts func(i int) []Findable
+
 	bar scroller
 }
 
@@ -243,8 +248,18 @@ func (th *Theme) Scroll(gtx layout.Context, s *Scroll, n int, row layout.ListEle
 		s.bar.tall = append(s.bar.tall, make([]int, max(n-len(s.bar.tall), 0))...)[:n]
 	}
 	s.bar.update(gtx, &s.List, n)
-	defer th.scrollsIn(s)()
+	at, done := th.scrollsIn(s)
+	defer done()
+	if s.Texts != nil && th.l.find != nil {
+		for i := range n {
+			at(i)
+			for j, it := range s.Texts(i) {
+				th.finds(it, th.l.within, j)
+			}
+		}
+	}
 	one := func(gtx layout.Context, i int) layout.Dimensions {
+		at(i)
 		d := row(gtx, i)
 		if !s.Even {
 			s.bar.tall[i] = 1 + d.Size.Y + s.Gap
@@ -262,6 +277,13 @@ func (th *Theme) Scroll(gtx layout.Context, s *Scroll, n int, row layout.ListEle
 	defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, s)
 	return d
+}
+
+func (s *Scroll) toRow(i int) {
+	if p := s.Position; i < p.First || i >= p.First+p.Count {
+		s.Stop()
+		s.ScrollTo(i)
+	}
 }
 
 func (s *Scroll) show(gtx layout.Context, r image.Rectangle) image.Point {

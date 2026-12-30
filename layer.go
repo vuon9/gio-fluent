@@ -61,8 +61,9 @@ type layer struct {
 	find             *Find             // the one that is open
 	finds            bool              // it was laid out in this frame
 	findHigh         int               // how much of the top it takes
-	reads            []*Selectable     // the texts of this frame, while it is open
-	within           []shower          // what is laid out scrolls in these
+	reads            []Findable        // what it finds in, in this frame
+	within           []step            // what is laid out scrolls in these
+	frame            int               // how many there were
 	scaled           bool              // what is laid out is drawn smaller
 	bar              barIn             // the Toolbar that is laid out
 	tabTo            event.Tag         // where Tab went from a Toolbar
@@ -89,6 +90,7 @@ const (
 func (th *Theme) Begin(gtx layout.Context) {
 	l := &th.l
 	l.win, l.press = gtx.Constraints.Max, false
+	l.frame++
 	l.lists, l.list = l.list, false
 	if gtx.Source.Focus() != l.tabTo {
 		l.tabTo = nil
