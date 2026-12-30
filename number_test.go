@@ -242,3 +242,138 @@ func TestNumberDrag(t *testing.T) {
 		t.Errorf("the app set 50: it says %q, changed %d times", nt.n.Text(), nt.changed)
 	}
 }
+
+// With Commas a number has them, but while a person types in it. The caret stays
+// at its digit.
+func TestNumberCommas(t *testing.T) {
+	for _, tt := range []struct {
+		value  float64
+		digits int
+		says   string
+	}{
+		{1234, 0, "1,234"}, {123, 0, "123"}, {-123, 0, "-123"}, {-1234567.5, 0, "-1,234,567.5"}, {1000, 2, "1,000.00"}, {123456, -1, "123,456"}, {0, 0, "0"},
+	} {
+		nt := newNumberTest(NumberField{Value: tt.value, Digits: tt.digits, Commas: true})
+		typing := nt.n.Text()
+		nt.focus(&nt.other)
+		if nt.n.Text() != tt.says || typing != nt.n.format(tt.value) || nt.n.Value != tt.value {
+			t.Errorf("%v: it says %q, and %q while it has the keys; want %q", tt.value, nt.n.Text(), typing, tt.says)
+		}
+	}
+
+	nt := newNumberTest(NumberField{Value: 1234567, Commas: true})
+	nt.focus(&nt.other)
+	nt.n.Editor.SetCaret(6, 6) // in 1,234,567, before the 4 digits 4567
+	nt.focus(&nt.n.Field)
+	if at, _ := nt.n.Editor.Selection(); at != 5-1 || nt.n.Text() != "1234567" {
+		t.Errorf("the caret is at %d in %q", at, nt.n.Text())
+	}
+	nt.write("12,500")
+	nt.focus(&nt.other)
+	if nt.n.Value != 12500 || nt.n.Text() != "12,500" || nt.changed == 0 {
+		t.Errorf("typed with a comma it is %v, and says %q", nt.n.Value, nt.n.Text())
+	}
+}
+
+// With Round a step goes to a multiple of the step, with each of the sizes.
+func TestNumberRound(t *testing.T) {
+	for _, tt := range []struct {
+		n    NumberField
+		mods key.Modifiers
+		up   float64
+		down float64
+	}{
+		{NumberField{Value: 7, Step: 5}, 0, 10, 5},
+		{NumberField{Value: 10, Step: 5}, 0, 15, 5},
+		{NumberField{Value: -7, Step: 5}, 0, -5, -10},
+		{NumberField{Value: 7, Step: 5}, key.ModShift, 50, 0},
+		{NumberField{Value: 7.25, Step: 1}, key.ModAlt, 7.3, 7.2},
+		{NumberField{Value: .3, Step: .1}, 0, .4, .2},
+		{NumberField{Value: 7, Step: 5, Min: 1, Max: 8}, 0, 8, 5},
+	} {
+		for name, want := range map[key.Name]float64{key.NameUpArrow: tt.up, key.NameDownArrow: tt.down} {
+			n := tt.n
+			n.Round = true
+			nt := newNumberTest(n)
+			nt.send(key.Event{Name: name, Modifiers: tt.mods, State: key.Press})
+			if nt.n.Value != want {
+				t.Errorf("%v from %v by %v with %v: %v, want %v", name, tt.n.Value, tt.n.Step, tt.mods, nt.n.Value, want)
+			}
+		}
+	}
+}
+
+// The wheel steps a number only with Wheel, while it has the keys, and what is
+// around it does not scroll then.
+func TestNumberWheel(t *testing.T) {
+	for _, tt := range []struct {
+		id     string
+		wheel  bool
+		keys   bool
+		turn   f32.Point
+		mods   key.Modifiers
+		want   float64
+		scroll bool // the page scrolls
+	}{
+		{"up", true, true, f32.Pt(0, -48), 0, 8, false},
+		{"down", true, true, f32.Pt(0, 32), 0, 3, false},
+		{"sideways, with Shift", true, true, f32.Pt(-16, 0), key.ModShift, 15, false},
+		{"up to the limit", true, true, f32.Pt(0, -4000), 0, 20, false},
+		{"without the keys", true, false, f32.Pt(0, 32), 0, 5, true},
+		{"not asked for", false, true, f32.Pt(0, 32), 0, 5, true},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			th, n, area := New(true, NewShaper(), Accent{}), NumberField{Value: 5, Max: 20, Wheel: tt.wheel}, new(ScrollArea)
+			s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Max = image.Pt(200, 100)
+				return th.ScrollArea(gtx, area, func(gtx layout.Context) layout.Dimensions {
+					th.NumberField(gtx, &n)
+					return layout.Dimensions{Size: image.Pt(200, 1000)}
+				})
+			}}
+			s.frame()
+			if tt.keys {
+				s.r.Source().Execute(key.FocusCmd{Tag: &n.Editor})
+			}
+			s.frame()
+			s.frame()
+			s.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(50, 15), Scroll: tt.turn, Modifiers: tt.mods})
+			s.frame()
+			s.frame()
+			if n.Value != tt.want || (area.At.Y != 0) != tt.scroll {
+				t.Errorf("it is %v, and the page at %v; want %v, scrolled %v", n.Value, area.At, tt.want, tt.scroll)
+			}
+		})
+	}
+}
+
+// With Over a typed number past a limit stays, and has an error. Without, it
+// comes back to the limit.
+func TestNumberOver(t *testing.T) {
+	for _, tt := range []struct {
+		n     NumberField
+		typed string
+		value float64
+		err   string
+	}{
+		{NumberField{Min: 1, Max: 10, Over: true}, "12", 12, "Enter 10 or less."},
+		{NumberField{Min: 1, Max: 10, Over: true}, "0", 0, "Enter 1 or more."},
+		{NumberField{Min: 1, Max: 10, Over: true}, "7", 7, ""},
+		{NumberField{Max: 5000, Over: true, Commas: true}, "6000", 6000, "Enter 5,000 or less."},
+		{NumberField{Min: 1, Max: 10}, "12", 10, ""},
+	} {
+		tt.n.CheckAt, tt.n.Value = CheckOnLeave, 5
+		nt := newNumberTest(tt.n)
+		nt.write(tt.typed)
+		nt.focus(&nt.other)
+		if nt.n.Value != tt.value || nt.n.Err != tt.err {
+			t.Errorf("%q: %v and %q, want %v and %q", tt.typed, nt.n.Value, nt.n.Err, tt.value, tt.err)
+		}
+		nt.focus(&nt.n.Field)
+		nt.send(key.Event{Name: key.NameUpArrow, State: key.Press})
+		nt.frame()
+		if _, hi := nt.n.limits(); nt.n.Value > hi || nt.n.Err != "" {
+			t.Errorf("%q: after a step it is %v, with %q", tt.typed, nt.n.Value, nt.n.Err)
+		}
+	}
+}

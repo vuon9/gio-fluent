@@ -122,7 +122,7 @@ var name = rime.Field{Label: "Name", Hint: "webshop", Required: true}
 var repo = rime.Field{Label: "Repository", Hint: "https://", Icon: "branch_fork",
 	Err: "Start with https://"}
 var secret = rime.Field{Label: "Password", Password: true}
-var hourly = rime.NumberField{Field: rime.Field{Label: "Per hour", Before: "$"}, Value: 25, Max: 500, Digits: 2}
+var hourly = rime.NumberField{Field: rime.Field{Label: "Per hour", Before: "$"}, Value: 25, Max: 500, Digits: 2} // Commas, Round, Wheel and Over are options
 
 func fields(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

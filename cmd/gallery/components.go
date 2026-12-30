@@ -18,44 +18,45 @@ import (
 
 // parts is what the controls on their pages keep.
 type parts struct {
-	number              rime.NumberField
-	cost                rime.NumberField
-	weight              rime.NumberField
-	guests              rime.NumberField
-	noNumber            rime.NumberField
-	ctx                 rime.ContextMenu
-	tabs                rime.Tabs
-	names               []string // the tabs
-	slider              widget.Float
-	budget              rime.StepSlider
-	degrees             rime.StepSlider
-	speed               rime.StepSlider
-	price               rime.RangeSlider
-	hours               rime.RangeSlider
-	marks               rime.RangeSlider
-	least               rime.RangeSlider
-	level               rime.StepSlider
-	band                rime.RangeSlider
-	field, bad          rime.Field
-	off                 rime.Field
-	many, mono          rime.Field
-	secret              rime.Field
-	left, typed         rime.Field
-	paused, plan, terms rime.Field
-	fixed               rime.Field // these can only be read
-	fixedNumber         rime.NumberField
-	fixedSteps          rime.StepSlider
-	grow, small         rime.Field
-	steps               int
-	radio               int
-	clock               rime.TimePicker
-	days                [2]rime.DatePicker // a day alone, and with a time
-	ranges              [2]rime.DateRange  // the same
-	color               rime.ColorPicker   // in the page
-	accent              rime.ColorPicker   // opened by a button, as the two after it
-	marker              rime.ColorPicker
-	label               rime.ColorPicker
-	tree                rime.Tree
+	number                     rime.NumberField
+	cost                       rime.NumberField
+	weight                     rime.NumberField
+	guests                     rime.NumberField
+	noNumber                   rime.NumberField
+	budgetNumber, round, seats rime.NumberField
+	ctx                        rime.ContextMenu
+	tabs                       rime.Tabs
+	names                      []string // the tabs
+	slider                     widget.Float
+	budget                     rime.StepSlider
+	degrees                    rime.StepSlider
+	speed                      rime.StepSlider
+	price                      rime.RangeSlider
+	hours                      rime.RangeSlider
+	marks                      rime.RangeSlider
+	least                      rime.RangeSlider
+	level                      rime.StepSlider
+	band                       rime.RangeSlider
+	field, bad                 rime.Field
+	off                        rime.Field
+	many, mono                 rime.Field
+	secret                     rime.Field
+	left, typed                rime.Field
+	paused, plan, terms        rime.Field
+	fixed                      rime.Field // these can only be read
+	fixedNumber                rime.NumberField
+	fixedSteps                 rime.StepSlider
+	grow, small                rime.Field
+	steps                      int
+	radio                      int
+	clock                      rime.TimePicker
+	days                       [2]rime.DatePicker // a day alone, and with a time
+	ranges                     [2]rime.DateRange  // the same
+	color                      rime.ColorPicker   // in the page
+	accent                     rime.ColorPicker   // opened by a button, as the two after it
+	marker                     rime.ColorPicker
+	label                      rime.ColorPicker
+	tree                       rime.Tree
 }
 
 // swatches are the colors to pick with a click.
@@ -69,9 +70,12 @@ func newParts() parts {
 	p := parts{names: []string{"Files", "Changes", "Preview", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
 		number: rime.NumberField{Field: rime.Field{Label: "Amount"}, Value: 100},
 		cost:   rime.NumberField{Field: rime.Field{Before: "$"}, Value: 20, Max: 1000, Digits: 2}, weight: rime.NumberField{Field: rime.Field{Note: "kg"}, Value: 72.5, Max: 300, Step: .5},
-		guests:   rime.NumberField{Field: rime.Field{Hint: "How many", Help: "1 to 10"}, Empty: true, Min: 1, Max: 10, Digits: -1},
-		noNumber: rime.NumberField{Value: 3},
-		budget:   rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
+		guests:       rime.NumberField{Field: rime.Field{Hint: "How many", Help: "1 to 10"}, Empty: true, Min: 1, Max: 10, Digits: -1},
+		noNumber:     rime.NumberField{Value: 3},
+		budgetNumber: rime.NumberField{Field: rime.Field{Before: "$"}, Value: 1250000, Step: 1000, Commas: true},
+		round:        rime.NumberField{Field: rime.Field{Note: "min"}, Value: 7, Step: 5, Max: 120, Round: true, Wheel: true},
+		seats:        rime.NumberField{Field: rime.Field{Help: "Type 50", CheckAt: rime.CheckOnLeave}, Value: 4, Min: 1, Max: 20, Digits: -1, Over: true},
+		budget:       rime.StepSlider{Value: 60, Max: 200, Step: 5}, degrees: rime.StepSlider{Value: 4, Min: -20, Max: 20}, speed: rime.StepSlider{Value: 1, Min: .5, Max: 2, Step: .5},
 		price: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5}, hours: rime.RangeSlider{Values: []float64{9, 17}, Max: 24, Gap: 4},
 		least: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5, Fixed: []bool{true}},
 		marks: rime.RangeSlider{Values: []float64{20, 50, 80}, Gap: 5}, level: rime.StepSlider{Value: 35, Upright: true}, band: rime.RangeSlider{Values: []float64{30, 70}, Upright: true},
@@ -218,12 +222,13 @@ func (g *gallery) fields() []row {
 	field := func(f *rime.Field) layout.Widget {
 		return wide(260, func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, f) })
 	}
-	number := func(n *rime.NumberField) layout.Widget {
-		return wide(130, func(gtx layout.Context) layout.Dimensions {
+	numberIn := func(w unit.Dp, n *rime.NumberField) layout.Widget {
+		return wide(w, func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.NumberField(gtx, n)
 			return d
 		})
 	}
+	number := func(n *rime.NumberField) layout.Widget { return numberIn(130, n) }
 	// A field around a select and one around a checkbox.
 	plans := []string{"Free", "Team", "Company"}
 	plan := func(gtx layout.Context) layout.Dimensions {
@@ -268,6 +273,9 @@ func (g *gallery) fields() []row {
 		{name: "NumberField", states: []layout.Widget{number(&p.number)}},
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},
 		{name: "Whole, with limits", under: true, states: []layout.Widget{number(&p.guests)}},
+		{name: "With commas", under: true, states: []layout.Widget{numberIn(180, &p.budgetNumber)}},
+		{name: "Round steps, wheel", under: true, states: []layout.Widget{number(&p.round)}},
+		{name: "An error past a limit", under: true, states: []layout.Widget{numberIn(180, &p.seats)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(number(&p.noNumber))}},
 		{name: "Read-only", under: true, states: []layout.Widget{g.fixed(number(&p.fixedNumber))}},
 	}, append(g.lookups(), g.codeRows()...)...)

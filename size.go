@@ -249,6 +249,7 @@ const (
 	frostBlur  unit.Dp = 16
 	rise       unit.Dp = 8  // how far what opens comes up
 	dragEach   unit.Dp = 2  // of a drag for a step of a number
+	wheelEach  unit.Dp = 16 // how far the mouse wheel turns for a step
 	pressSlop  unit.Dp = 4  // a press may move, and still be a click
 	dragSlop   unit.Dp = 8  // a tab moves, before it is dragged
 	edge               = 12 // the room a popup keeps from the window's edge

@@ -46,6 +46,7 @@ type Field struct {
 	lead                               unit.Dp                                              // from the edge of the box to the icon, 0 for the usual
 	face                               func(gtx layout.Context) layout.Dimensions           // the box, when it is not the usual one
 	whole                              int                                                  // how long the text has to be, 0 for any length
+	past                               func() string                                        // what is wrong with its number, or ""
 	tags                               *chips                                               // before what is typed
 	textAt                             image.Point                                          // where the text was in the box, in the last frame
 	value                              func() string                                        // what is checked, when it is not the text

@@ -13,6 +13,7 @@ import (
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/unit"
 )
 
@@ -33,6 +34,10 @@ type NumberField struct {
 	Big      float64 // 10 steps when 0
 	Fine     float64 // a tenth of a step when 0
 	Digits   int     // after the point: 0 for as many as there are, -1 for whole numbers
+	Commas   bool    // 1234 is written as 1,234, but while it has the keys
+	Round    bool    // a step goes to the next multiple of it: from 7 to 10, in steps of 5
+	Wheel    bool    // the mouse wheel steps it, while it has the keys and the pointer is on it
+	Over     bool    // a typed number past a limit stays, and the field has an Err for it at CheckAt
 
 	arrows  [2]gesture.Click // up and down
 	next    time.Time        // when an arrow that is held steps again
@@ -43,6 +48,7 @@ type NumberField struct {
 	was     float64
 	none    bool
 	drawn   bool
+	wheel   struct{ by float32 } // how far it was turned since the last step
 }
 
 const (
@@ -61,12 +67,31 @@ func (th *Theme) NumberField(gtx layout.Context, n *NumberField) (layout.Dimensi
 	}
 	changed := n.update(gtx)
 	lo, hi := n.limits()
+	n.past = func() string { return n.pastLimit(lo, hi) }
 	n.drag = &n.label
 	n.end = func(gtx layout.Context, box image.Point, r unit.Dp) {
 		th.stepArrows(gtx, box, r, &n.arrows, [2]string{strings.TrimSpace("More " + n.Label), strings.TrimSpace("Less " + n.Label)},
 			[2]bool{n.Empty || n.Value < hi, n.Empty || n.Value > lo})
 	}
-	return th.Field(gtx, &n.Field), changed
+	d := th.Field(gtx, &n.Field)
+	if n.Wheel && n.focused {
+		defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+		defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+		event.Op(gtx.Ops, &n.wheel)
+	}
+	return d, changed
+}
+
+// pastLimit is what is wrong with a number that Over lets stay.
+func (n *NumberField) pastLimit(lo, hi float64) string {
+	switch {
+	case n.Empty:
+	case n.Value < lo:
+		return "Enter " + n.says(lo) + " or more."
+	case n.Value > hi:
+		return "Enter " + n.says(hi) + " or less."
+	}
+	return ""
 }
 
 // sync writes a number that the app set.
@@ -92,6 +117,9 @@ func (n *NumberField) update(gtx layout.Context) bool {
 	if n.Digits < 0 {
 		n.Editor.Filter = "0123456789"
 	}
+	if n.Commas {
+		n.Editor.Filter += ","
+	}
 	if lo < 0 {
 		n.Editor.Filter += "-"
 	}
@@ -111,6 +139,7 @@ func (n *NumberField) update(gtx layout.Context) bool {
 	}
 	n.press(gtx, lo, hi)
 	n.pull(gtx, lo, hi)
+	n.turn(gtx, lo, hi)
 	return n.Value != value || n.Empty != empty
 }
 
@@ -139,9 +168,9 @@ func (n *NumberField) keys(gtx layout.Context, lo, hi float64) {
 		}
 		switch e.Name {
 		case key.NameUpArrow:
-			n.step(n.by(e.Modifiers), lo, hi)
+			n.step(1, n.by(e.Modifiers), lo, hi)
 		case key.NameDownArrow:
-			n.step(-n.by(e.Modifiers), lo, hi)
+			n.step(-1, n.by(e.Modifiers), lo, hi)
 		case key.NameHome:
 			n.set(lo, lo, hi)
 		case key.NameEnd:
@@ -163,7 +192,7 @@ func (n *NumberField) press(gtx layout.Context, lo, hi float64) {
 			}
 			if e.Kind == gesture.KindPress {
 				gtx.Execute(key.FocusCmd{Tag: &n.Editor})
-				n.step(way*n.by(e.Modifiers), lo, hi)
+				n.step(way, n.by(e.Modifiers), lo, hi)
 				n.next = gtx.Now.Add(holdWait)
 			}
 		}
@@ -171,7 +200,7 @@ func (n *NumberField) press(gtx layout.Context, lo, hi float64) {
 			continue
 		}
 		if !gtx.Now.Before(n.next) {
-			n.step(way*n.by(0), lo, hi)
+			n.step(way, n.by(0), lo, hi)
 			n.next = gtx.Now.Add(holdEach)
 		}
 		gtx.Execute(op.InvalidateCmd{At: n.next})
@@ -192,7 +221,7 @@ func (n *NumberField) pull(gtx layout.Context, lo, hi float64) {
 		case pointer.Drag:
 			if steps := float32(int((e.Position.X - n.from) / each)); steps != 0 {
 				n.from += steps * each
-				n.step(float64(steps)*n.by(e.Modifiers), lo, hi)
+				n.step(float64(steps), n.by(e.Modifiers), lo, hi)
 			}
 		}
 	}
@@ -219,12 +248,40 @@ func (n *NumberField) by(m key.Modifiers) float64 {
 	return step
 }
 
-func (n *NumberField) step(by, lo, hi float64) {
+// step goes so many steps of size by, and with Round counts one to a multiple of
+// it as the first.
+func (n *NumberField) step(steps, by, lo, hi float64) {
 	from := n.Value
 	if n.Empty {
 		from = 0
 	}
-	n.set(from+by, lo, hi)
+	if n.Round {
+		const near = 1e-9 // 0.3 is 3 steps of 0.1, and not 2.9999999999999996
+		if at := from / by; steps > 0 {
+			from = math.Floor(at+near) * by
+		} else {
+			from = math.Ceil(at-near) * by
+		}
+	}
+	n.set(from+steps*by, lo, hi)
+}
+
+// turn takes the mouse wheel.
+func (n *NumberField) turn(gtx layout.Context, lo, hi float64) {
+	each, all := float32(gtx.Dp(wheelEach)), pointer.ScrollRange{Min: -1e6, Max: 1e6}
+	for n.Wheel {
+		ev, ok := gtx.Event(pointer.Filter{Target: &n.wheel, Kinds: pointer.Scroll, ScrollX: all, ScrollY: all}) // with Shift it goes sideways
+		if !ok {
+			return
+		}
+		if e, ok := ev.(pointer.Event); ok {
+			n.wheel.by -= e.Scroll.X + e.Scroll.Y
+			if steps := float32(int(n.wheel.by / each)); steps != 0 {
+				n.wheel.by -= steps * each
+				n.step(float64(steps), n.by(e.Modifiers), lo, hi)
+			}
+		}
+	}
 }
 
 // set makes v the number, and what is written.
@@ -247,15 +304,40 @@ func (n *NumberField) format(v float64) string {
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
+// says is v as it is written while nobody types.
+func (n *NumberField) says(v float64) string {
+	s := n.format(v)
+	if !n.Commas {
+		return s
+	}
+	end := strings.IndexByte(s, '.')
+	if end < 0 {
+		end = len(s)
+	}
+	for i := end - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
 // write makes the editor say what the number is.
 func (n *NumberField) write() {
 	s := ""
-	if !n.Empty {
+	switch {
+	case n.Empty:
+	case n.focused:
 		s = n.format(n.Value)
+	default:
+		s = n.says(n.Value)
 	}
-	if n.Editor.Text() != s {
+	if was := n.Editor.Text(); was != s {
+		caret := len(s)
+		if strings.ReplaceAll(was, ",", "") == s { // only the commas went, as it got the keys
+			caret, _ = n.Editor.Selection()
+			caret -= strings.Count(was[:caret], ",")
+		}
 		n.Editor.SetText(s)
-		n.Editor.SetCaret(len(s), len(s))
+		n.Editor.SetCaret(caret, caret)
 	}
 	n.said, n.was, n.none = s, n.Value, n.Empty
 }
@@ -270,6 +352,9 @@ func (n *NumberField) read(lo, hi float64) {
 	if s == "" {
 		n.Empty = true
 	} else if v, ok := parseNumber(s); ok {
+		if n.Over {
+			lo, hi = math.Inf(-1), math.Inf(1)
+		}
 		n.Value, n.Empty = n.fit(v, lo, hi), false
 	}
 	n.was, n.none = n.Value, n.Empty
