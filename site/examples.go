@@ -63,7 +63,7 @@ var groups = []group{
 	}},
 	{"feedback", "Feedback", []example{
 		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},
-		{id: "toasts", title: "Notifications", names: "Toast Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
+		{id: "toasts", title: "Notifications", names: "Toast Toasts.Add Toasts.Change Theme.ToastStack Theme.ToastBell Note Theme.NoteFor", size: image.Pt(640, 210), draw: toasts, window: true},
 		{id: "dialog", title: "Dialogs", names: "Dialog", size: image.Pt(640, 240), draw: dialog, window: true},
 		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
 		{id: "tips", title: "Tooltips", names: "Theme.TipFor Theme.Tip Theme.TipAbove Theme.Popup", size: image.Pt(640, 190), draw: tips, hover: image.Pt(270, 60)},
@@ -371,6 +371,18 @@ var notes rime.Toasts
 func saved() {
 	notes.Add(rime.Toast{Tone: rime.Success, Title: "Saved", Text: "Your notes are up to date.",
 		Action: "Undo", Do: func() { /* undo it */ }, For: 6 * time.Second})
+}
+
+// upload is a task that one notification follows from start to end.
+func upload(send func(done func(error))) {
+	id := notes.Add(rime.Toast{Busy: true, Text: "Uploading"})
+	send(func(err error) {
+		if err != nil {
+			notes.Change(id, rime.Toast{Tone: rime.Error, Title: "Could not upload", Text: err.Error()})
+			return
+		}
+		notes.Change(id, rime.Toast{Tone: rime.Success, Text: "Uploaded", For: 4 * time.Second})
+	})
 }
 
 func toasts(gtx layout.Context, th *rime.Theme) layout.Dimensions {

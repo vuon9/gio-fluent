@@ -6,9 +6,13 @@ import (
 	"slices"
 	"time"
 
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/widget"
 )
 
@@ -16,11 +20,18 @@ import (
 // the panels, newest at the top, each kept until its X, Clear all
 // or its action, or for a while (Toast.For). The stack hides into the bell
 // and a new toast shows it again. Keys and menus never close one.
+//
+// F6 goes to the newest one, and back to where the keys were. While the pointer
+// or the keys are on the stack, none goes by itself.
 type Toasts struct {
 	List []Toast // oldest first
 	Off  bool    // hidden into the window bar
 	n    int
 	btns map[string]*widget.Clickable
+
+	over, held bool      // the pointer is on the stack, and the time stands still
+	now        time.Time // of the last frame
+	back       event.Tag // what had the keys before F6
 }
 
 // Toast is one note or error, with an optional action button.
@@ -28,13 +39,15 @@ type Toast struct {
 	ID     int
 	Tone   Tone
 	Err    bool   // the same as Tone: Error
+	Busy   bool   // a spinner in place of the icon, until Toasts.Change says how it went
 	Title  string // over the text, "" for none
 	Text   string
 	Action string        // the button's label, "" for none
-	Do     func()        // what the button does
+	Do     func()        // what the button does. The toast closes, unless this changes it
 	For    time.Duration // how long it stays, 0 until it is closed
 	at     time.Time     // when it first showed
 	end    time.Time     // when it goes, set once it shows
+	rev    int           // how often it was changed
 }
 
 // toastsShown is how many toasts the stack shows; older ones wait under it.
@@ -47,18 +60,41 @@ const (
 	toastsSide = 26
 )
 
-// Add shows a toast; the same text again moves to the top.
-func (ts *Toasts) Add(t Toast) {
+// Add shows a toast; the same text again moves to the top. It returns the ID of
+// the toast, for Change.
+func (ts *Toasts) Add(t Toast) int {
 	ts.List = slices.DeleteFunc(ts.List, func(o Toast) bool { return o.Text == t.Text && o.Title == t.Title })
 	ts.n++
 	t.ID = ts.n
 	ts.List = append(ts.List, t)
 	ts.Off = false
+	return t.ID
+}
+
+// Change puts t in place of the toast with this ID, such as "Uploaded" for the
+// Busy one that said "Uploading", and starts its time again. When that one was
+// closed, t is added.
+func (ts *Toasts) Change(id int, t Toast) int {
+	i := slices.IndexFunc(ts.List, func(o Toast) bool { return o.ID == id })
+	if i < 0 {
+		return ts.Add(t)
+	}
+	t.ID, t.at, t.rev = id, ts.List[i].at, ts.List[i].rev+1
+	ts.List[i] = t
+	return id
 }
 
 // expire drops the toasts whose time is over, and asks for the frame the
 // next one goes in.
 func (ts *Toasts) expire(gtx layout.Context) {
+	if ts.held {
+		for i := range ts.List {
+			if t := &ts.List[i]; !t.end.IsZero() {
+				t.end = t.end.Add(gtx.Now.Sub(ts.now))
+			}
+		}
+	}
+	ts.now = gtx.Now
 	ts.List = slices.DeleteFunc(ts.List, func(t Toast) bool { return !t.end.IsZero() && !gtx.Now.Before(t.end) })
 	for i := range ts.List {
 		t := &ts.List[i]
@@ -92,7 +128,10 @@ func (ts *Toasts) btn(key string) *widget.Clickable {
 // closes it.
 func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 	th.toastClicks(gtx, ts)
+	th.toastKey(gtx, ts)
+	ts.hovers(gtx)
 	ts.expire(gtx)
+	ts.held = !ts.Off && len(ts.List) > 0 && (ts.over || ts.keyed(gtx) != "")
 	if len(ts.List) == 0 || ts.Off {
 		return layout.Dimensions{}
 	}
@@ -109,8 +148,70 @@ func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 		}))
 	}
 	return layout.Inset{Right: toastsSide, Top: toastsTop}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+		d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+		defer pointer.PassOp{}.Push(gtx.Ops).Pop() // the clicks go to the toasts
+		defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+		event.Op(gtx.Ops, ts)
+		return d
 	})
+}
+
+func (ts *Toasts) hovers(gtx layout.Context) {
+	for {
+		ev, ok := gtx.Event(pointer.Filter{Target: ts, Kinds: pointer.Enter | pointer.Leave | pointer.Cancel})
+		if !ok {
+			break
+		}
+		if e, ok := ev.(pointer.Event); ok {
+			ts.over = e.Kind == pointer.Enter
+		}
+	}
+	if ts.Off || len(ts.List) == 0 {
+		ts.over = false // it is not told that the pointer left
+	}
+}
+
+// keyed is the name of the button of the stack that has the keys, or "".
+func (ts *Toasts) keyed(gtx layout.Context) string {
+	for name, b := range ts.btns {
+		if name != "bell" && gtx.Focused(b) {
+			return name
+		}
+	}
+	return ""
+}
+
+// toastKey takes F6, which goes to the newest toast and back.
+func (th *Theme) toastKey(gtx layout.Context, ts *Toasts) {
+	if len(ts.List) == 0 || !th.onTop(ts) {
+		return
+	}
+	for {
+		ev, ok := gtx.Event(key.Filter{Name: key.NameF6})
+		if !ok {
+			return
+		}
+		if e, ok := ev.(key.Event); !ok || e.State != key.Press {
+			continue
+		}
+		if ts.keyed(gtx) != "" {
+			th.giveBack(gtx, ts.back)
+			continue
+		}
+		ts.back, ts.Off = gtx.Source.Focus(), false
+		ts.toNewest(gtx)
+	}
+}
+
+// toNewest gives the keys to the newest toast: to its action, or else its X.
+func (ts *Toasts) toNewest(gtx layout.Context) {
+	t := ts.List[len(ts.List)-1]
+	name := "x"
+	if t.Action != "" {
+		name = "a"
+	}
+	gtx.Execute(key.FocusCmd{Tag: ts.btn(fmt.Sprint(name, t.ID))})
+	gtx.Execute(op.InvalidateCmd{})
 }
 
 func (th *Theme) toastClicks(gtx layout.Context, ts *Toasts) {
@@ -121,6 +222,7 @@ func (th *Theme) toastClicks(gtx layout.Context, ts *Toasts) {
 	if clear.Clicked(gtx) {
 		ts.List = nil
 	}
+	keyed := ts.keyed(gtx) != ""
 	for _, t := range ts.List {
 		x, a := ts.btn(fmt.Sprint("x", t.ID)), ts.btn(fmt.Sprint("a", t.ID))
 		did := a.Clicked(gtx)
@@ -128,9 +230,17 @@ func (th *Theme) toastClicks(gtx layout.Context, ts *Toasts) {
 			t.Do()
 		}
 		if did || x.Clicked(gtx) {
-			ts.List = slices.DeleteFunc(ts.List, func(o Toast) bool { return o.ID == t.ID })
+			ts.List = slices.DeleteFunc(ts.List, func(o Toast) bool { return o.ID == t.ID && o.rev == t.rev })
 			gtx.Execute(op.InvalidateCmd{})
 		}
+	}
+	if keyed && (ts.Off || len(ts.List) == 0) { // what had the keys is gone
+		th.giveBack(gtx, ts.back)
+	} else if keyed && !slices.ContainsFunc(ts.List, func(t Toast) bool {
+		return gtx.Focused(ts.btn(fmt.Sprint("x", t.ID))) || gtx.Focused(ts.btn(fmt.Sprint("a", t.ID)))
+	}) &&
+		!gtx.Focused(hide) && !gtx.Focused(clear) {
+		ts.toNewest(gtx)
 	}
 }
 
@@ -166,7 +276,11 @@ func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 		}
 		icon, fg, _ := th.tone(t.Tone)
 		return th.Float(gtx, Clear, layout.Inset{Top: 12, Bottom: 13, Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-			return th.news(gtx, icon, fg, t.Title, t.Text, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
+			lead := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 20, fg) }
+			if t.Busy {
+				lead = func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }
+			}
+			return th.news(gtx, lead, t.Title, t.Text, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
 				return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
 			})
 		})
