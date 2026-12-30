@@ -29,11 +29,16 @@ func bareText(s string) string {
 // has says whether every word that is typed is in the item's name or its hint.
 func (it MenuItem) has(typed string) bool { return it.fits(typed, false) > 0 }
 
+// starts says whether typed, in bareText, starts its name or one of its Words.
+func (it MenuItem) starts(typed string) bool {
+	return strings.HasPrefix(bareText(it.Label), typed) || strings.Contains(" "+bareText(it.Words), " "+typed)
+}
+
 // fits is how well what is typed fits the item, or 0 when it does not. Each
-// word has to be in its name or its hint. With fuzzy, it is enough when the
+// word has to be in its name, its hint or its Words. With fuzzy, it is enough when the
 // letters of a word are in the name in that order, as in "hni" for Hanoi.
 func (it MenuItem) fits(typed string, fuzzy bool) int {
-	name, hint, sum := bareText(it.Label), bareText(it.Hint), 1
+	name, hint, sum := bareText(it.Label), bareText(it.Hint+" "+it.Words), 1
 	for _, word := range strings.Fields(bareText(typed)) {
 		fit := 0
 		switch i := strings.Index(name, word); {

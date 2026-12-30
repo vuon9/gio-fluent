@@ -726,7 +726,7 @@ func runList(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:menubar
-var appBar rime.Menubar
+var appBar = rime.Menubar{F10: true} // F10 goes to it. With Upright it goes from the top down
 var appMenu = []rime.MenubarMenu{
 	{Label: "File", Items: []rime.MenuItem{{Label: "New file", Key: "Cmd-N"}, {Label: "Open...", Key: "Cmd-O"}}},
 	{Label: "Edit", Items: []rime.MenuItem{{Label: "Copy", Key: "Cmd-C"}, {Label: "Paste", Key: "Cmd-V"}}},

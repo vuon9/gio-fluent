@@ -29,6 +29,7 @@ import (
 type MenuItem struct {
 	Icon, Label, Hint string
 	ID                string // what it is in Picked of a Combobox and a Listbox, where two have the same Label
+	Words             string // other names that typing finds it by: "trash bin" for Delete
 	Checked, Danger   bool
 	Off               bool       // it cannot be picked now: dim, and the keys go past it
 	Stay              bool       // a pick leaves the menu open, for one of a few with a tick
@@ -59,6 +60,8 @@ func (it MenuItem) id() string { return cmp.Or(it.ID, it.Label) }
 type Menu struct {
 	Open   bool
 	Right  bool   // the popup lines up with the button's right edge, for buttons at the right
+	Beside bool   // the popup is at the right of the button, or at its left with Right. Not for a Field
+	EscAll bool   // Esc in a sub menu closes the menu too, and not only the sub menu
 	Title  string // shown under the button while the pointer is on it, closed
 	Strong bool   // the label is a title: body size, semibold, full color
 	Bare   bool   // no chevron
@@ -101,6 +104,7 @@ type Menu struct {
 	letters
 	hl    int   // the item picked with the keys, -1 for none
 	bar   bool  // it is in a Menubar
+	wide  int   // the button at the least, in one that is Upright
 	glide glide // from the menu that was open before it
 	step  int   // Left and Right want the menu before or after it there
 }
@@ -126,7 +130,7 @@ func (m *Menu) shown(items []MenuItem, body int) []int {
 		switch {
 		case it.Heading:
 			head, group = i, q != "" && strings.Contains(strings.ToLower(it.Label), q)
-		case q == "" || group || strings.Contains(strings.ToLower(it.Label+" "+it.Hint), q):
+		case q == "" || group || strings.Contains(strings.ToLower(it.Label+" "+it.Hint+" "+it.Words), q):
 			if head >= 0 {
 				out, head = append(out, head), -1
 			}
@@ -154,7 +158,7 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	}
 	r, over := th.barButton(icon, label)
 	d := th.press(gtx, &m.button, semantic.Button, name, r, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Min = image.Point{}
+		gtx.Constraints.Min = image.Pt(m.wide, 0)
 		bg, fg := th.menuPaint(m, items)
 		if over {
 			return th.iconOver(gtx, icon, label, bg, fg)
@@ -632,9 +636,10 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, e key.E
 	switch e.Name {
 	case key.NameEscape, key.NameLeftArrow:
 		switch {
-		case len(m.subs) > 0:
+		case len(m.subs) > 0 && !(m.EscAll && e.Name == key.NameEscape):
 			m.closeSubs(max(level-1, 0))
-		case e.Name == key.NameEscape:
+		case e.Name == key.NameEscape || m.bar && m.Beside:
+			m.closeSubs(0)
 			m.Open = false
 			th.closed(gtx, m)
 		case m.bar:
@@ -646,7 +651,7 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, e key.E
 			m.closeSubs(level + 1)
 			m.openSub(spot{level, *hl})
 			m.firstSub(items)
-		} else if m.bar {
+		} else if m.bar && !m.Beside {
 			m.step = 1
 		}
 		return -1
@@ -704,7 +709,7 @@ func (m *letters) typeTo(gtx layout.Context, items []MenuItem, rows []int, at in
 		find, from = letter, at+1
 	}
 	for i := range rows {
-		if row := rows[(from+i)%len(rows)]; strings.HasPrefix(bareText(items[row].Label), find) {
+		if row := rows[(from+i)%len(rows)]; items[row].starts(find) {
 			return row
 		}
 	}
@@ -913,6 +918,16 @@ func (th *Theme) menuAt(gtx layout.Context, m *Menu, d, pd layout.Dimensions, up
 	}
 	if m.Right {
 		x = d.Size.X - pd.Size.X
+	}
+	if m.Beside {
+		var flipX int
+		x, flipX, y, flipY = d.Size.X+gap, -pd.Size.X-gap, 0, 0
+		if m.Right {
+			x, flipX = flipX, x
+		}
+		if m.placed && !th.across(gtx, m.org.X+x, pd.Size.X) && th.across(gtx, m.org.X+flipX, pd.Size.X) {
+			x = flipX
+		}
 	}
 	if m.placed {
 		x, y = th.place(gtx, m.org, x, y, flipY, pd.Size)

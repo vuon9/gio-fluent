@@ -221,6 +221,9 @@ func (th *Theme) menuHover(gtx layout.Context, m *Menu) {
 // beside the item it is of.
 func (th *Theme) menuSubs(gtx layout.Context, m *Menu, items []MenuItem, box image.Rectangle) {
 	gap, left := gtx.Dp(SpaceXS), m.Right
+	if m.Beside {
+		left = box.Max.X <= 0 // away from the button
+	}
 	top := m.top
 	for i := range m.subs {
 		s := &m.subs[i]
