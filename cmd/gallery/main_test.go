@@ -176,6 +176,11 @@ func TestForm(t *testing.T) {
 	s.press(f32.Pt(float32(b.Min.X)+20, float32(b.Min.Y)+4)) // the icon at its start is the field too
 	s.typed("https://example.com/webshop")
 	s.click(t, "Create project")
+	if _, ok := s.find("This is needed."); !ok || len(s.g.agent.all) != before {
+		t.Fatal("it went through with no radio button picked")
+	}
+	s.click(t, "My team")
+	s.click(t, "Create project")
 	if len(s.g.agent.all) != before+1 {
 		t.Fatal("a good form did not go through:", s.g.form.name.Err, s.g.form.repo.Err)
 	}

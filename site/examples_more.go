@@ -486,10 +486,15 @@ var email = rime.Field{Label: "Email", CheckAt: rime.CheckOnLeave, Check: func(t
 	return ""
 }}
 var password = rime.Field{Label: "Password", Password: true, Required: true}
-var enter widget.Clickable
+var rules = rime.Field{Required: true} // around the checkbox
+var agree, enter widget.Clickable
+var agreed string
 
 func account(gtx layout.Context, th *rime.Theme) layout.Dimensions {
-	form := rime.Form{&email, &password}
+	if agree.Clicked(gtx) {
+		agreed = map[string]string{"": "yes"}[agreed]
+	}
+	form := rime.Form{&email, &password, &rules}
 	if sent, _ := form.Sent(gtx, &enter); sent { // nothing is wrong with it
 		email.Err = "There is no account for this address." // what your server said
 		form.GoToWrong()
@@ -497,6 +502,11 @@ func account(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 16,
 		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &email) },
 		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &password) },
+		func(gtx layout.Context) layout.Dimensions { // any control can be in a form
+			return th.FieldOf(gtx, &rules, agreed, func(gtx layout.Context) layout.Dimensions {
+				return th.Checkbox(gtx, &agree, agreed != "", "I agree to the rules")
+			})
+		},
 		func(gtx layout.Context) layout.Dimensions {
 			return th.Button(gtx, &enter, rime.Primary, "", "Sign in")
 		})

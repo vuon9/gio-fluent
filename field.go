@@ -2,6 +2,7 @@ package rime
 
 import (
 	"image"
+	"time"
 
 	"gioui.org/gesture"
 	"gioui.org/io/event"
@@ -35,6 +36,7 @@ type Field struct {
 
 	Check   func(text string) string // what is wrong with the text, or "". It is for Err, at CheckAt
 	CheckAt CheckTime                // CheckOnSend, by the Form it is in, unless set
+	Wait    time.Duration            // with CheckOnType, how long after the last change it checks
 
 	was                                string // the text at the last frame
 	known, focused, typed, tried, take bool   // take is whether to take the keys
@@ -49,6 +51,8 @@ type Field struct {
 	value                              func() string                                        // what is checked, when it is not the text
 	under                              func(gtx layout.Context, box, org image.Point)       // draws what opens under the box, which is at org in the window
 	picks                              bool                                                 // Enter picks from that list, and does not send the form
+	other                              bool                                                 // it is around another control
+	due                                time.Time                                            // when it checks, after a Wait
 }
 
 // Text is what is typed in it.
@@ -107,6 +111,25 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	d.Baseline = d.Size.Y - over.Size.Y - box.Size.Y + box.Baseline
 	return d
+}
+
+// FieldOf is a Field around another control, such as a select, radio buttons or a
+// checkbox, for its Label, Help, Err, Required and Check. value is what is picked
+// in it, or "" for nothing. In a Form, f is checked as the others are.
+func (th *Theme) FieldOf(gtx layout.Context, f *Field, value string, control layout.Widget) layout.Dimensions {
+	f.other, f.value = true, func() string { return value }
+	f.face = func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = image.Point{}
+		m := op.Record(gtx.Ops)
+		d := control(gtx)
+		call := m.Stop()
+		ring := gtx.Dp(ringOut)
+		defer clip.Rect(image.Rectangle{Max: d.Size}.Inset(-ring)).Push(gtx.Ops).Pop()
+		event.Op(gtx.Ops, f) // to find what takes the keys in it
+		call.Add(gtx.Ops)
+		return d
+	}
+	return th.Field(gtx, f)
 }
 
 func (th *Theme) fieldLabel(gtx layout.Context, f *Field) layout.Dimensions {

@@ -2,10 +2,13 @@ package rime
 
 import (
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 )
 
@@ -32,7 +35,7 @@ type Form []*Field
 func (f Form) Sent(gtx layout.Context, send *widget.Clickable) (sent bool, wrong int) {
 	try := send.Clicked(gtx)
 	for _, x := range f {
-		if x.Lines > 0 || x.picks {
+		if x.Lines > 0 || x.picks || x.other {
 			continue
 		}
 		for {
@@ -60,7 +63,7 @@ func (f Form) Sent(gtx layout.Context, send *widget.Clickable) (sent bool, wrong
 // Check checks every field now, and goes to the first wrong one, as Sent does.
 func (f Form) Check() (wrong int) {
 	for _, x := range f {
-		x.tried, x.Err = true, x.problem()
+		x.tried, x.Err, x.due = true, x.problem(), time.Time{}
 	}
 	return f.GoToWrong()
 }
@@ -95,6 +98,9 @@ func (f *Field) problem() string {
 	}
 	n := len(strings.TrimSpace(f.said()))
 	if f.Required && n == 0 {
+		if f.other {
+			return "This is needed."
+		}
 		return "Fill this in."
 	}
 	if n > 0 && n < f.whole {
@@ -108,8 +114,12 @@ func (f *Field) problem() string {
 func (f *Field) checked(gtx layout.Context) {
 	if f.take {
 		f.take = false
-		gtx.Execute(key.FocusCmd{Tag: &f.Editor})
-		f.Editor.SetCaret(f.Editor.Len(), 0)
+		if stops := gtx.Source.StopsIn(f).In; !f.other {
+			gtx.Execute(key.FocusCmd{Tag: &f.Editor})
+			f.Editor.SetCaret(f.Editor.Len(), 0)
+		} else if len(stops) > 0 {
+			gtx.Execute(key.FocusCmd{Tag: stops[0]})
+		}
 	}
 	if !f.tried && f.CheckAt == CheckOnSend {
 		return
@@ -120,14 +130,23 @@ func (f *Field) checked(gtx layout.Context) {
 		}
 	}
 	text, focused := f.said(), gtx.Focused(&f.Editor)
+	if f.other {
+		focused = slices.Contains(gtx.Source.StopsIn(f).In, gtx.Source.Focus())
+	}
 	changed, left := f.known && text != f.was, f.focused && !focused
 	f.known, f.was, f.focused = true, text, focused
 	f.typed = f.typed || changed
 	switch {
+	case changed && f.CheckAt == CheckOnType && f.Wait > 0:
+		f.due = gtx.Now.Add(f.Wait)
+		gtx.Execute(op.InvalidateCmd{At: f.due})
 	case changed && f.CheckAt == CheckOnType, left && f.typed && f.CheckAt == CheckOnLeave:
 		f.tried = true
 		f.Err = f.problem()
 	case changed && f.tried:
 		f.Err = f.problem()
+	}
+	if !f.due.IsZero() && !gtx.Now.Before(f.due) {
+		f.tried, f.Err, f.due = true, f.problem(), time.Time{}
 	}
 }

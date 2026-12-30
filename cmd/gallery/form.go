@@ -17,7 +17,8 @@ import (
 
 type form struct {
 	name, repo, about rime.Field
-	who, model, limit int
+	see               rime.Field // around the radio buttons
+	who, model, limit int        // who is -1 until one is picked
 }
 
 var (
@@ -36,7 +37,8 @@ func newForm() form {
 				return ""
 			}},
 		about: rime.Field{Label: "What it is about", Hint: "A shop for board games, in Go and HTMX", Lines: 3},
-		limit: 5, model: 1,
+		see:   rime.Field{Label: "Who can see it", Required: true, Help: "You can change it later."},
+		limit: 5, model: 1, who: -1,
 	}
 }
 
@@ -49,7 +51,7 @@ func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
 		g.askWith(rime.Dialog{Title: "Start from a template", Text: "It fills in the form. You can change everything after.", Width: 640}, g.templateCards, nil, nil)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if sent, wrong := (rime.Form{&f.name, &f.repo}).Sent(gtx, g.btn("create")); wrong >= 0 {
+	if sent, wrong := (rime.Form{&f.name, &f.repo, &f.about, &f.see}).Sent(gtx, g.btn("create")); wrong >= 0 {
 		g.list("form").ScrollTo(wrong)
 	} else if sent {
 		name := strings.TrimSpace(f.name.Text())
@@ -135,16 +137,16 @@ func (g *gallery) formRows() []layout.Widget {
 		func(gtx layout.Context) layout.Dimensions {
 			bs := g.choice(gtx, "who", &f.who, whos)
 			th.Arrows(gtx, bs, f.who, true)
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Left: rime.SpaceXS, Bottom: rime.SpaceXS}.Layout(gtx, th.Label(rime.Body, th.Fg1, "Who can see it").Layout)
-				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, bs[0], f.who == 0, whos[0]) }),
-						layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, bs[1], f.who == 1, whos[1]) }))
-				}))
+			picked := ""
+			if f.who >= 0 {
+				picked = whos[f.who]
+			}
+			return th.FieldOf(gtx, &f.see, picked, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, bs[0], f.who == 0, whos[0]) }),
+					layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, bs[1], f.who == 1, whos[1]) }))
+			})
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			if g.btn("less").Clicked(gtx) {

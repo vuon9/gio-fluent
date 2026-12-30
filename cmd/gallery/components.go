@@ -18,40 +18,41 @@ import (
 
 // parts is what the controls on their pages keep.
 type parts struct {
-	number      rime.NumberField
-	cost        rime.NumberField
-	weight      rime.NumberField
-	guests      rime.NumberField
-	noNumber    rime.NumberField
-	ctx         rime.ContextMenu
-	tabs        rime.Tabs
-	names       []string // the tabs
-	slider      widget.Float
-	budget      rime.StepSlider
-	degrees     rime.StepSlider
-	speed       rime.StepSlider
-	price       rime.RangeSlider
-	hours       rime.RangeSlider
-	marks       rime.RangeSlider
-	least       rime.RangeSlider
-	level       rime.StepSlider
-	band        rime.RangeSlider
-	field, bad  rime.Field
-	off         rime.Field
-	many, mono  rime.Field
-	secret      rime.Field
-	left, typed rime.Field
-	grow, small rime.Field
-	steps       int
-	radio       int
-	clock       rime.TimePicker
-	days        [2]rime.DatePicker // a day alone, and with a time
-	ranges      [2]rime.DateRange  // the same
-	color       rime.ColorPicker   // in the page
-	accent      rime.ColorPicker   // opened by a button, as the two after it
-	marker      rime.ColorPicker
-	label       rime.ColorPicker
-	tree        rime.Tree
+	number              rime.NumberField
+	cost                rime.NumberField
+	weight              rime.NumberField
+	guests              rime.NumberField
+	noNumber            rime.NumberField
+	ctx                 rime.ContextMenu
+	tabs                rime.Tabs
+	names               []string // the tabs
+	slider              widget.Float
+	budget              rime.StepSlider
+	degrees             rime.StepSlider
+	speed               rime.StepSlider
+	price               rime.RangeSlider
+	hours               rime.RangeSlider
+	marks               rime.RangeSlider
+	least               rime.RangeSlider
+	level               rime.StepSlider
+	band                rime.RangeSlider
+	field, bad          rime.Field
+	off                 rime.Field
+	many, mono          rime.Field
+	secret              rime.Field
+	left, typed         rime.Field
+	paused, plan, terms rime.Field
+	grow, small         rime.Field
+	steps               int
+	radio               int
+	clock               rime.TimePicker
+	days                [2]rime.DatePicker // a day alone, and with a time
+	ranges              [2]rime.DateRange  // the same
+	color               rime.ColorPicker   // in the page
+	accent              rime.ColorPicker   // opened by a button, as the two after it
+	marker              rime.ColorPicker
+	label               rime.ColorPicker
+	tree                rime.Tree
 }
 
 // swatches are the colors to pick with a click.
@@ -76,6 +77,9 @@ func newParts() parts {
 		mono:   rime.Field{Lines: 3, Mono: true},
 		left:   rime.Field{Hint: "Your email", CheckAt: rime.CheckOnLeave, Check: wantAt},
 		typed:  rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Check: wantAt},
+		paused: rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Wait: 600 * time.Millisecond, Check: wantAt},
+		plan:   rime.Field{Label: "Plan", Help: "You can change it each month.", Required: true, CheckAt: rime.CheckOnLeave},
+		terms:  rime.Field{Err: "You have to agree first."},
 		secret: rime.Field{Password: true},
 		grow:   rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
 		small:  rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
@@ -209,6 +213,34 @@ func (g *gallery) fields() []row {
 			return d
 		})
 	}
+	// A field around a select and one around a checkbox.
+	plans := []string{"Free", "Team", "Company"}
+	plan := func(gtx layout.Context) layout.Dimensions {
+		items, label := make([]rime.MenuItem, len(plans)), ""
+		for i, name := range plans {
+			items[i] = rime.MenuItem{Label: name, Checked: g.picked["plan"] == i+1}
+			if items[i].Checked {
+				label = name
+			}
+		}
+		return th.FieldOf(gtx, &p.plan, label, func(gtx layout.Context) layout.Dimensions {
+			m := g.menu("plan")
+			m.Field, m.Hint = true, "Pick a plan"
+			d, i := th.Menu(gtx, m, "", label, items, false)
+			if i >= 0 {
+				g.picked["plan"] = i + 1
+			}
+			return d
+		})
+	}
+	terms := func(gtx layout.Context) layout.Dimensions {
+		if g.btn("terms").Clicked(gtx) {
+			g.on["terms"], p.terms.Err = !g.on["terms"], ""
+		}
+		return th.FieldOf(gtx, &p.terms, "", func(gtx layout.Context) layout.Dimensions {
+			return th.Checkbox(gtx, g.btn("terms"), g.on["terms"], "I agree to the rules")
+		})
+	}
 	return append([]row{
 		{name: "Field", states: []layout.Widget{wide(200, field(&p.field)), wide(200, field(&p.bad))}, line: layout.Baseline},
 		{name: "Small, for slim bars", under: true, states: []layout.Widget{field(&p.small)}},
@@ -217,8 +249,10 @@ func (g *gallery) fields() []row {
 		{name: "For code", under: true, states: []layout.Widget{field(&p.mono)}},
 		{name: "For a password", under: true, states: []layout.Widget{field(&p.secret)}},
 		{name: "Checks as you type", under: true, states: []layout.Widget{field(&p.typed)}, line: layout.Baseline},
+		{name: "After a pause", under: true, states: []layout.Widget{field(&p.paused)}, line: layout.Baseline},
 		{name: "Checks on leaving", under: true, states: []layout.Widget{field(&p.left)}, line: layout.Baseline},
 		{name: "Disabled", under: true, states: []layout.Widget{off(field(&p.off))}},
+		{name: "Around any control", under: true, states: []layout.Widget{wide(200, plan), wide(200, terms)}, line: layout.Baseline},
 		{name: "NumberField", states: []layout.Widget{number(&p.number)}},
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},
 		{name: "Whole, with limits", under: true, states: []layout.Widget{number(&p.guests)}},
