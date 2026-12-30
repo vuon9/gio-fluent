@@ -247,7 +247,7 @@ func TestTableResize(t *testing.T) {
 		{"too far to the left", 340, 0, "130 130 48 92", "180 180 48 92"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := newTableBench(20)
+			b := newTableBench(5) // no bar beside them
 			b.t.Boxes, b.t.Resize, b.cols = false, true, cols
 			b.frame()
 			b.send(pointer.Press, tc.from, 17, 0)

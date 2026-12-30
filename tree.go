@@ -65,7 +65,7 @@ func (th *Theme) Tree(gtx layout.Context, t *Tree) (layout.Dimensions, bool) {
 	}
 	before := t.rows
 	t.rows = make(map[string]*treeRow, len(before))
-	t.list.Even = true
+	t.list.Even, t.list.Rows = true, true
 	d := th.Scroll(gtx, &t.list, len(t.flat), func(gtx layout.Context, i int) layout.Dimensions {
 		l := t.flat[i]
 		r := before[l.ID]

@@ -54,6 +54,7 @@ var groups = []group{
 		{id: "cards", title: "Cards", names: "Theme.Card Theme.CardButton Theme.Divider Theme.Empty", size: image.Pt(640, 384), draw: cards},
 		{id: "settings", title: "Setting rows", names: "Theme.Group Theme.Setting Theme.Item Theme.Heading", size: image.Pt(640, 278), draw: settings},
 		{id: "list", title: "Lists", names: "Item Theme.ListItem Theme.Row Scroll", size: image.Pt(640, 224), draw: list},
+		{id: "listbox", title: "Lists to pick from", names: "Listbox Theme.Listbox", size: image.Pt(640, 336), draw: listbox},
 		{id: "tree", title: "Trees", names: "Tree TreeItem Theme.Tree", size: image.Pt(640, 290), draw: tree},
 		{id: "table", title: "Tables", names: "Table Table.Picks Theme.Table", size: image.Pt(640, 262), draw: table},
 		{id: "bars", title: "Charts", names: "Chart Series Theme.BarChart", size: image.Pt(640, 270), draw: bars, hover: image.Pt(300, 120)},

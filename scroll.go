@@ -2,10 +2,12 @@ package rime
 
 import (
 	"image"
+	"image/color"
 
 	"gioui.org/io/event"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
@@ -154,7 +156,49 @@ func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, 
 // many rows of one height, set Even.
 type Scroll struct {
 	layout.List
+	// Rows is for rows that are pressed or picked, such as a ListItem. They leave
+	// room for the bar while there is one, and what is cut off at the ends has
+	// the round corners of a row.
+	Rows bool
+
 	bar scroller
+}
+
+const (
+	barLane   unit.Dp = 10 // the room for a scroller beside the rows
+	thumbLane unit.Dp = 6  // and for the thin thumb of a menu
+)
+
+// rowList lays out l, a list with Rows, and leaves lane for its bar.
+func (th *Theme) rowList(gtx layout.Context, l *layout.List, n int, lane unit.Dp, row layout.ListElement) layout.Dimensions {
+	var d layout.Dimensions
+	var call op.CallOp
+	bar := l.Position.Length > gtx.Constraints.Max.Y // as it was in the last frame
+	room := gtx.Constraints.Max.X
+	for range 2 {
+		room = gtx.Constraints.Max.X
+		if bar {
+			room -= gtx.Dp(lane)
+		}
+		m := op.Record(gtx.Ops)
+		d = l.Layout(gtx, n, func(gtx layout.Context, i int) layout.Dimensions {
+			gtx.Constraints.Max.X = room
+			gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, room)
+			return row(gtx, i)
+		})
+		call = m.Stop()
+		if now := l.Position.Length > d.Size.Y; now == bar {
+			break
+		} else {
+			bar = now
+		}
+	}
+	if bar {
+		defer Shape(gtx, image.Pt(room, d.Size.Y), RadiusM).Push(gtx.Ops).Pop()
+		d.Size.X = gtx.Constraints.Max.X
+	}
+	call.Add(gtx.Ops)
+	return d
 }
 
 // Scroll lays out n rows, and asks row only for those in view.
@@ -166,13 +210,34 @@ func (th *Theme) Scroll(gtx layout.Context, s *Scroll, n int, row layout.ListEle
 		s.bar.tall = append(s.bar.tall, make([]int, max(n-len(s.bar.tall), 0))...)[:n]
 	}
 	s.bar.update(gtx, &s.List, n)
-	d := s.List.Layout(gtx, n, func(gtx layout.Context, i int) layout.Dimensions {
+	one := func(gtx layout.Context, i int) layout.Dimensions {
 		d := row(gtx, i)
 		if !s.Even {
 			s.bar.tall[i] = 1 + d.Size.Y + s.Gap
 		}
 		return d
-	})
+	}
+	var d layout.Dimensions
+	if s.Rows {
+		d = th.rowList(gtx, &s.List, n, barLane, one)
+	} else {
+		d = s.List.Layout(gtx, n, one)
+	}
 	s.bar.layout(gtx, th, &s.List, n, d.Size)
 	return d
+}
+
+// pickedRow fills a picked row with c. With picked rows over or under it, they
+// are one block.
+func pickedRow(gtx layout.Context, size image.Point, c color.NRGBA, over, under bool) {
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	r, top := gtx.Dp(RadiusM), 0
+	if over {
+		top = r
+	}
+	if under {
+		size.Y += r
+	}
+	defer op.Offset(image.Pt(0, -top)).Push(gtx.Ops).Pop()
+	Fill(gtx, size.Add(image.Pt(0, top)), RadiusM, c)
 }

@@ -193,19 +193,9 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 		picked = can[p.at]
 	}
 	if row := slices.Index(found, picked); picked >= 0 && row >= 0 {
-		pos := p.list.Position
-		switch {
-		case p.at == 0:
-			p.list.Position = layout.Position{}
-		case row < pos.First || row == pos.First && pos.Offset > 0:
-			p.list.ScrollTo(row)
-		case pos.Count > 0 && (row > pos.First+pos.Count-1 || row == pos.First+pos.Count-1 && pos.OffsetLast < 0):
-			p.list.ScrollTo(row)
-			p.list.ScrollBy(-float32(pos.Count - 2))
-		}
+		intoView(&p.list.List, row, p.at == 0)
 	}
-	d := p.list.Layout(gtx, len(found), func(gtx layout.Context, row int) layout.Dimensions {
-		gtx.Constraints.Max.X -= gtx.Dp(4) // for the scroll thumb
+	d := th.rowList(gtx, &p.list.List, len(found), thumbLane, func(gtx layout.Context, row int) layout.Dimensions {
 		i := found[row]
 		if cmds[i].Heading {
 			return th.menuItem(gtx, &p.rows[i], cmds[i], false)
@@ -224,4 +214,19 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 	d.Size.X = gtx.Constraints.Max.X
 	th.scrollThumb(gtx, &p.list.List, len(found), d.Size)
 	return d
+}
+
+// intoView scrolls l to a row that is not all in view. The first one that can be
+// picked shows what is over it too, such as its heading.
+func intoView(l *layout.List, row int, first bool) {
+	pos := l.Position
+	switch {
+	case first:
+		l.Position = layout.Position{}
+	case row < pos.First || row == pos.First && pos.Offset > 0:
+		l.ScrollTo(row)
+	case pos.Count > 0 && (row > pos.First+pos.Count-1 || row == pos.First+pos.Count-1 && pos.OffsetLast < 0):
+		l.ScrollTo(row)
+		l.ScrollBy(-float32(pos.Count - 2))
+	}
 }

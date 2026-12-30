@@ -92,9 +92,8 @@ type Menu struct {
 	ctx     bool               // a context menu: it opens at the pointer
 	since   time.Time          // when it opened
 	back    event.Tag          // what had the keys before
-	typed   string             // the letters typed to go to an item
-	typedAt time.Time
-	hl      int // the item picked with the keys, -1 for none
+	letters
+	hl int // the item picked with the keys, -1 for none
 }
 
 const (
@@ -624,9 +623,15 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, e key.E
 	return -1
 }
 
+// letters is what was typed to go to a name in a list.
+type letters struct {
+	typed   string
+	typedAt time.Time
+}
+
 // typeTo is the row that typing e goes to, or -1: the next one that starts with
 // what was typed in the last second. The same letter again goes on to another.
-func (m *Menu) typeTo(gtx layout.Context, items []MenuItem, rows []int, at int, e key.Event) int {
+func (m *letters) typeTo(gtx layout.Context, items []MenuItem, rows []int, at int, e key.Event) int {
 	letter := strings.ToLower(string(e.Name))
 	if e.Name == key.NameSpace {
 		letter = " "
@@ -642,7 +647,7 @@ func (m *Menu) typeTo(gtx layout.Context, items []MenuItem, rows []int, at int, 
 		find, from = letter, at+1
 	}
 	for i := range rows {
-		if row := rows[(from+i)%len(rows)]; strings.HasPrefix(strings.ToLower(items[row].Label), find) {
+		if row := rows[(from+i)%len(rows)]; strings.HasPrefix(bareText(items[row].Label), find) {
 			return row
 		}
 	}
@@ -650,7 +655,7 @@ func (m *Menu) typeTo(gtx layout.Context, items []MenuItem, rows []int, at int, 
 }
 
 // picks says whether e picks a row. Space is a letter while one types a name.
-func (m *Menu) picks(gtx layout.Context, e key.Event) bool {
+func (m *letters) picks(gtx layout.Context, e key.Event) bool {
 	return e.Name == key.NameReturn || e.Name == key.NameEnter || e.Name == key.NameSpace && (m.typed == "" || gtx.Now.Sub(m.typedAt) > time.Second)
 }
 
@@ -825,10 +830,14 @@ func (th *Theme) menuWidth(gtx layout.Context, items []MenuItem, least int) int 
 		return gtx.Constraints.Max.X
 	}
 	defer op.Record(gtx.Ops).Stop() // only measured
-	w := least
+	w, high := least, 0
 	for _, it := range items {
 		d := layout.Flex{}.Layout(gtx, th.menuRow(new(widget.Clickable), it, th.Fg1, layout.Rigid)...)
 		w = max(w, d.Size.X+gtx.Dp(2*menuPad+2*menuEdge))
+		high += d.Size.Y + gtx.Dp(15) // as menuItem pads it
+	}
+	if high > gtx.Constraints.Max.Y { // it scrolls
+		w += gtx.Dp(thumbLane)
 	}
 	return min(w, gtx.Constraints.Max.X)
 }
@@ -959,7 +968,7 @@ func (th *Theme) menuList(gtx layout.Context, m *Menu, items []MenuItem, vis []i
 	if m.list.Position.First >= len(vis) { // a narrower search
 		m.list.Position = layout.Position{}
 	}
-	d := m.list.Layout(gtx, len(vis), func(gtx layout.Context, i int) layout.Dimensions {
+	d := th.rowList(gtx, &m.list.List, len(vis), thumbLane, func(gtx layout.Context, i int) layout.Dimensions {
 		v := vis[i]
 		return th.menuLined(gtx, &m.items[v], items[v], v == m.hl || v == open, i > 0, &m.high[v])
 	})
