@@ -54,7 +54,7 @@ var (
 	filters = []string{"All", "Running", "Done", "Failed"}
 	columns = []rime.Column{
 		{Title: "Task", Sort: true}, {Title: "Status", Width: 120, Sort: true},
-		{Title: "Started", Width: 170, Sort: true}, {Title: "Time", Width: 90, End: true, Sort: true}, {Title: "Cost", Width: 90, End: true, Sort: true},
+		{Title: "Started", Width: 170, Sort: true, Goes: 1}, {Title: "Time", Width: 90, End: true, Sort: true, Goes: 2}, {Title: "Cost", Width: 90, End: true, Sort: true, Goes: 3},
 	}
 )
 
@@ -239,11 +239,15 @@ func (g *gallery) pace(gtx layout.Context) layout.Dimensions {
 		})
 	}
 	gtx.Constraints.Min.Y = 0 // the bar puts it in its middle
-	var kids []layout.FlexChild
-	if p.fps > 0 {
-		kids = append(kids, figure("Frames a second", fmt.Sprint(p.fps)), figure("Frame layout", ms(p.layout)))
+	find := figure("Search and sort", ms(p.find))
+	if p.fps == 0 {
+		return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, find)
 	}
-	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, append(kids, figure("Search and sort", ms(p.find)))...)
+	kids := []layout.FlexChild{figure("Frames a second", fmt.Sprint(p.fps)), figure("Frame layout", ms(p.layout))}
+	if gtx.Constraints.Max.X >= gtx.Dp(420) { // or the title has no room
+		kids = append(kids, find)
+	}
+	return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, kids...)
 }
 
 func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
