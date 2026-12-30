@@ -500,3 +500,27 @@ func account(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:popover
+var sharing = rime.Popover{} // Side, Align and Hover say where and when it opens
+var guest = rime.Field{Label: "Who can open it", Hint: "ann@example.com"}
+var invite widget.Clickable
+
+func popover(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if invite.Clicked(gtx) {
+		sharing.Open = false
+	}
+	return th.Popover(gtx, &sharing,
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &sharing.Button, rime.Standard, "", "Share")
+		},
+		func(gtx layout.Context) layout.Dimensions { // anything, with menus and pickers too
+			return column(gtx, 12,
+				func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &guest) },
+				func(gtx layout.Context) layout.Dimensions {
+					return th.Button(gtx, &invite, rime.Primary, "", "Invite")
+				})
+		})
+}
+
+//doc:end

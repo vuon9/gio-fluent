@@ -851,11 +851,15 @@ func (th *Theme) menuAt(gtx layout.Context, m *Menu, d, pd layout.Dimensions, up
 	return x, y
 }
 
-func (th *Theme) menuScrim(gtx layout.Context, m *Menu) {
+func (th *Theme) menuScrim(gtx layout.Context, m *Menu) { everywhere(gtx, &m.scrim) }
+
+// everywhere takes the clicks on all of the window, from wherever it is laid
+// out.
+func everywhere(gtx layout.Context, c *widget.Clickable) {
 	defer op.Offset(image.Pt(-8000, -8000)).Push(gtx.Ops).Pop()
 	g := gtx
 	g.Constraints = layout.Exact(image.Pt(16000, 16000))
-	m.scrim.Layout(g, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Min} })
+	c.Layout(g, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Min} })
 }
 
 func menuBody(items []MenuItem) int {
