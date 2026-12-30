@@ -60,9 +60,9 @@ func (mt *menubarTest) at(i int) f32.Point {
 		x += w + int(SpaceXS)
 	}
 	if mt.b.Upright {
-		return f32.Pt(20, float32(32+x+mt.b.sizes[i]/2))
+		return f32.Pt(float32(SpaceL), float32(int(ControlHeight)+x+mt.b.sizes[i]/2))
 	}
-	return f32.Pt(float32(x+mt.b.sizes[i]/2), 45)
+	return f32.Pt(float32(x+mt.b.sizes[i]/2), float32(ControlHeight+SmallHeight/2))
 }
 
 func (mt *menubarTest) click(i int) {
@@ -271,7 +271,7 @@ func TestMenubarOptions(t *testing.T) {
 	mt.click(0)
 	file := mt.b.menus[0].size.X
 	mt.move(mt.at(1))
-	if m := &mt.b.menus[1]; m.size.X != file || m.box.Min != image.Pt(file+int(SpaceXS), 0) || m.org != image.Pt(0, 32+mt.b.sizes[0]+int(SpaceXS)) {
+	if m := &mt.b.menus[1]; m.size.X != file || m.box.Min != image.Pt(file+int(SpaceXS), 0) || m.org != image.Pt(0, int(ControlHeight)+mt.b.sizes[0]+int(SpaceXS)) {
 		t.Errorf("Edit is %d wide and File %d, and its menu is at %v from %v", m.size.X, file, m.box.Min, m.org)
 	}
 }
@@ -281,21 +281,22 @@ func TestMenubarOptions(t *testing.T) {
 func TestMenubarAim(t *testing.T) {
 	for _, tt := range []struct {
 		id   string
-		step f32.Point
+		way  f32.Point // to the height of the next title
 		rest time.Duration
 		want string
 	}{
-		{"toward the menu", f32.Pt(6, 6), 0, "File"},
-		{"and a rest on the way", f32.Pt(6, 6), hoverDelay, "Edit"},
-		{"down", f32.Pt(0, 6), 0, "Edit"},
+		{"toward the menu", f32.Pt(1, 1), 0, "File"},
+		{"and a rest on the way", f32.Pt(1, 1), hoverDelay, "Edit"},
+		{"down", f32.Pt(0, 1), 0, "Edit"},
 	} {
 		mt := newMenubarTest()
 		mt.b.Upright, mt.now = true, time.Unix(1000, 0)
 		mt.frame()
 		mt.click(0)
 		at := mt.at(0)
+		step := tt.way.Mul((mt.at(1).Y - at.Y) / 6)
 		for range 6 {
-			at = at.Add(tt.step)
+			at = at.Add(step)
 			mt.move(at)
 		}
 		mt.now = mt.now.Add(tt.rest)

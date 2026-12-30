@@ -2,6 +2,7 @@ package rime
 
 import (
 	"cmp"
+	"flag"
 	"go/ast"
 	"go/importer"
 	"go/parser"
@@ -19,6 +20,11 @@ import (
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
+
+// go test . -size=dense runs the tests in that size.
+func init() {
+	flag.Func("size", "the Size to test in", func(s string) error { SetSize(Size(s)); return nil })
+}
 
 // Every size is in size.go. A part takes it from there by its name, so that all
 // of them follow SetSize.
@@ -93,7 +99,7 @@ func isSize(t types.Type) bool {
 // In each size, controls that stand beside each other are equally high, and the
 // gap between panes can be set on its own.
 func TestSetSize(t *testing.T) {
-	defer SetSize("")
+	defer SetSize(picked.size)
 	defer SetGap("")
 	th := New(true, NewShaper(), Accent{})
 	menu := []MenuItem{{Label: "One", Checked: true}, {Label: "Two"}}

@@ -33,7 +33,7 @@ func TestItemNarrow(t *testing.T) {
 			if d.Size.X != tc.width {
 				t.Errorf("%d wide, not %d", d.Size.X, tc.width)
 			}
-			if tc.fit && d.Size.Y > 52 || tc.under && d.Size.Y < 80 {
+			if tc.fit && d.Size.Y > int(twoLines)+2 || tc.under && d.Size.Y < int(twoLines)+32 {
 				t.Errorf("%d high", d.Size.Y)
 			}
 		})

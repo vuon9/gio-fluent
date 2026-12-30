@@ -113,7 +113,7 @@ func TestToastWaits(t *testing.T) {
 		tt.ts.Add(Toast{Text: "Saved", For: 4 * time.Second})
 		tt.wait(time.Second)
 		if by == "the pointer" {
-			tt.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(600, 90)})
+			tt.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: tt.where("Saved")})
 			tt.frame()
 		} else {
 			tt.keys(key.NameF6)
@@ -238,6 +238,7 @@ func TestToastForgets(t *testing.T) {
 // A note is over its control for a moment, and stays in the window.
 func TestNote(t *testing.T) {
 	for id, x := range map[string]int{"in the middle": 400, "at the edge": 760} {
+		half := int(ControlHeight) / 2 // of the control
 		th, n, c := New(true, NewShaper(), Accent{}), new(Note), new(widget.Clickable)
 		s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
 			return offsetBy(gtx, image.Pt(x, 300), func(gtx layout.Context) layout.Dimensions {
@@ -262,13 +263,13 @@ func TestNote(t *testing.T) {
 		if got := at(); !got.Empty() {
 			t.Errorf("%s: it is there before a click, at %v", id, got)
 		}
-		s.press(f32.Pt(float32(x+16), 316))
+		s.press(f32.Pt(float32(x+half), float32(300+half)))
 		s.now = s.now.Add(time.Second)
-		if got := at(); got.Empty() || got.Max.Y > 300 || !got.In(image.Rect(0, 0, 800-edge, 600)) || got.Min.X > x+16 || got.Max.X < x+16 {
+		if got := at(); got.Empty() || got.Max.Y > 300 || !got.In(image.Rect(0, 0, 800-edge, 600)) || got.Min.X > x+half || got.Max.X < x+half {
 			t.Errorf("%s: it is at %v, for a control at %d, 300", id, got, x)
 		}
-		if mid := (at().Min.X + at().Max.X) / 2; id == "in the middle" && (mid < x+15 || mid > x+17) {
-			t.Errorf("its middle is at %d, want it over the control's, at %d", mid, x+16)
+		if mid := (at().Min.X + at().Max.X) / 2; id == "in the middle" && (mid < x+half-1 || mid > x+half+1) {
+			t.Errorf("its middle is at %d, want it over the control's, at %d", mid, x+half)
 		}
 		s.now = s.now.Add(time.Second)
 		if got := at(); !got.Empty() {

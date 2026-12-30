@@ -325,7 +325,7 @@ func TestPopoverPreview(t *testing.T) {
 // It goes on its side of the control, on the other one when there is no room,
 // and never out of the window, which is 800 by 600.
 func TestPopoverPlace(t *testing.T) {
-	const w, h = 32, 32 // of the button
+	w, h := int(ControlHeight), int(ControlHeight) // of the button
 	for _, tt := range []struct {
 		id    string
 		p     Popover
@@ -494,7 +494,8 @@ func TestPopoverThrough(t *testing.T) {
 func TestPopoverPoints(t *testing.T) {
 	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
 	p := &Popover{size: image.Pt(40, 20)}
-	const high, keep = 7, 18 + 8
+	const high = 7
+	keep := gtx.Dp(RadiusL) + 8
 	for _, tt := range []struct {
 		id       string
 		box      image.Rectangle
@@ -504,9 +505,9 @@ func TestPopoverPoints(t *testing.T) {
 		{"over", image.Rect(-80, -110, 120, -10), image.Pt(100, 100+high), image.Pt(0, 1)},
 		{"right", image.Rect(50, -40, 250, 60), image.Pt(-high, 50), image.Pt(-1, 0)},
 		{"left", image.Rect(-210, -40, -10, 60), image.Pt(200+high, 50), image.Pt(1, 0)},
-		{"lined up at the start", image.Rect(0, 30, 200, 130), image.Pt(keep, -high), image.Pt(0, -1)},
+		{"lined up at the start", image.Rect(10, 30, 210, 130), image.Pt(keep, -high), image.Pt(0, -1)},
 		{"pushed in from the edge", image.Rect(-190, 30, 10, 130), image.Pt(200-keep, -high), image.Pt(0, -1)},
-		{"a small card", image.Rect(-10, 30, 30, 60), image.Pt(20, -high), image.Pt(0, -1)},
+		{"a small card", image.Rect(-10, 30, 20, 60), image.Pt(15, -high), image.Pt(0, -1)},
 	} {
 		if tip, out := p.points(gtx, tt.box); tip != tt.tip || out != tt.out {
 			t.Errorf("%s: %v to %v, want %v to %v", tt.id, tip, out, tt.tip, tt.out)

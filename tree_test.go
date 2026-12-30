@@ -16,7 +16,7 @@ import (
 	"gioui.org/unit"
 )
 
-// treeBench is a tree 300 by 180, so that 5 rows are in view.
+// treeBench is a tree 300 wide, with room for 5 rows.
 type treeBench struct {
 	th      *Theme
 	t       Tree
@@ -39,7 +39,7 @@ func newTreeBench() *treeBench {
 func (b *treeBench) frame() {
 	b.now = b.now.Add(20 * time.Millisecond)
 	ops := new(op.Ops)
-	_, changed := b.th.Tree(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(300, 180))}, &b.t)
+	_, changed := b.th.Tree(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(300, 5*int(RowHeight)))}, &b.t)
 	if changed {
 		b.changed++
 	}
@@ -49,7 +49,7 @@ func (b *treeBench) frame() {
 // click presses the row that is place down in the view, times times.
 func (b *treeBench) click(x float32, place, times int) {
 	b.now = b.now.Add(time.Second)
-	at := f32.Pt(x, 36*float32(place)+18)
+	at := f32.Pt(x, float32(RowHeight)*(float32(place)+.5))
 	for range times {
 		for _, k := range []pointer.Kind{pointer.Press, pointer.Release} {
 			b.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: at, Time: time.Duration(b.now.UnixNano())})

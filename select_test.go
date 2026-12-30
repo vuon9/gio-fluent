@@ -132,7 +132,7 @@ func TestSelectSeveral(t *testing.T) {
 	}{
 		{"one", 400, "", []int{1}, "Tuesday"},
 		{"all fit", 500, "", []int{0, 1, 2, 3, 4}, "Monday, Tuesday, Wednesday, Thursday, Friday"},
-		{"some fit", 220, "", []int{0, 1, 2, 3, 4}, "Monday, Tuesday +3"},
+		{"some fit", 200, "", []int{0, 1, 2, 3, 4}, "Monday, Tuesday +3"},
 		{"one fits", 130, "", []int{0, 1, 2, 3, 4}, "Monday +4"},
 		{"not even one", 90, "", []int{2, 3}, "Wednesday +1"},
 		{"none", 220, "", nil, "Any day"},

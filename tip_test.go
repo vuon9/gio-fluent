@@ -14,7 +14,7 @@ import (
 	"gioui.org/widget"
 )
 
-// tipTest is a window with a bar of three buttons that show only an icon, 40
+// tipTest is a window with a bar of three buttons that show only an icon, 8
 // apart, and a menu after them. Its clock is the test's.
 type tipTest struct {
 	*window
@@ -53,6 +53,12 @@ func (tt *tipTest) shows() string {
 	return strings.Join(out, " ")
 }
 
+// at is the middle of a button.
+func (tt *tipTest) at(i int) image.Point {
+	size := int(ControlHeight)
+	return image.Pt(size/2+i*(size+8), size/2)
+}
+
 func (tt *tipTest) to(at image.Point, wait time.Duration) {
 	tt.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(float32(at.X), float32(at.Y))})
 	tt.wait(0)
@@ -76,8 +82,8 @@ const tipRest = tipDelay + time.Millisecond
 
 // The first title waits for the pointer to rest, and the next ones do not.
 func TestTipPointer(t *testing.T) {
-	bold, italic, away := image.Pt(16, 16), image.Pt(56, 16), image.Pt(600, 400)
 	tt := newTipTest()
+	bold, italic, away := tt.at(0), tt.at(1), image.Pt(600, 400)
 	tt.to(bold, tipDelay/2)
 	tt.is(t, "at first", "")
 	tt.wait(tipRest / 2)
@@ -205,7 +211,7 @@ func TestTipGoes(t *testing.T) {
 // The titles go where Tips says, and to the other side where there is no room. In
 // an upright Toolbar they are at the right.
 func TestTipPlaces(t *testing.T) {
-	const size = 32
+	size := int(ControlHeight)
 	for _, tt := range []struct {
 		id    string
 		place TipPlace
@@ -219,7 +225,7 @@ func TestTipPlaces(t *testing.T) {
 		{"left", TipLeft, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Max.X < c.Min.X && tip.Min.Y < c.Max.Y }},
 		{"right, with no room", TipRight, image.Pt(760, 300), false, func(tip, c image.Rectangle) bool { return tip.Max.X < c.Min.X }},
 		{"over, with no room", TipOver, image.Pt(300, 0), false, func(tip, c image.Rectangle) bool { return tip.Min.Y > c.Max.Y }},
-		{"at the pointer", TipPointer, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Min == image.Pt(310+12, 310+18) }},
+		{"at the pointer", TipPointer, image.Pt(300, 300), false, func(tip, c image.Rectangle) bool { return tip.Min == image.Pt(310+int(tipFromX), 310+int(tipFromY)) }},
 		{"in an upright Toolbar", TipUnder, image.Pt(300, 300), true, func(tip, c image.Rectangle) bool { return tip.Min.X > c.Max.X }},
 	} {
 		th, c, bar := New(true, NewShaper(), Accent{}), new(widget.Clickable), &Toolbar{Upright: true}
@@ -241,7 +247,7 @@ func TestTipPlaces(t *testing.T) {
 		s.now = s.now.Add(tipRest)
 		s.frame()
 		s.frame()
-		tip, control := th.l.tipBox.Inset(4), image.Rectangle{Max: image.Pt(size, size)}.Add(tt.at)
+		tip, control := th.l.tipBox.Inset(int(SpaceXS)), image.Rectangle{Max: image.Pt(size, size)}.Add(tt.at)
 		if !th.l.tipSeen || !tt.ok(tip, control) {
 			t.Errorf("%s: it is at %v, of a control at %v", tt.id, tip, control)
 		}
@@ -264,7 +270,7 @@ func TestTipFollows(t *testing.T) {
 		s.frame()
 		s.now = s.now.Add(tipRest)
 		s.frame()
-		if got := th.l.tipBox.Inset(4).Min; got != at.Add(image.Pt(12, 18)) {
+		if got := th.l.tipBox.Inset(int(SpaceXS)).Min; got != at.Add(image.Pt(int(tipFromX), int(tipFromY))) {
 			t.Errorf("move %d to %v: it is at %v", i, at, got)
 		}
 	}

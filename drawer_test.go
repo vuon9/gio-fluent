@@ -82,6 +82,7 @@ func TestDrawerCloses(t *testing.T) {
 		return func(dt *drawerTest) { dt.press(f32.Pt(x, y)) }
 	}
 	esc := func(dt *drawerTest) { dt.keys(key.NameEscape) }
+	x := float32(paneGap + SpaceXL + SmallHeight/2) // from the corner of the window
 	for _, tt := range []struct {
 		id     string
 		beside bool
@@ -101,8 +102,8 @@ func TestDrawerCloses(t *testing.T) {
 		}, false, 0, true},
 		{"over: a click in it", false, click(600, 500), true, 0, false},
 		{"beside: a click in it", true, click(600, 500), true, 0, true},
-		{"over: the X", false, func(dt *drawerTest) { dt.press(f32.Pt(752, 48)) }, false, 0, true},
-		{"beside: the X", true, func(dt *drawerTest) { dt.press(f32.Pt(752, 48)) }, false, 0, true},
+		{"over: the X", false, click(800-x, x), false, 0, true},
+		{"beside: the X", true, click(800-x, x), false, 0, true},
 		{"over: Esc for a dialog over it", false, func(dt *drawerTest) {
 			dt.dialog = Dialog{Title: "Sure?", Action: "Yes"}
 			dt.dialog.Show()
@@ -157,8 +158,8 @@ func TestDrawerDrags(t *testing.T) {
 // The room it takes is that of the panel and the gap at the window's side, and
 // none once it is closed.
 func TestDrawerRoom(t *testing.T) {
-	for _, thin := range []bool{false, true} { // the gap is 12, or 1
-		size := map[bool]unit.Dp{false: 312, true: 301}[thin]
+	for _, thin := range []bool{false, true} { // the gap is that of the size, or 1
+		size := map[bool]unit.Dp{false: 300 + paneGap, true: 301}[thin]
 		for side, want := range map[Side]layout.Inset{FromRight: {Right: size}, FromLeft: {Left: size}, FromBottom: {Bottom: size}, FromTop: {Top: size}} {
 			dt := newDrawerTest(Drawer{From: side, Size: 300, Beside: true})
 			dt.th.Thin = thin

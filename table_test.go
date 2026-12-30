@@ -16,8 +16,8 @@ import (
 	"gioui.org/unit"
 )
 
-// tableBench is a table of n rows with boxes, 400 by 455, so that 10 rows are
-// in view, and what a mouse does to it.
+// tableBench is a table of n rows with boxes, 400 wide, with room for 10 rows, and
+// what a mouse does to it.
 type tableBench struct {
 	th      *Theme
 	t       Table
@@ -39,7 +39,7 @@ func newTableBench(n int) *tableBench {
 func (b *tableBench) frame() {
 	b.now = b.now.Add(20 * time.Millisecond)
 	ops := new(op.Ops)
-	gtx := layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, 455))}
+	gtx := layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, tableTop()+10*int(rowHeight)))}
 	picked := func(row int) bool { return b.on[row] }
 	if i := b.t.Clicked(gtx, b.n); i >= 0 {
 		b.clicked = append(b.clicked, i)
@@ -57,6 +57,9 @@ func (b *tableBench) frame() {
 	})
 	b.r.Frame(ops)
 }
+
+// tableTop is where the rows start.
+func tableTop() int { return int(headHeight) + 1 }
 
 // settle waits until nothing glides.
 func (b *tableBench) settle() {
@@ -79,7 +82,7 @@ func (b *tableBench) send(k pointer.Kind, x, y float32, mods key.Modifiers) {
 func (b *tableBench) box(place int, mods key.Modifiers) { b.click(20, place, mods) }
 
 func (b *tableBench) click(x float32, place int, mods key.Modifiers) {
-	y := 35 + 42*float32(place) + 21
+	y := float32(tableTop()) + float32(rowHeight)*(float32(place)+.5)
 	if place < 0 {
 		y = 17
 	}
@@ -132,7 +135,9 @@ func TestTablePicks(t *testing.T) {
 
 // The bar brings any of many rows into view, and only those are kept.
 func TestTableBar(t *testing.T) {
-	const x, top, bottom = 394, 36, 454
+	const x = 394
+	top := float32(tableTop() + 1)
+	bottom := top + 10*float32(rowHeight) - 2
 	b := newTableBench(50_000)
 	at := func(what string, from, to int) {
 		t.Helper()
@@ -156,7 +161,7 @@ func TestTableBar(t *testing.T) {
 	b.send(pointer.Release, x, top+(bottom-top)/4, 0)
 	at("a press beside the thumb", 10_000, 13_000)
 	first := b.t.list.Position.First
-	b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(x, 200), Scroll: f32.Pt(0, 420)})
+	b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(x, 200), Scroll: f32.Pt(0, 10*float32(rowHeight))})
 	b.frame()
 	b.frame()
 	at("the wheel over the bar", first+10, first+10)
@@ -169,14 +174,14 @@ func TestTableBar(t *testing.T) {
 func TestTableFling(t *testing.T) {
 	b := newTableBench(50_000)
 	for _, tc := range []struct {
-		by    float32
-		first int // the row at the top after it
-	}{{420, 10}, {42_000, 1010}, {420_000, 11_010}, {-42_000, 10_010}, {-21, 10_009}, {1e6, 33_819}, {1e6, 49_990}, {-420, 49_980}, {-1e6, 26_170}, {-1e6, 2_360}, {-1e6, 0}} {
+		by    float32 // rows
+		first int     // the row at the top after it
+	}{{10, 10}, {1000, 1010}, {10_000, 11_010}, {-1000, 10_010}, {-.5, 10_009}, {23_810, 33_819}, {23_810, 49_990}, {-10, 49_980}, {-23_810, 26_170}, {-23_810, 2_360}, {-23_810, 0}} {
 		b.asked = 0
-		b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(200, 200), Scroll: f32.Pt(0, tc.by)})
+		b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(200, 200), Scroll: f32.Pt(0, tc.by*float32(rowHeight))})
 		b.frame()
 		if got := b.t.list.Position.First; got != tc.first || b.asked > 40 {
-			t.Errorf("scrolled by %.0f: row %d is at the top, not %d, and %d cells were asked for", tc.by, got, tc.first, b.asked)
+			t.Errorf("scrolled by %v rows: row %d is at the top, not %d, and %d cells were asked for", tc.by, got, tc.first, b.asked)
 		}
 	}
 }
