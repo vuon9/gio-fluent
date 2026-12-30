@@ -405,10 +405,24 @@ func (g *gallery) menuRows() []row {
 	}
 	field := g.menu("field")
 	field.Field = true
+	names := []string{"Owner", "Status", "Started", "Cost"}
+	columns := g.menu("columns")
+	show := func(gtx layout.Context) layout.Dimensions {
+		items := make([]rime.MenuItem, len(names))
+		for i, n := range names {
+			items[i] = rime.MenuItem{Label: n, Checked: g.on["column "+n], Stay: true}
+		}
+		d, i := th.Menu(gtx, columns, "", "Columns", items, false)
+		if i >= 0 {
+			g.on["column "+names[i]] = !items[i].Checked
+		}
+		return d
+	}
 	noField := g.menu("no field")
 	noField.Field = true
 	return []row{
 		{name: "Menu, Field", states: []layout.Widget{size(g.menu("size")), size(field), off(size(noField))}},
+		{name: "Menu, Stay", states: []layout.Widget{show}},
 		{name: "IconMenu", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.IconMenu(gtx, more, "more_horizontal", false, menuItems)
 			return d
