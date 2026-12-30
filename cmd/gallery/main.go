@@ -114,6 +114,7 @@ type gallery struct {
 	filters    [2]int // what is picked over the first two charts
 
 	parts    parts
+	pops     runFilters
 	alerts   []*rime.Alert
 	links    []*link
 	link     string // the open one
@@ -136,6 +137,7 @@ func newGallery() *gallery {
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
 		parts:      newParts(),
+		pops:       newFilters(),
 		alerts:     newAlerts(),
 		charts:     newCharts(),
 		links:      newLinks(),
@@ -262,7 +264,7 @@ func (g *gallery) pages() []page {
 	group("Controls",
 		g.sheet("Buttons", "play", g.buttons), g.sheet("Text fields", "rename", g.fields), g.sheet("Choices", "checkbox_checked", g.choices),
 		g.sheet("Tabs", "window_console", g.views), g.sheet("Sliders", "filter", g.values), g.sheet("Dates and times", "calendar_ltr", g.dates),
-		g.sheet("Colors", "image", g.colors), g.sheet("Menus", "more_horizontal", g.menuRows))
+		g.sheet("Colors", "image", g.colors), g.sheet("Menus", "more_horizontal", g.menuRows), g.sheet("Popovers", "window_new", g.popovers))
 	group("Layout",
 		g.sheet("Cards", "notebook", g.cards), g.sheet("Side column", "panel_left_contract", g.sideRows), g.sheet("Lists", "list", g.listRows),
 		page{name: "Charts", icon: "data_bar_vertical", draw: g.chartPage})
