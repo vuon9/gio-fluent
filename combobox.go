@@ -41,8 +41,9 @@ func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (la
 	if !c.Several && len(c.Picked) > 1 {
 		c.Picked = c.Picked[:1]
 	}
+	picked := among(c.Picked)
 	for _, it := range items {
-		if it.ID != "" && slices.Contains(c.Picked, it.ID) {
+		if it.ID != "" && picked[it.ID] {
 			c.keep(it)
 		}
 	}
@@ -68,9 +69,9 @@ func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (la
 	if len(c.chips.names) > 0 {
 		c.tags = &c.chips
 	}
-	items = slices.Clone(items)
+	items, picked = slices.Clone(items), among(c.Picked) // the keys and the chips may have changed them
 	for i := range items {
-		items[i].Checked = slices.Contains(c.Picked, items[i].id())
+		items[i].Checked = picked[items[i].id()]
 		items[i].Stay = !items[i].Heading // room for the tick
 	}
 	at, text := c.at, c.Text()

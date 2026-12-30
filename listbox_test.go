@@ -201,3 +201,20 @@ func TestListboxScrolls(t *testing.T) {
 		t.Errorf("Home does not show the first heading: %+v", bt.l.list.Position)
 	}
 }
+
+// A frame takes hardly longer with many rows ticked.
+func BenchmarkListboxTicks(b *testing.B) {
+	for _, n := range []int{10, 1000, 10_000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			items, picked := make([]MenuItem, n), make([]string, n)
+			for i := range items {
+				picked[i] = fmt.Sprint("Town ", i)
+				items[i].Label = picked[i]
+			}
+			bt := newBoxTest(Listbox{Several: true, Ticks: true, Picked: picked}, items)
+			for b.Loop() {
+				bt.frame()
+			}
+		})
+	}
+}

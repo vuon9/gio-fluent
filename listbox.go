@@ -63,8 +63,7 @@ func (th *Theme) Listbox(gtx layout.Context, l *Listbox, items []MenuItem) (layo
 	}
 	shown := slices.Clone(items)
 	for i := range shown {
-		shown[i].Checked = l.Ticks && slices.Contains(l.Picked, items[i].id())
-		shown[i].Stay = l.Ticks
+		shown[i].Checked, shown[i].Stay = false, l.Ticks
 	}
 	shown = bared(shown)
 	defer th.dim(gtx)()
@@ -77,6 +76,7 @@ func (th *Theme) Listbox(gtx layout.Context, l *Listbox, items []MenuItem) (layo
 		if i < first || i >= end {
 			l.rows[i].Update(gtx.Source) // or it would miss a press before the next frame
 		}
+		shown[i].Checked = l.Ticks && picked(i) // only here, as there can be many rows and picks
 		return th.listboxRow(gtx, &l.rows[i], shown[i], picked(i), l.Across, func(gtx layout.Context, size image.Point) {
 			switch {
 			case picked(i) && !l.Ticks && l.Across:
@@ -113,7 +113,17 @@ func (l *Listbox) row(items []MenuItem, can []int) int {
 	if i := slices.IndexFunc(can, func(i int) bool { return items[i].id() == l.at }); i >= 0 {
 		return i
 	}
-	return slices.IndexFunc(can, func(i int) bool { return slices.Contains(l.Picked, items[i].id()) })
+	picked := among(l.Picked)
+	return slices.IndexFunc(can, func(i int) bool { return picked[items[i].id()] })
+}
+
+// among is for finding many names in names, which takes too long one by one.
+func among(names []string) map[string]bool {
+	in := make(map[string]bool, len(names))
+	for _, name := range names {
+		in[name] = true
+	}
+	return in
 }
 
 func (l *Listbox) clicks(gtx layout.Context, items []MenuItem, can []int, i int) {
@@ -163,9 +173,10 @@ func (l *Listbox) upTo(items []MenuItem, can []int, to int) {
 	if l.Ticks {
 		picked = slices.Clone(l.Picked)
 	}
+	in := among(picked)
 	for _, i := range can[min(from, to) : max(from, to)+1] {
-		if name := items[i].id(); !slices.Contains(picked, name) {
-			picked = append(picked, name)
+		if name := items[i].id(); !in[name] {
+			picked, in[name] = append(picked, name), true
 		}
 	}
 	l.Picked, l.at = picked, items[can[to]].id()
