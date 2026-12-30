@@ -41,6 +41,9 @@ type Field struct {
 	eye                                widget.Clickable
 	drag                               *gesture.Drag                                        // takes a drag of the label
 	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
+	tags                               *chips                                               // before what is typed
+	textAt                             image.Point                                          // where the text was in the box, in the last frame
+	value                              func() string                                        // what is checked, when it is not the text
 	under                              func(gtx layout.Context, box, org image.Point)       // draws what opens under the box, which is at org in the window
 	picks                              bool                                                 // Enter picks from that list, and does not send the form
 }
@@ -151,7 +154,15 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	if f.end != nil {
 		in.Right = stepRoom + 2
 	}
+	if f.tags != nil {
+		r = min(r, 16) // as with one row
+		in.Top, in.Bottom, in.Left = chipPad, chipPad, chipPad
+		if f.Icon != "" || f.Before != "" {
+			in.Left = 14
+		}
+	}
 	lead := gtx.Dp(in.Left) // what is before the text
+	var tagText, tagSize image.Point
 	edge, w := th.Stroke1, unit.Dp(1)
 	switch {
 	case f.Err != "":
@@ -193,6 +204,13 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					if f.Mono {
 						e.Font = th.Mono
 					}
+					if f.tags != nil {
+						e.Hint = ""
+						var d layout.Dimensions
+						d, tagText = f.tags.flow(gtx, th, e.Layout)
+						tagSize = d.Size
+						return d
+					}
 					return e.Layout(gtx)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -205,14 +223,29 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 		paint.FillShape(gtx.Ops, edge, ring(gtx, d.Size, r, w))
 		return d
 	})
+	if f.tags != nil {
+		at := image.Pt(lead, (d.Size.Y-tagSize.Y)/2)
+		off := op.Offset(at).Push(gtx.Ops)
+		f.tags.draw(gtx, th, r)
+		off.Pop()
+		tagText = tagText.Add(at)
+	}
 	if f.under != nil {
-		// The caret's place is known while the field has the keys, and the box is
-		// around it.
-		text := gtx.Source.FocusBounds()
-		f.under(gtx, d.Size, image.Pt(text.Min.X-lead, text.Min.Y-(d.Size.Y-text.Dy())/2))
+		// The place of the text in the last frame is known while the field has the
+		// keys, and the box is around it.
+		text, was := gtx.Source.FocusBounds(), f.textAt
+		f.textAt = image.Pt(lead, (d.Size.Y-text.Dy())/2)
+		if f.tags != nil {
+			f.textAt = tagText
+		}
+		f.under(gtx, d.Size, text.Min.Sub(was))
 	}
 	if f.end != nil { // over the box and not in it, where the cursor is the one for text
-		f.end(gtx, d.Size, r)
+		box := d.Size
+		if f.tags != nil { // beside the first row
+			box.Y = f.tags.boxes[0].Dy() + 2*gtx.Dp(chipPad)
+		}
+		f.end(gtx, box, r)
 	}
 	return d
 }

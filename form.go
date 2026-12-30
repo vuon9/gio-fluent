@@ -77,14 +77,22 @@ func (f Form) GoToWrong() int {
 	return -1
 }
 
+// said is what f stands for: its text, or what was picked in it.
+func (f *Field) said() string {
+	if f.value != nil {
+		return f.value()
+	}
+	return f.Text()
+}
+
 // problem is what is wrong with what is typed in f, or "".
 func (f *Field) problem() string {
 	if f.Check != nil {
-		if s := f.Check(f.Text()); s != "" {
+		if s := f.Check(f.said()); s != "" {
 			return s
 		}
 	}
-	if f.Required && strings.TrimSpace(f.Text()) == "" {
+	if f.Required && strings.TrimSpace(f.said()) == "" {
 		return "Fill this in."
 	}
 	return ""
@@ -106,7 +114,7 @@ func (f *Field) checked(gtx layout.Context) {
 			break
 		}
 	}
-	text, focused := f.Text(), gtx.Focused(&f.Editor)
+	text, focused := f.said(), gtx.Focused(&f.Editor)
 	changed, left := f.known && text != f.was, f.focused && !focused
 	f.known, f.was, f.focused = true, text, focused
 	f.typed = f.typed || changed

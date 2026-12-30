@@ -542,3 +542,17 @@ func autocomplete(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:combobox
+var stops = rime.Combobox{Several: true, Picked: []string{"Hanoi", "Oslo"}, // without Several, it picks one
+	Autocomplete: rime.Autocomplete{Field: rime.Field{Label: "Stops", Hint: "Find a city"}, Nothing: "No such city"}}
+
+func combobox(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	d, changed := th.Combobox(gtx, &stops, towns)
+	if changed {
+		fmt.Println("by way of", stops.Picked)
+	}
+	return d
+}
+
+//doc:end

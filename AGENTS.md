@@ -30,7 +30,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 
 - **`theme.go`**: colors, text sizes, fonts, and the accent. Start here.
 - **`corners.go`, `shape.go`, `glass.go`**: radii, the smooth corner curve, the panes, the blur, and the shadows.
-- **`controls.go`, `choice.go`, `field.go`, `autocomplete.go`, `match.go`, `form.go`, `number.go`, `menu.go`, `submenu.go`, `slider.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
+- **`controls.go`, `choice.go`, `field.go`, `autocomplete.go`, `combobox.go`, `match.go`, `form.go`, `number.go`, `menu.go`, `submenu.go`, `slider.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
 - **`calendar.go`, `clock.go`**: picking dates and times. **`color.go`, `colorspace.go`**: picking a color, and colors as numbers. **`popover.go`**: the card a button opens, for anything in it.
 - **`pane.go`, `tablook.go`, `group.go`, `item.go`, `table.go`**: title bars, tabs, settings groups and their rows, and tables.
 - **`tree.go`**: rows in rows that open, such as files in folders.
