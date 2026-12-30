@@ -69,7 +69,7 @@ var groups = []group{
 	}},
 	{"feedback", "Feedback", []example{
 		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},
-		{id: "toasts", title: "Notifications", names: "Toast Toasts.Add Toasts.Change Theme.ToastStack Theme.ToastBell Note Theme.NoteFor", size: image.Pt(640, 210), draw: toasts, window: true},
+		{id: "toasts", title: "Notifications", names: "Toast ToastCorner Toasts Toasts.Add Toasts.Change Theme.ToastStack Theme.ToastBell Note Theme.NoteFor", size: image.Pt(640, 210), draw: toasts, window: true},
 		{id: "dialog", title: "Dialogs", names: "Dialog", size: image.Pt(640, 240), draw: dialog, window: true},
 		{id: "drawer", title: "Drawers", names: "Drawer Drawer.Room Theme.Drawer", size: image.Pt(640, 300), draw: detailsPanel, window: true},
 		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
@@ -374,7 +374,7 @@ func alerts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:toasts
-var notes rime.Toasts
+var notes rime.Toasts // Corner and Most say where they are, and how many show
 
 func saved() {
 	notes.Add(rime.Toast{Tone: rime.Success, Title: "Saved", Text: "Your notes are up to date.",

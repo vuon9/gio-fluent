@@ -36,7 +36,9 @@ var notes = []struct {
 
 func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
 	th := g.th
-	rows := append([]row{{name: "Notifications"}, {name: "Toast", states: g.noteButtons()}}, g.uploadRows()...)
+	rows := append([]row{{name: "Notifications"}, {name: "Toast", states: g.noteButtons()},
+		{name: "In a corner", under: true, states: []layout.Widget{g.toastCorner}},
+		{name: "2 at once", under: true, states: []layout.Widget{g.flip("two toasts"), g.th.Text(rime.Caption, g.th.Fg3, "Older ones wait under them").Layout}}}, g.uploadRows()...)
 	rows = append(rows, row{name: "Dialogs"})
 	rows = append(rows, g.dialogRows()...)
 	rows = append(rows, g.drawerRows()...)
@@ -81,6 +83,14 @@ func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
 			return g.row(gtx, rows[i-1])
 		})
 	}, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ToastBell(gtx, &g.toasts) }))
+}
+
+// toastCorner picks where the notifications are, for all of the gallery.
+func (g *gallery) toastCorner(gtx layout.Context) layout.Dimensions {
+	names, corner := []string{"Top right", "Top left", "Bottom right", "Bottom left"}, int(g.toasts.Corner)
+	bs := g.choice(gtx, "corner", &corner, names)
+	g.toasts.Corner = rime.ToastCorner(corner)
+	return g.th.Segmented(gtx, bs, names, nil, corner)
 }
 
 func (g *gallery) noteButtons() []layout.Widget {

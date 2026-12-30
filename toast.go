@@ -1,11 +1,13 @@
 package rime
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"slices"
 	"time"
 
+	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -13,13 +15,15 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
 // Toasts are the layer's notes and errors: a stack at the top right over
 // the panels, newest at the top, each kept until its X, Clear all
-// or its action, or for a while (Toast.For). The stack hides into the bell
+// or its action, or for a while (Toast.For). One that is dragged to its side of
+// the window goes too. The stack hides into the bell
 // and a new toast shows it again. Keys and menus never close one.
 //
 // F6 goes to the newest one, and back to where the keys were. While the pointer
@@ -27,12 +31,101 @@ import (
 type Toasts struct {
 	List []Toast // oldest first
 	Off  bool    // hidden into the window bar
+	// Corner is another corner of the window for the stack. At the bottom the newest
+	// is the lowest one.
+	Corner ToastCorner
+	Most   int // how many show at once, 5 when it is 0. Older ones wait under them
+
 	n    int
 	btns map[string]*widget.Clickable
 
 	over, held bool      // the pointer is on the stack, and the time stands still
 	now        time.Time // of the last frame
 	back       event.Tag // what had the keys before F6
+	drags      map[int]*toastDrag
+	wide       int // of a toast, in the last frame
+}
+
+// ToastCorner is a corner of the window.
+type ToastCorner int
+
+const (
+	ToastTopRight ToastCorner = iota
+	ToastTopLeft
+	ToastBottomRight
+	ToastBottomLeft
+)
+
+func (c ToastCorner) left() bool   { return c == ToastTopLeft || c == ToastBottomLeft }
+func (c ToastCorner) bottom() bool { return c == ToastBottomRight || c == ToastBottomLeft }
+
+// toastDrag is a toast on its way to the side.
+type toastDrag struct {
+	drag gesture.Drag
+	from float32   // where it was pressed
+	by   float32   // how far it is from its place
+	let  time.Time // when it was let go, zero while it is held
+	away bool      // it goes, and not back
+}
+
+// toastGo is how long a toast takes away or back once it is let go.
+const toastGo = 160 * time.Millisecond
+
+// at is how far a toast is from its place now, on its way to out or back.
+func (d *toastDrag) at(gtx layout.Context, out float32) float32 {
+	if d.by == 0 || d.let.IsZero() {
+		return d.by
+	}
+	left := 1 - float32(gtx.Now.Sub(d.let))/float32(toastGo)
+	if left <= 0 {
+		left = 0
+	} else {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	left *= left * left // quick at first, then slow
+	if d.away {
+		return out - (out-d.by)*left
+	}
+	return d.by * left
+}
+
+func (ts *Toasts) dragging() bool {
+	for _, d := range ts.drags {
+		if d.drag.Dragging() {
+			return true
+		}
+	}
+	return false
+}
+
+// dragged takes the drags, and says whether the toast with this ID is gone now.
+func (ts *Toasts) dragged(gtx layout.Context, id int) bool {
+	d := ts.drags[id]
+	if d == nil {
+		return false
+	}
+	side := float32(1)
+	if ts.Corner.left() {
+		side = -1
+	}
+	for {
+		e, ok := d.drag.Update(gtx.Metric, gtx.Source, gesture.Horizontal)
+		if !ok {
+			break
+		}
+		if d.away {
+			continue
+		}
+		switch e.Kind {
+		case pointer.Press:
+			d.from, d.by, d.let = e.Position.X, 0, time.Time{}
+		case pointer.Drag:
+			d.by = max((e.Position.X-d.from)*side, 0)
+		default:
+			d.let, d.away = gtx.Now, e.Kind == pointer.Release && d.by > float32(ts.wide)/4
+		}
+	}
+	return d.away && gtx.Now.Sub(d.let) >= toastGo
 }
 
 // Toast is one note or error, with an optional action button.
@@ -51,7 +144,7 @@ type Toast struct {
 	rev    int           // how often it was changed
 }
 
-// toastsShown is how many toasts the stack shows; older ones wait under it.
+// toastsShown is how many toasts the stack shows, but for Toasts.Most.
 const toastsShown = 5
 
 // toastsTop keeps the stack under the panes' title bars, and toastsSide in the
@@ -124,35 +217,92 @@ func (ts *Toasts) btn(key string) *widget.Clickable {
 
 // ToastStack draws the stack: the newest toasts, under a slim head (the
 // count, Clear all, Hide) when there is more than one. A toast's action
-// closes it.
+// closes it. Lay it out in layout.NE over the whole window, also for another Corner.
 func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 	th.toastClicks(gtx, ts)
 	th.toastKey(gtx, ts)
 	ts.hovers(gtx)
 	ts.expire(gtx)
-	ts.held = !ts.Off && len(ts.List) > 0 && (ts.over || ts.keyed(gtx) != "")
+	ts.held = !ts.Off && len(ts.List) > 0 && (ts.over || ts.keyed(gtx) != "" || ts.dragging())
 	if len(ts.List) == 0 || ts.Off {
 		return layout.Dimensions{}
 	}
+	room := gtx.Constraints.Max
 	gtx.Constraints.Min = image.Point{}
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(2*toastsSide()), gtx.Dp(toastWide))
-	shown := ts.List[max(0, len(ts.List)-toastsShown):]
+	ts.wide = gtx.Constraints.Max.X
+	shown := ts.List[max(0, len(ts.List)-cmp.Or(ts.Most, toastsShown)):]
 	var kids []layout.FlexChild
 	if len(ts.List) > 1 {
 		kids = append(kids, layout.Rigid(th.toastHead(ts, shown)))
 	}
 	for _, t := range slices.Backward(shown) {
 		kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceS}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return Appear(gtx, t.at, th.toastCard(ts, t))
+			return Appear(gtx, t.at, func(gtx layout.Context) layout.Dimensions { return th.toastSlot(gtx, ts, t) })
 		}))
 	}
-	return layout.Inset{Right: toastsSide(), Top: toastsTop()}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	in := layout.Inset{Right: toastsSide(), Left: toastsSide(), Top: toastsTop()}
+	if ts.Corner.bottom() {
+		in.Top, in.Bottom = 0, toastsSide()
+		slices.Reverse(kids)
+		gtx.Constraints.Max.Y = 1e6 // the newest has room first, and the oldest go over the top
+	}
+	if ts.Corner.left() {
+		in.Right = 0
+	} else {
+		in.Left = 0
+	}
+	m := op.Record(gtx.Ops)
+	d := in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 		defer pointer.PassOp{}.Push(gtx.Ops).Pop() // the clicks go to the toasts
 		defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
 		event.Op(gtx.Ops, ts)
 		return d
 	})
+	stack := m.Stop()
+	at := image.Point{}
+	if ts.Corner != ToastTopRight { // else the app put it there
+		if !ts.Corner.left() {
+			at.X = room.X - d.Size.X
+		}
+		if ts.Corner.bottom() {
+			at.Y = room.Y - d.Size.Y
+		}
+		d = layout.Dimensions{Size: room}
+	}
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	stack.Add(gtx.Ops)
+	return d
+}
+
+// toastSlot is a toast where it is dragged to. Its place takes the drags.
+func (th *Theme) toastSlot(gtx layout.Context, ts *Toasts, t Toast) layout.Dimensions {
+	drag := ts.drags[t.ID]
+	if drag == nil {
+		drag = new(toastDrag)
+		if ts.drags == nil {
+			ts.drags = map[int]*toastDrag{}
+		}
+		ts.drags[t.ID] = drag
+	}
+	m := op.Record(gtx.Ops)
+	d := th.toastCard(ts, t)(gtx)
+	card := m.Stop()
+	area := clip.Rect{Max: d.Size}.Push(gtx.Ops)
+	drag.drag.Add(gtx.Ops)
+	area.Pop()
+	out := float32(d.Size.X + gtx.Dp(toastsSide()))
+	by := drag.at(gtx, out)
+	if by > 0 {
+		defer paint.PushOpacity(gtx.Ops, 1-by/out/2).Pop()
+	}
+	if ts.Corner.left() {
+		by = -by
+	}
+	defer op.Offset(image.Pt(int(by), 0)).Push(gtx.Ops).Pop()
+	card.Add(gtx.Ops)
+	return d
 }
 
 func (ts *Toasts) hovers(gtx layout.Context) {
@@ -228,7 +378,8 @@ func (th *Theme) toastClicks(gtx layout.Context, ts *Toasts) {
 		if did {
 			t.Do()
 		}
-		if did || x.Clicked(gtx) {
+		if did || x.Clicked(gtx) || ts.dragged(gtx, t.ID) {
+			delete(ts.drags, t.ID)
 			ts.List = slices.DeleteFunc(ts.List, func(o Toast) bool { return o.ID == t.ID && o.rev == t.rev })
 			gtx.Execute(op.InvalidateCmd{})
 		}
