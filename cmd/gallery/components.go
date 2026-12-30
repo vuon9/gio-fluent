@@ -383,7 +383,7 @@ var menuItems = []rime.MenuItem{
 	{Label: "Session", Heading: true},
 	{Icon: "rename", Label: "Rename", Key: "F2"},
 	{Icon: "pin", Label: "Pin", Hint: "Keeps it at the top of the list"},
-	{Icon: "folder", Label: "Move to", Sub: []rime.MenuItem{{Label: "Work"}, {Label: "Personal"}}},
+	{Icon: "folder", Label: "Move to", Sub: []rime.MenuItem{{Label: "Work", Sub: []rime.MenuItem{{Label: "Clients"}, {Label: "Team"}}}, {Label: "Personal"}, {Label: "Archive"}}},
 	{Icon: "archive", Label: "Archive", Hint: "Stop the agent first", Off: true},
 	{Icon: "delete", Label: "Delete", Danger: true},
 }
@@ -405,6 +405,12 @@ func (g *gallery) menuRows() []row {
 	}
 	field := g.menu("field")
 	field.Field = true
+	rest := g.menu("rest")
+	rest.Hover = true
+	hover := func(gtx layout.Context) layout.Dimensions {
+		d, _ := th.Menu(gtx, rest, "", "Rest here", menuItems, false)
+		return d
+	}
 	names := []string{"Owner", "Status", "Started", "Cost"}
 	columns := g.menu("columns")
 	show := func(gtx layout.Context) layout.Dimensions {
@@ -423,6 +429,7 @@ func (g *gallery) menuRows() []row {
 	return []row{
 		{name: "Menu, Field", states: []layout.Widget{size(g.menu("size")), size(field), off(size(noField))}},
 		{name: "Menu, Stay", states: []layout.Widget{show}},
+		{name: "Menu, Hover", states: []layout.Widget{hover}},
 		{name: "IconMenu", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.IconMenu(gtx, more, "more_horizontal", false, menuItems)
 			return d
