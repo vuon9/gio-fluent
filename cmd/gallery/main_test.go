@@ -103,6 +103,34 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// In the narrowest window every control of a row has all of its room, in lines
+// under each other when it takes more than one.
+func TestNarrowRows(t *testing.T) {
+	for _, tt := range []struct{ page, label string }{
+		{"Choices", "Signs"},
+		{"Choices", "Large"},
+		{"Choices", "Underline"},
+		{"Tabs", "server.go"},
+		{"Colors", "HSB"},
+		{"Menus", "Opens at the left"},
+		{"Menus", "Monday, Tuesday, Wednesday, Friday"},
+		{"Popovers", "Right"},
+		{"Cards", "Round"},
+		{"Feedback", "One line"},
+	} {
+		t.Run(tt.page+" "+tt.label, func(t *testing.T) {
+			s := newScreen(tt.page)
+			want, _ := s.find(tt.label)
+			s.wide = 420
+			s.frame()
+			got, ok := s.find(tt.label)
+			if !ok || want.Empty() || got.Size() != want.Size() || got.Max.X > s.wide {
+				t.Errorf("it is at %v, and has the size %v in a wide window", got, want.Size())
+			}
+		})
+	}
+}
+
 // A box over a group follows the boxes in it, and sets them all.
 func TestCheckAll(t *testing.T) {
 	labels := []string{"Tell me about", "Builds", "Reviews", "Asked of me", "Answers to mine"}

@@ -142,16 +142,23 @@ func (g *gallery) fixed(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions { return g.th.ReadOnly(gtx, w) }
 }
 
+// nameWide is the room for the name of a row, beside its states.
+const nameWide unit.Dp = 164
+
 func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
 	th := g.th
 	if r.states == nil {
 		return layout.Inset{Top: 28, Bottom: rime.SpaceSNudge}.Layout(gtx, th.Strong(rime.Subtitle, th.Fg1, r.name).Layout)
 	}
+	over := gtx.Constraints.Max.X < gtx.Dp(3*nameWide) // too narrow for both, so the name is over the states
 	in, name := layout.Inset{Top: rime.SpaceL, Bottom: rime.SpaceSNudge}, th.Strong(rime.List, th.Fg1, r.name).Layout
 	if r.under {
 		in.Top = 6
-		name = func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Left: 24}.Layout(gtx, th.Line(rime.Caption, th.Fg3, r.name).Layout)
+		name = th.Line(rime.Caption, th.Fg3, r.name).Layout
+		if !over {
+			name = func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Left: 24}.Layout(gtx, th.Line(rime.Caption, th.Fg3, r.name).Layout)
+			}
 		}
 	}
 	return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -159,20 +166,49 @@ func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
 		if line == layout.Start {
 			line = layout.Middle
 		}
+		states := func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = image.Point{}
+			return wrap(gtx, rime.SpaceM, line, r.states...)
+		}
+		if over {
+			return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(rime.SpaceXS)}.Layout(gtx, layout.Rigid(name), layout.Rigid(states))
+		}
 		return layout.Flex{Alignment: line}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(164), gtx.Dp(164)
+				gtx.Constraints.Min.X, gtx.Constraints.Max.X = gtx.Dp(nameWide), gtx.Dp(nameWide)
 				return name(gtx)
 			}),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min = image.Point{}
-				kids := make([]layout.FlexChild, 0, 2*len(r.states))
-				for _, w := range r.states {
-					kids = append(kids, layout.Rigid(w), layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout))
-				}
-				return layout.Flex{Alignment: line}.Layout(gtx, kids...)
-			}))
+			layout.Flexed(1, states))
 	})
+}
+
+// wrap lays out ws from left to right, and goes on in the next line with what
+// does not fit in this one.
+func wrap(gtx layout.Context, gap unit.Dp, align layout.Alignment, ws ...layout.Widget) layout.Dimensions {
+	var lines, line []layout.FlexChild
+	room := gtx.Constraints.Max.X
+	flush := func() {
+		kids := line
+		lines = append(lines, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Alignment: align, Gap: gtx.Dp(gap)}.Layout(gtx, kids...)
+		}))
+		line, room = nil, gtx.Constraints.Max.X
+	}
+	for _, w := range ws {
+		m := op.Record(gtx.Ops)
+		d := w(gtx)
+		draw := m.Stop()
+		if d.Size.X > room && line != nil {
+			flush()
+		}
+		line = append(line, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			draw.Add(gtx.Ops)
+			return d
+		}))
+		room -= d.Size.X + gtx.Dp(gap)
+	}
+	flush()
+	return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(gap)}.Layout(gtx, lines...)
 }
 
 // sheet is a page of one kind of control: a line for each, in all its states.
@@ -410,13 +446,11 @@ func (g *gallery) choices() []row {
 	radios := func(gtx layout.Context) layout.Dimensions {
 		bs := g.choice(gtx, "radio", &g.parts.radio, sizes)
 		th.Arrows(gtx, bs, g.parts.radio, true)
-		kids := make([]layout.FlexChild, len(bs))
+		kids := make([]layout.Widget, len(bs))
 		for i, b := range bs {
-			kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Radio(gtx, b, i == g.parts.radio, sizes[i])
-			})
+			kids[i] = func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, b, i == g.parts.radio, sizes[i]) }
 		}
-		return layout.Flex{Gap: gtx.Dp(12)}.Layout(gtx, kids...)
+		return wrap(gtx, rime.SpaceM, layout.Start, kids...)
 	}
 	styles := []string{"Bold", "Italic", "Underline"}
 	toggles := func(gtx layout.Context) layout.Dimensions {
@@ -428,13 +462,11 @@ func (g *gallery) choices() []row {
 			}
 		}
 		th.Arrows(gtx, bs, -1, false)
-		kids := make([]layout.FlexChild, len(bs))
+		kids := make([]layout.Widget, len(bs))
 		for i, b := range bs {
-			kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Toggle(gtx, b, "", styles[i], g.on[styles[i]])
-			})
+			kids[i] = func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, b, "", styles[i], g.on[styles[i]]) }
 		}
-		return layout.Flex{Gap: gtx.Dp(8)}.Layout(gtx, kids...)
+		return wrap(gtx, rime.SpaceS, layout.Start, kids...)
 	}
 	count := func(keys []string) (n int) {
 		for _, k := range keys {
@@ -491,14 +523,13 @@ func (g *gallery) choices() []row {
 		if g.btn("All of them").Clicked(gtx) {
 			g.parts.remembers.Click(on)
 		}
-		kids, keys := []layout.FlexChild{}, []string{}
+		kids, keys := []layout.Widget{}, []string{}
 		for i, k := range each {
 			g.on["in "+k] = on[i]
 			keys = append(keys, "in "+k)
-			kids = append(kids, in(0, func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, g.btn("in "+k), on[i], k) }))
+			kids = append(kids, func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, g.btn("in "+k), on[i], k) })
 		}
-		kids = append([]layout.FlexChild{in(0, all("All of them", keys))}, kids...)
-		return layout.Flex{Gap: gtx.Dp(12)}.Layout(gtx, kids...)
+		return wrap(gtx, rime.SpaceM, layout.Start, append([]layout.Widget{all("All of them", keys)}, kids...)...)
 	}
 	return []row{
 		{name: "Checkbox", states: []layout.Widget{check("check off", "Off"), check("check on", "On"), off(check("no check off", "Disabled")), off(check("no check on", "Disabled, on"))}},
@@ -544,10 +575,9 @@ func (g *gallery) views() []row {
 		{name: "From the top down", under: true, states: []layout.Widget{pick("tall seg", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.SegmentedUpright(gtx, bs, views, views, p)
 		})}},
-		{name: "SegmentedFill", states: []layout.Widget{pick("fill", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
-			gtx.Constraints.Max.X = gtx.Dp(360)
+		{name: "SegmentedFill", states: []layout.Widget{wide(360, pick("fill", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.SegmentedFill(gtx, bs, views, nil, p)
-		})}},
+		}))}},
 		{name: "Chips", states: []layout.Widget{pick("chips", views, func(gtx layout.Context, bs []*widget.Clickable, p int) layout.Dimensions {
 			return th.Chips(gtx, bs, views, p, []bool{false, false, true})
 		})}},
@@ -703,7 +733,7 @@ func (g *gallery) menuRows() []row {
 			if n > 0 && says != nil {
 				label = says(n)
 			}
-			gtx.Constraints.Max.X = gtx.Dp(room)
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(room))
 			d, i := th.Menu(gtx, m, "", label, items, false)
 			if i >= 0 {
 				g.on["day "+weekdays[i]] = !items[i].Checked
