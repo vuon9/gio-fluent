@@ -3,7 +3,6 @@ package rime
 import (
 	"cmp"
 	"image"
-	"slices"
 	"time"
 
 	"gioui.org/io/event"
@@ -29,6 +28,7 @@ type Drawer struct {
 	From   Side
 	Size   unit.Dp // how wide it is, or how high from the top or the bottom. 340 when it is 0, and dragging changes it
 	Beside bool
+	Stay   bool      // a click beside it does not close it
 	Focus  event.Tag // what has the keys when it opens, such as the editor of a field in it; nil for none
 	Open   bool      // the app sets it, and closing it here clears it
 
@@ -166,26 +166,21 @@ func (d *Drawer) update(gtx layout.Context, th *Theme) {
 	}
 	if d.Open {
 		d.drag(gtx, th)
-		if d.x.Clicked(gtx) || d.scrim.Clicked(gtx) || d.escape(gtx, th) {
+		beside := d.scrim.Clicked(gtx) && !d.Stay
+		if d.x.Clicked(gtx) || beside || d.escape(gtx, th) {
 			d.Open = false
 		}
 	}
-	if !d.Open && d.was && (!d.Beside || d.keysIn(gtx)) {
+	if !d.Open && d.was && (!d.Beside || keysIn(gtx, d)) {
 		th.giveBack(gtx, d.back)
 	}
 	d.was = d.Open
 }
 
-// keysIn says whether something in it has the keys.
-func (d *Drawer) keysIn(gtx layout.Context) bool {
-	at := gtx.Source.Focus()
-	return at != nil && (at == event.Tag(d) || slices.Contains(gtx.Source.StopsIn(d).In, at))
-}
-
 // escape says whether Esc is for it. What is open over it closes first.
 func (d *Drawer) escape(gtx layout.Context, th *Theme) (esc bool) {
 	filters := []event.Filter{key.FocusFilter{Target: d}}
-	if !th.MenuOpen() && (!d.Beside && th.onTop(d) || d.Beside && th.l.top == nil && d.keysIn(gtx)) {
+	if !th.MenuOpen() && (!d.Beside && th.onTop(d) || d.Beside && th.l.top == nil && keysIn(gtx, d)) {
 		filters = append(filters, key.Filter{Name: key.NameEscape})
 	}
 	for {

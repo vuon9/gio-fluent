@@ -207,9 +207,13 @@ func TestRuns(t *testing.T) {
 	s.click(t, "Remove unused images")
 	row, _ := s.find("Move the images to storage")
 	s.click(t, "Delete 1")
-	s.press(f32.Pt(float32(row.Min.X+5), float32(row.Min.Y+5))) // beside the dialog: cancels, and does not pick the row
-	if s.g.dialog.Open || r.picks != 1 || len(r.all) != all {
-		t.Fatal("a click beside the dialog did more than close it", r.picks)
+	s.press(f32.Pt(float32(row.Min.X+5), float32(row.Min.Y+5))) // beside a dangerous dialog: does nothing
+	if !s.g.dialog.Open || r.picks != 1 || len(r.all) != all {
+		t.Fatal("a click beside the dialog did something", r.picks)
+	}
+	s.click(t, "Cancel")
+	if s.g.dialog.Open || len(r.all) != all {
+		t.Fatal("Cancel did more than close it")
 	}
 	s.click(t, "Delete 1")
 	s.click(t, "Delete 1 run")
