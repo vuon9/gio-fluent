@@ -368,6 +368,32 @@ func TestSourceFocusBounds(t *testing.T) {
 	}
 }
 
+func TestSourceBounds(t *testing.T) {
+	r, tag, ops := new(Router), new(int), new(op.Ops)
+	frame := func(there bool) {
+		ops.Reset()
+		r.Source().Event(pointer.Filter{Target: tag, Kinds: pointer.Press})
+		if there {
+			off := op.Offset(image.Pt(30, 40)).Push(ops)
+			area := clip.Rect(image.Rect(0, 0, 10, 20)).Push(ops)
+			event.Op(ops, tag)
+			area.Pop()
+			off.Pop()
+		}
+		r.Frame(ops)
+	}
+	for _, there := range []bool{false, true, false} {
+		frame(there)
+		want := image.Rectangle{}
+		if there {
+			want = image.Rect(30, 40, 40, 60)
+		}
+		if got := r.Source().Bounds(tag); got != want {
+			t.Errorf("there %v: %v, want %v", there, got, want)
+		}
+	}
+}
+
 func TestSourceStopsIn(t *testing.T) {
 	r, ops := new(Router), new(op.Ops)
 	group, tags := new(int), make([]int, 5)

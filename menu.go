@@ -1146,12 +1146,14 @@ func (th *Theme) popup(gtx layout.Context, w layout.Widget) layout.Dimensions {
 func (th *Theme) Float(gtx layout.Context, tint color.NRGBA, in layout.Inset, w layout.Widget) layout.Dimensions {
 	bar := th.l.bar
 	th.l.bar = barIn{} // what opens from a Toolbar is not in it
+	within := th.l.within
+	th.l.within = nil
 	glides := th.l.morph
 	th.l.morph = nil
 	m := op.Record(gtx.Ops)
 	d := in.Layout(gtx, w)
 	call := m.Stop()
-	th.l.bar = bar
+	th.l.bar, th.l.within = bar, within
 	if glides != nil {
 		glides.drawIn(gtx, th, d.Size, call)
 		return d

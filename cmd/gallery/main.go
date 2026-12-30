@@ -104,6 +104,7 @@ type gallery struct {
 	picked       map[string]int
 	menus        map[string]*rime.Menu
 	toasts       rime.Toasts
+	finder       rime.Find // Cmd-F, on every page
 	dialog       rime.Dialog
 	invite, find rime.Field // in dialogs of the Feedback page
 	palette      rime.Palette
@@ -349,6 +350,7 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 		g.toasts.Most = 2
 	}
 	layout.NE.Layout(top, func(gtx layout.Context) layout.Dimensions { return th.ToastStack(gtx, &g.toasts) })
+	th.Find(gtx, &g.finder)
 	switch th.Dialog(gtx, &g.dialog, g.body) {
 	case rime.Agreed:
 		g.then()
