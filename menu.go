@@ -733,8 +733,8 @@ func (m *Menu) start(gtx layout.Context, th *Theme, at image.Point) {
 	m.closeSubs(0)
 }
 
-// MenuOpen says whether a menu is open, which takes Esc.
-func (th *Theme) MenuOpen() bool { return th.l.open != nil && th.l.open.Open }
+// MenuOpen says whether a menu is open, or the list of a field, which takes Esc.
+func (th *Theme) MenuOpen() bool { return th.l.lists || th.l.open != nil && th.l.open.Open }
 
 // closed gives the keys back after m closed.
 func (th *Theme) closed(gtx layout.Context, m *Menu) {

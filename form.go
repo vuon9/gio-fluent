@@ -31,7 +31,7 @@ type Form []*Field
 func (f Form) Sent(gtx layout.Context, send *widget.Clickable) (sent bool, wrong int) {
 	try := send.Clicked(gtx)
 	for _, x := range f {
-		if x.Lines > 0 {
+		if x.Lines > 0 || x.picks {
 			continue
 		}
 		for {

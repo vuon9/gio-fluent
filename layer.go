@@ -42,6 +42,9 @@ type layer struct {
 	top              event.Tag         // the dialog or palette over all others in the last frame
 	last             event.Tag         // the one laid out last in this frame
 	held             event.Tag         // what had the keys when it was disabled
+	press            bool              // a press came in this frame, at ptr
+	lists            bool              // a field had its list open in the last frame
+	list             bool              // and in this one
 }
 
 // edge is the room a popup keeps from the window's edge.
@@ -55,13 +58,16 @@ const (
 // Begin starts a frame of the window: gtx is the whole window's.
 func (th *Theme) Begin(gtx layout.Context) {
 	l := &th.l
-	l.win = gtx.Constraints.Max
+	l.win, l.press = gtx.Constraints.Max, false
+	l.lists, l.list = l.list, false
 	for {
 		ev, ok := gtx.Event(pointer.Filter{Target: l, Kinds: pointer.Move | pointer.Press | pointer.Drag | pointer.Release | pointer.Enter})
 		if !ok {
 			break
 		}
-		l.ptr = ev.(pointer.Event).Position.Round()
+		e := ev.(pointer.Event)
+		l.ptr = e.Position.Round()
+		l.press = l.press || e.Kind == pointer.Press
 	}
 	if !l.tipOn {
 		if l.tipSeen {
