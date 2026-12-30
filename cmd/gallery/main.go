@@ -118,6 +118,7 @@ type gallery struct {
 	lookup   lookup
 	boxes    boxes
 	bars     bars
+	work     work
 	alerts   []*rime.Alert
 	links    []*link
 	link     string // the open one
