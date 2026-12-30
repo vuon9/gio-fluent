@@ -93,11 +93,22 @@ Change `gio/` only when rime cannot do it from outside. Keep the change small, a
 
 ## Release
 
-rime and `gio/` are two modules, so a version is two tags on one commit: `v0.3.0` and `gio/v0.3.0`. The Release workflow makes both, and the release on GitHub with the titles of the pull requests as its notes. Then it publishes rimeui.dev. A version is permanent, so run it only when asked:
+rime and `gio/` are two modules, so a version is two tags on one commit: `v0.3.0` and `gio/v0.3.0`. The Release workflow makes both, and the release on GitHub with the notes of the version. Then it publishes rimeui.dev. A version is permanent, so run it only when asked:
 
 ```bash
 gh workflow run release.yml -f version=v0.3.0
 ```
+
+Each version has its own notes, which are its part of https://rimeui.dev/changelog/ and of the release on GitHub. The workflow stops without them, so write and merge them first:
+
+```bash
+site/notes.sh v0.3.0
+```
+
+- **It makes `site/changelog/v0.3.0.html`**, with a title and a few headings to fill in. Leave out what the version does not have. A few lines are enough.
+- **It lists every change since the last version in `site/changelog/v0.3.0.txt`.** Run it again before the release, and it adds the new ones.
+- **Change `draft` in the first line to the date of the release**, such as `2027-01-15`, just before it.
+- **Pictures and clips are for the highlights of a large version**, as in `v0.3.0.html`. `{{picture "charts" "What it shows"}}` takes `charts-dark.webp` and `charts-light.webp` from `site/pictures/v0.3.0/`, and `{{clip "menus" "What it shows"}}` takes `menus-dark.mp4` and `menus-light.mp4`. They stay as rime looked in that version. Keep them small, because an app downloads them with rime.
 
 If it fails on the way, run its failed jobs again, not a new run: the tags that are there stay.
 

@@ -51,11 +51,15 @@ func write(out string) error {
 		return err
 	}
 	_, whole, _ := strings.Cut(string(big), "\n")
+	versions, err := releases()
+	if err != nil {
+		return err
+	}
 	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
 	for _, p := range pages {
 		var b strings.Builder
 		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Title": p.title, "About": p.about, "Moved": moved,
-			"Slides": slides, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks()}); err != nil {
+			"Slides": slides, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
 			return err
 		}
 		if err := put(out, p.path+"index.html", []byte(b.String())); err != nil {
@@ -66,6 +70,20 @@ func write(out string) error {
 			return err
 		}
 		if err := put(out, p.path+"index.md", []byte(md)); err != nil {
+			return err
+		}
+	}
+	for _, r := range versions { // for the release on GitHub
+		var b strings.Builder
+		if err := page.ExecuteTemplate(&b, "notes", r); err != nil {
+			return err
+		}
+		at := address + "changelog/"
+		md, err := markdown("<main><p><a href=\"#"+r.Version+"\">See it with pictures and clips</a></p>"+b.String()+"</main>", at)
+		if err != nil {
+			return err
+		}
+		if err := put(out, "changelog/"+r.Version+".md", []byte(md)); err != nil {
 			return err
 		}
 	}
@@ -150,6 +168,7 @@ var pages = []struct{ path, file, name, title, about string }{
 	{"docs/look/", "docs.html", "look", "Look and size", "Dark and light, the accent, the glass, the corners, and the three sizes of rime."},
 	{"docs/components/", "docs.html", "components", "Components", "Every component of rime, with a picture, its code, and its options."},
 	{"docs/examples/", "docs.html", "examples", "Examples", "Whole pages made of rime's components, with their code."},
+	{"changelog/", "changelog.html", "changelog", "Changelog", "What is new in each version of rime, and what to change in your app."},
 }
 
 // moved are the places that were on the first page of the docs when it was
