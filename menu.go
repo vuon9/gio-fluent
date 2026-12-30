@@ -134,6 +134,12 @@ func (m *Menu) shown(items []MenuItem, body int) []int {
 // items above it (up) or below it. It returns the item picked, or -1. In a
 // disabled gtx the button is dim.
 func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []MenuItem, up bool) (layout.Dimensions, int) {
+	if th.l.fixed && m.Field {
+		return th.asFixed(gtx, &m.button, RadiusC, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.Menu(gtx, m, icon, label, items, up)
+			return d
+		}), -1
+	}
 	defer th.dim(gtx)()
 	picked := m.update(gtx, th, items)
 	name := ""
@@ -162,13 +168,20 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 		if m.Field {
 			h, in = ControlHeight, layout.Inset{Left: SpaceL, Right: SpaceMNudge}
 		}
-		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{}, tall(h, in, func(gtx layout.Context) layout.Dimensions {
+		edge := transparent
+		if th.l.still {
+			bg, edge = transparent, th.Stroke1
+		}
+		return Panel(gtx, bg, edge, RadiusC, layout.Inset{}, tall(h, in, func(gtx layout.Context) layout.Dimensions {
 			end := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "chevron_down", icon16, th.Fg3) }
 			if m.Bare {
 				end = layout.Spacer{Width: SpaceXXS}.Layout
 			}
 			if m.Field {
 				end = func(gtx layout.Context) layout.Dimensions { return upDown(gtx, th.Fg2) }
+			}
+			if th.l.still {
+				end = layout.Spacer{Width: SpaceSNudge}.Layout
 			}
 			return th.menuButton(gtx, m, icon, label, several, fg, end)
 		}))

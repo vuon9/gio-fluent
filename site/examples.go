@@ -39,6 +39,7 @@ var groups = []group{
 		{id: "combobox", title: "Combobox", names: "Combobox Theme.Combobox", size: image.Pt(640, 360), draw: combobox, hover: image.Pt(500, 84), click: true},
 		{id: "code-field", title: "Sign-in codes", names: "CodeField Theme.CodeField", size: image.Pt(640, 180), draw: enterCode},
 		{id: "form", title: "Forms", names: "Form Form.Sent CheckTime Theme.FieldOf", size: image.Pt(640, 308), draw: account},
+		{id: "read-only", title: "Read-only controls", names: "Theme.ReadOnly", size: image.Pt(640, 206), draw: onlyRead},
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.CheckAll Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 288), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider StepSlider Theme.StepSlider RangeSlider Theme.RangeSlider Theme.Stepper", size: image.Pt(640, 252), draw: values},

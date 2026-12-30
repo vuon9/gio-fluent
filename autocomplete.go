@@ -53,6 +53,10 @@ type Autocomplete struct {
 // Autocomplete lays out a with suggestions from items, whose Headings start a
 // group. It returns the one taken in this frame, or -1.
 func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuItem) (layout.Dimensions, int) {
+	if th.l.fixed {
+		a.open, a.picks, a.end, a.under = false, false, nil, nil
+		return th.Field(gtx, &a.Field), -1
+	}
 	a.rows = grown(a.rows, len(items))
 	if !a.drawn {
 		a.drawn, a.said, a.at = true, a.Text(), -1

@@ -42,6 +42,9 @@ type parts struct {
 	secret              rime.Field
 	left, typed         rime.Field
 	paused, plan, terms rime.Field
+	fixed               rime.Field // these can only be read
+	fixedNumber         rime.NumberField
+	fixedSteps          rime.StepSlider
 	grow, small         rime.Field
 	steps               int
 	radio               int
@@ -73,17 +76,19 @@ func newParts() parts {
 		least: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5, Fixed: []bool{true}},
 		marks: rime.RangeSlider{Values: []float64{20, 50, 80}, Gap: 5}, level: rime.StepSlider{Value: 35, Upright: true}, band: rime.RangeSlider{Values: []float64{30, 70}, Upright: true},
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
-		many:   rime.Field{Hint: "A few lines", Lines: 2},
-		mono:   rime.Field{Lines: 3, Mono: true},
-		left:   rime.Field{Hint: "Your email", CheckAt: rime.CheckOnLeave, Check: wantAt},
-		typed:  rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Check: wantAt},
-		paused: rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Wait: 600 * time.Millisecond, Check: wantAt},
-		plan:   rime.Field{Label: "Plan", Help: "You can change it each month.", Required: true, CheckAt: rime.CheckOnLeave},
-		terms:  rime.Field{Err: "You have to agree first."},
-		secret: rime.Field{Password: true},
-		grow:   rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
-		small:  rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
-		clock:  rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
+		many:        rime.Field{Hint: "A few lines", Lines: 2},
+		mono:        rime.Field{Lines: 3, Mono: true},
+		left:        rime.Field{Hint: "Your email", CheckAt: rime.CheckOnLeave, Check: wantAt},
+		typed:       rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Check: wantAt},
+		paused:      rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Wait: 600 * time.Millisecond, Check: wantAt},
+		fixedNumber: rime.NumberField{Value: 250, Field: rime.Field{Before: "$"}},
+		fixedSteps:  rime.StepSlider{Value: 40},
+		plan:        rime.Field{Label: "Plan", Help: "You can change it each month.", Required: true, CheckAt: rime.CheckOnLeave},
+		terms:       rime.Field{Err: "You have to agree first."},
+		secret:      rime.Field{Password: true},
+		grow:        rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
+		small:       rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
+		clock:       rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
 		days: [2]rime.DatePicker{{Title: "Due date"},
 			{Title: "Reminder", WithTime: true, Value: time.Date(2027, 3, 12, 14, 0, 0, 0, time.Local)}},
 		ranges: [2]rime.DateRange{{Title: "Holiday", Hint: "Any time"},
@@ -104,6 +109,7 @@ func newParts() parts {
 	p.off = rime.Field{Label: "Address", Help: "It comes from your team's settings."}
 	p.off.Editor.SetText("https://example.com")
 	p.secret.Editor.SetText("open sesame")
+	p.fixed.Editor.SetText("nora@example.com")
 	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
 	return p
 }
@@ -121,6 +127,11 @@ type row struct {
 // off is w while it can do nothing.
 func off(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions { return w(gtx.Disabled()) }
+}
+
+// fixed is w when it can only be read.
+func (g *gallery) fixed(w layout.Widget) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions { return g.th.ReadOnly(gtx, w) }
 }
 
 func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
@@ -252,11 +263,13 @@ func (g *gallery) fields() []row {
 		{name: "After a pause", under: true, states: []layout.Widget{field(&p.paused)}, line: layout.Baseline},
 		{name: "Checks on leaving", under: true, states: []layout.Widget{field(&p.left)}, line: layout.Baseline},
 		{name: "Disabled", under: true, states: []layout.Widget{off(field(&p.off))}},
+		{name: "Read-only", under: true, states: []layout.Widget{g.fixed(field(&p.fixed))}},
 		{name: "Around any control", under: true, states: []layout.Widget{wide(200, plan), wide(200, terms)}, line: layout.Baseline},
 		{name: "NumberField", states: []layout.Widget{number(&p.number)}},
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},
 		{name: "Whole, with limits", under: true, states: []layout.Widget{number(&p.guests)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(number(&p.noNumber))}},
+		{name: "Read-only", under: true, states: []layout.Widget{g.fixed(number(&p.fixedNumber))}},
 	}, append(g.lookups(), g.codeRows()...)...)
 }
 
@@ -456,6 +469,13 @@ func (g *gallery) choices() []row {
 			return th.Toggle(gtx, g.btn("no toggle"), "", "Disabled", true)
 		})}},
 		{name: "Switch", states: []layout.Widget{g.flip("switch off"), g.flip("switch on"), off(g.flip("no switch off")), off(g.flip("no switch on"))}},
+		{name: "ReadOnly", states: []layout.Widget{g.fixed(func(gtx layout.Context) layout.Dimensions {
+			return th.Checkbox(gtx, g.btn("fixed check"), true, "On")
+		}), g.fixed(func(gtx layout.Context) layout.Dimensions {
+			return th.Radio(gtx, g.btn("fixed radio"), true, "Picked")
+		}), g.fixed(func(gtx layout.Context) layout.Dimensions {
+			return th.Toggle(gtx, g.btn("fixed toggle"), "", "On", true)
+		}), g.fixed(func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, g.btn("fixed switch"), true) })}},
 	}
 }
 
@@ -524,6 +544,7 @@ func (g *gallery) values() []row {
 		{name: "From below zero", under: true, states: []layout.Widget{steps(&p.degrees), says("%g °C", &p.degrees)}},
 		{name: "Few steps", under: true, states: []layout.Widget{steps(&p.speed), says("%gx", &p.speed)}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(steps(&rime.StepSlider{Value: 40}))}},
+		{name: "Read-only", under: true, states: []layout.Widget{g.fixed(steps(&p.fixedSteps))}},
 		{name: "Upright", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.StepSlider(gtx, &p.level, 120)
 			return d

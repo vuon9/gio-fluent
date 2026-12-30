@@ -37,9 +37,15 @@ const minuteStep = 5
 
 // TimePicker lays out t, and says whether the time was changed.
 func (th *Theme) TimePicker(gtx layout.Context, t *TimePicker) (layout.Dimensions, bool) {
+	if th.l.fixed {
+		return th.asFixed(gtx, t, RadiusC, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.TimePicker(gtx, t)
+			return d
+		}), false
+	}
 	changed := t.update(gtx, th.AmPm)
 	fg, quiet := th.Fg1, th.Fg3
-	if !gtx.Enabled() {
+	if th.off(gtx) {
 		fg, quiet = th.Disabled, th.Disabled
 	}
 	part := func(i int, name, text string) layout.FlexChild {
@@ -64,10 +70,17 @@ func (th *Theme) TimePicker(gtx layout.Context, t *TimePicker) (layout.Dimension
 		kids = append(kids, part(2, "AM or PM", t.at().Format("PM")))
 	}
 	kids = append(kids, space(stepRoom))
-	d := box(gtx, ControlHeight, 0, RadiusC, th.Bg1, func(gtx layout.Context) layout.Dimensions {
+	bg := th.Bg1
+	if th.l.still {
+		bg = transparent
+	}
+	d := box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
 	})
 	paint.FillShape(gtx.Ops, th.Stroke1, ring(gtx, d.Size, RadiusC, 1))
+	if th.l.still {
+		return d, changed
+	}
 	th.stepArrows(gtx, d.Size, RadiusC, &t.arrows, [2]string{strings.TrimSpace(t.Title + " Later"), strings.TrimSpace(t.Title + " Earlier")}, [2]bool{true, true})
 	return d, changed
 }

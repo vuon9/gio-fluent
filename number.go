@@ -54,6 +54,11 @@ const (
 // NumberField lays out n as wide as it can be, and says whether a person changed
 // its Value or Empty now.
 func (th *Theme) NumberField(gtx layout.Context, n *NumberField) (layout.Dimensions, bool) {
+	if th.l.fixed {
+		n.sync()
+		n.end, n.drag = nil, nil
+		return th.Field(gtx, &n.Field), false
+	}
 	changed := n.update(gtx)
 	lo, hi := n.limits()
 	n.drag = &n.label
@@ -62,6 +67,14 @@ func (th *Theme) NumberField(gtx layout.Context, n *NumberField) (layout.Dimensi
 			[2]bool{n.Empty || n.Value < hi, n.Empty || n.Value > lo})
 	}
 	return th.Field(gtx, &n.Field), changed
+}
+
+// sync writes a number that the app set.
+func (n *NumberField) sync() {
+	if !n.drawn || n.Value != n.was || n.Empty != n.none {
+		n.write()
+	}
+	n.drawn = true
 }
 
 func (n *NumberField) limits() (lo, hi float64) {
@@ -82,10 +95,7 @@ func (n *NumberField) update(gtx layout.Context) bool {
 	if lo < 0 {
 		n.Editor.Filter += "-"
 	}
-	if !n.drawn || n.Value != n.was || n.Empty != n.none { // the app set it
-		n.write()
-	}
-	n.drawn = true
+	n.sync()
 	value, empty := n.Value, n.Empty
 
 	n.keys(gtx, lo, hi)

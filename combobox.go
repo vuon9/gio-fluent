@@ -51,8 +51,10 @@ func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (la
 	}
 	c.chips.names = nil
 	if c.Several {
-		c.chips.keys(gtx, c)
-		c.chips.taps(gtx, c)
+		if !th.l.fixed {
+			c.chips.keys(gtx, c)
+			c.chips.taps(gtx, c)
+		}
 		c.chips.names = c.Picked
 	}
 	c.tags = nil
@@ -223,7 +225,11 @@ func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layo
 }
 
 func (th *Theme) chipText(gtx layout.Context, name string) layout.Dimensions {
-	return layout.Inset{Left: SpaceS, Right: ControlHeight - 2*SpaceXS}.Layout(gtx, th.Line(List, th.Fg1, name).Layout) // the X is as wide as the chip is high
+	in := layout.Inset{Left: SpaceS, Right: ControlHeight - 2*SpaceXS} // the X is as wide as the chip is high
+	if th.l.fixed {
+		in.Right = in.Left
+	}
+	return in.Layout(gtx, th.Line(List, th.Fg1, name).Layout)
 }
 
 // draw draws the chips where flow put them, over the box and not in it, where
@@ -246,6 +252,10 @@ func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
 		line.Pop()
 		if i == cs.on {
 			paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, round, focusLine))
+		}
+		if th.l.fixed { // with no X
+			off.Pop()
+			continue
 		}
 		x := op.Offset(image.Pt(size.X-size.Y, 0)).Push(gtx.Ops)
 		g.Constraints = layout.Exact(image.Pt(size.Y, size.Y))
