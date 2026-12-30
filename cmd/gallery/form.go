@@ -18,6 +18,7 @@ import (
 type form struct {
 	name, repo, about rime.Field
 	see               rime.Field // around the radio buttons
+	fixed             bool       // it can only be read now
 	who, model, limit int        // who is -1 until one is picked
 }
 
@@ -61,15 +62,32 @@ func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	rows := g.formRows()
+	last := len(rows) - 1
+	if f.fixed { // without the buttons that end it
+		rows = rows[:last]
+	}
 	return g.pane(gtx, "New project", func(gtx layout.Context) layout.Dimensions {
-		return g.scrolled(gtx, g.list("form"), 520, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
-			in := layout.Inset{Top: rime.SpaceL}
-			if i == len(rows)-1 {
-				in = layout.Inset{Top: 26, Bottom: 28}
-			}
-			return in.Layout(gtx, rows[i])
-		})
+		show := func(gtx layout.Context) layout.Dimensions {
+			return g.scrolled(gtx, g.list("form"), 520, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
+				in := layout.Inset{Top: rime.SpaceL}
+				if i == last {
+					in = layout.Inset{Top: 26, Bottom: 28}
+				}
+				return in.Layout(gtx, rows[i])
+			})
+		}
+		if f.fixed {
+			return g.th.ReadOnly(gtx, show)
+		}
+		return show(gtx)
 	}, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		if g.btn("read-only").Clicked(gtx) {
+			f.fixed = !f.fixed
+		}
+		return layout.Inset{Right: rime.SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return g.th.SmallButton(gtx, g.btn("read-only"), rime.Standard, map[bool]string{false: "Only read it", true: "Edit it"}[f.fixed])
+		})
+	}), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		return g.th.SmallButton(gtx, g.btn("templates"), rime.Standard, "Templates")
 	}))
 }

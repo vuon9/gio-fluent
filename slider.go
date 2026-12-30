@@ -22,6 +22,9 @@ import (
 // Down, a big one. Home and End go to its ends. In a disabled gtx it is dim.
 // For a value in steps, such as 0 to 200 by 5, use StepSlider.
 func (th *Theme) Slider(gtx layout.Context, f *widget.Float, width unit.Dp) layout.Dimensions {
+	if th.l.fixed {
+		return th.asFixed(gtx, f, pill, func(gtx layout.Context) layout.Dimensions { return th.Slider(gtx, f, width) })
+	}
 	f.Update(gtx)
 	f.Value = float32(sliderKeys(gtx, f, float64(f.Value), 0, 1, .05, .2))
 	return th.slider(gtx, f, width, layout.Horizontal)
@@ -56,6 +59,10 @@ func (th *Theme) track(gtx layout.Context, at []float32, long unit.Dp, axis layo
 	line := func(x, w int, c color.NRGBA) {
 		put(x, w, gtx.Dp(barHigh), func(size image.Point) { Fill(gtx, size, barHigh/2, c) })
 	}
+	fill := th.Brand
+	if th.l.still {
+		fill = th.Fg3
+	}
 	line(0, size.X, th.Pressed)
 	from, to := 0, knobAt(at[len(at)-1], size.X, knob, axis)+knob/2
 	if between {
@@ -63,11 +70,11 @@ func (th *Theme) track(gtx layout.Context, at []float32, long unit.Dp, axis layo
 	} else if axis == layout.Vertical {
 		from = size.X
 	}
-	line(min(from, to), max(from, to)-min(from, to), th.Brand)
+	line(min(from, to), max(from, to)-min(from, to), fill)
 	for i, v := range at {
-		if isOn(fixed, i) {
+		if isOn(fixed, i) || th.l.still {
 			bar := gtx.Dp(barHigh)
-			put(knobAt(v, size.X, knob, axis)+(knob-bar)/2, bar, gtx.Dp(knobHigh), func(size image.Point) { Fill(gtx, size, barHigh/2, th.Brand) })
+			put(knobAt(v, size.X, knob, axis)+(knob-bar)/2, bar, gtx.Dp(knobHigh), func(size image.Point) { Fill(gtx, size, barHigh/2, fill) })
 			continue
 		}
 		put(knobAt(v, size.X, knob, axis), knob, gtx.Dp(knobHigh), func(size image.Point) {
@@ -140,6 +147,12 @@ type StepSlider struct {
 
 // StepSlider draws s so long, and says whether a person changed its Value now.
 func (th *Theme) StepSlider(gtx layout.Context, s *StepSlider, long unit.Dp) (layout.Dimensions, bool) {
+	if th.l.fixed {
+		return th.asFixed(gtx, &s.f, pill, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.StepSlider(gtx, s, long)
+			return d
+		}), false
+	}
 	lo, hi, step, big := sliderSteps(s.Min, s.Max, s.Step, s.Big)
 	v := s.Value
 	if s.f.Update(gtx) {
@@ -177,6 +190,12 @@ type RangeSlider struct {
 
 // RangeSlider draws s so long, and says whether a person changed its Values now.
 func (th *Theme) RangeSlider(gtx layout.Context, s *RangeSlider, long unit.Dp) (layout.Dimensions, bool) {
+	if th.l.fixed {
+		return th.asFixed(gtx, s, pill, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.RangeSlider(gtx, s, long)
+			return d
+		}), false
+	}
 	defer th.dim(gtx)()
 	lo, hi, step, big := sliderSteps(s.Min, s.Max, s.Step, s.Big)
 	if len(s.Values) == 0 {

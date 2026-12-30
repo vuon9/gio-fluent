@@ -244,14 +244,21 @@ func (th *Theme) SmallIconToggle(gtx layout.Context, c *widget.Clickable, icon, 
 // Toggle is a button that stays on: tinted in the accent color while on. For a
 // few of them where any can be on, call Arrows before them.
 func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label string, on bool) layout.Dimensions {
+	if th.l.fixed {
+		return th.asFixed(gtx, c, RadiusC, func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, c, icon, label, on) })
+	}
 	r, over := th.barButton(icon, label)
 	return th.press(gtx, c, semantic.Button, "", r, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		defer th.dim(gtx)()
 		bg, fg := th.Control, th.Fg1
 		switch {
+		case on && th.l.still:
+			bg = th.Picked
 		case on:
 			bg, fg = th.BrandBg, th.BrandFg
+		case th.l.still:
+			bg = transparent
 		case c.Hovered():
 			bg = th.Picked
 		}
@@ -467,13 +474,16 @@ func (th *Theme) Badge(gtx layout.Context, label string, bg, fg color.NRGBA) lay
 
 // Switch is an on and off toggle. In a disabled gtx it is dim.
 func (th *Theme) Switch(gtx layout.Context, c *widget.Clickable, on bool) layout.Dimensions {
+	if th.l.fixed {
+		return th.asFixed(gtx, c, pill, func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, c, on) })
+	}
 	defer th.dim(gtx)()
 	return th.press(gtx, c, semantic.Switch, "", pill, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		size, knob, gap := image.Pt(gtx.Dp(switchWide), gtx.Dp(switchHigh)), image.Pt(gtx.Dp(knobLong), gtx.Dp(knobHigh)), gtx.Dp((switchHigh-knobHigh)/2)
 		track, x := th.Pressed, gap
 		if on {
-			track, x = th.Brand, size.X-knob.X-gap
+			track, x = th.onFill(), size.X-knob.X-gap
 		}
 		Fill(gtx, size, pill, track)
 		defer op.Offset(image.Pt(x, gap)).Push(gtx.Ops).Pop()
@@ -546,6 +556,10 @@ func strokeArc(gtx layout.Context, px int, from, span float64, c color.NRGBA) {
 // little room for all labels they share it, as in SegmentedFill. In a disabled
 // gtx it is dim.
 func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
+	if th.l.fixed && len(bs) > 0 {
+		bs[0].SkipTab = false
+		return th.asFixed(gtx, bs[0], RadiusC, func(gtx layout.Context) layout.Dimensions { return th.Segmented(gtx, bs, labels, tips, picked) })
+	}
 	needs := gtx.Dp(2 * SpaceXXS)
 	for _, l := range labels {
 		needs += widthOf(wideOf(gtx), th.Label(List, th.Fg1, l).Layout) + gtx.Dp(2*SpaceM)
@@ -566,7 +580,9 @@ func (th *Theme) Segmented(gtx layout.Context, bs []*widget.Clickable, labels, t
 			return d
 		})
 	}
-	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+	return th.shell(gtx, th.Control, func(bg color.NRGBA) layout.Dimensions {
+		return Panel(gtx, bg, transparent, RadiusC, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
+		})
 	})
 }

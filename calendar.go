@@ -3,6 +3,7 @@ package rime
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"slices"
 	"time"
 
@@ -73,6 +74,12 @@ type calendar struct {
 }
 
 func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, from, to *time.Time) (layout.Dimensions, bool) {
+	if th.l.fixed {
+		return th.asFixed(gtx, &c.menu.button, RadiusC, func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.calendar(gtx, c, title, hint, from, to)
+			return d
+		}), false
+	}
 	changed := false
 	if c.update(gtx, th) {
 		c.start(gtx, *from, *to)
@@ -87,17 +94,22 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 	b := &c.menu.button
 	d := th.press(gtx, b, semantic.Button, title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		bg, fg := th.buttonPaint(gtx, b, Standard)
+		if th.l.still {
+			bg, fg = th.Control, th.Fg1
+		}
 		if c.menu.Open {
 			bg = th.Picked
 		}
 		icon, says := fg, c.says(th, *from, *to)
 		if says == "" {
 			says = hint
-			if gtx.Enabled() {
+			if !th.off(gtx) {
 				fg = th.Fg3
 			}
 		}
-		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon))
+		return th.shell(gtx, bg, func(bg color.NRGBA) layout.Dimensions {
+			return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon))
+		})
 	})
 	last := &c.nav[3]
 	if c.withTime {

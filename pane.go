@@ -444,6 +444,10 @@ func (th *Theme) tabClose(gtx layout.Context, c, x *widget.Clickable, t Tab, pic
 // nil when all have something. The arrow keys pick the next one, or with none
 // picked only go to it.
 func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []string, picked int, off []bool) layout.Dimensions {
+	if th.l.fixed && len(bs) > 0 {
+		bs[0].SkipTab = false
+		return th.asFixed(gtx, bs[0], RadiusC, func(gtx layout.Context) layout.Dimensions { return th.Chips(gtx, bs, labels, picked, off) })
+	}
 	defer th.dim(gtx)()
 	th.Arrows(gtx, bs, picked, picked >= 0)
 	kids := make([]layout.FlexChild, len(bs))
@@ -456,6 +460,8 @@ func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []stri
 					switch {
 					case i == picked:
 						bg, border, fg = th.Picked, th.Stroke1, th.Fg1
+					case th.l.still:
+						border, fg = transparent, th.Fg3
 					case i < len(off) && off[i]:
 						fg = th.Disabled
 					case b.Hovered():
@@ -533,6 +539,10 @@ func mix(a, b color.NRGBA, alpha uint8) color.NRGBA {
 // SegmentedFill is a Segmented whose choices share the width given, for a
 // switch that fills its place. tips are the hover titles, nil for none.
 func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, labels, tips []string, picked int) layout.Dimensions {
+	if th.l.fixed && len(bs) > 0 {
+		bs[0].SkipTab = false
+		return th.asFixed(gtx, bs[0], RadiusC, func(gtx layout.Context) layout.Dimensions { return th.SegmentedFill(gtx, bs, labels, tips, picked) })
+	}
 	defer th.dim(gtx)()
 	th.Arrows(gtx, bs, picked, picked >= 0)
 	kids := make([]layout.FlexChild, 0, 2*len(bs))
@@ -548,8 +558,10 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 			return d
 		}))
 	}
-	return Panel(gtx, th.Control, transparent, RadiusC, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{}.Layout(gtx, kids...)
+	return th.shell(gtx, th.Control, func(bg color.NRGBA) layout.Dimensions {
+		return Panel(gtx, bg, transparent, RadiusC, layout.UniformInset(SpaceXXS), func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{}.Layout(gtx, kids...)
+		})
 	})
 }
 
