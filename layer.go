@@ -28,21 +28,29 @@ type layer struct {
 	tipAt time.Time
 	tipOn bool // a tip asked to show this frame
 	tips  map[string]*image.Point
-	tight bool              // focus rings stay inside
-	keyed *widget.Clickable // what the arrow keys pick, clicked for the next frame
-	back  event.Tag         // what the keys were given back to in this frame
-	gave  bool              // they were
-	top   event.Tag         // the dialog or palette over all others in the last frame
-	last  event.Tag         // the one laid out last in this frame
-	held  event.Tag         // what had the keys when it was disabled
+	// The title that shows: whether it is there after its rest, when it went,
+	// and one that a press sent away until the pointer and the keys leave it.
+	tipSeen, tipKept bool
+	tipGone, tipOver time.Time // and since when it is asked for
+	tipShut          string
+	tipPtr, ptrTip   bool              // the pointer is on a control with a title, in the last frame and in this one
+	quiet            event.Tag         // what the keys went back to after a popup, which does not show its title
+	tight            bool              // focus rings stay inside
+	keyed            *widget.Clickable // what the arrow keys pick, clicked for the next frame
+	back             event.Tag         // what the keys were given back to in this frame
+	gave             bool              // they were
+	top              event.Tag         // the dialog or palette over all others in the last frame
+	last             event.Tag         // the one laid out last in this frame
+	held             event.Tag         // what had the keys when it was disabled
 }
 
 // edge is the room a popup keeps from the window's edge.
 const edge = 12
 
-// tipDelay is how long the pointer rests on a control before its title
-// shows.
-const tipDelay = 500 * time.Millisecond
+const (
+	tipDelay = 500 * time.Millisecond // before the title of a control shows under the pointer
+	tipWarm  = 400 * time.Millisecond // after one went, when the next shows at once
+)
 
 // Begin starts a frame of the window: gtx is the whole window's.
 func (th *Theme) Begin(gtx layout.Context) {
@@ -56,9 +64,16 @@ func (th *Theme) Begin(gtx layout.Context) {
 		l.ptr = ev.(pointer.Event).Position.Round()
 	}
 	if !l.tipOn {
-		l.tip = ""
+		if l.tipSeen {
+			l.tipGone = gtx.Now
+		}
+		l.tip, l.tipSeen = "", false
 	}
-	l.tipOn = false
+	if !l.tipKept {
+		l.tipShut = ""
+	}
+	l.tipPtr = l.ptrTip
+	l.tipOn, l.tipKept, l.ptrTip = false, false, false
 }
 
 // End ends the frame: the layer's pointer area, over everything else
@@ -67,6 +82,9 @@ func (th *Theme) End(gtx layout.Context) {
 	if c := th.l.keyed; c != nil { // now, as laying it out would have taken the click
 		c.Click()
 		th.l.keyed = nil
+	}
+	if !th.l.gave && gtx.Source.Focus() != th.l.quiet {
+		th.l.quiet = nil
 	}
 	th.l.back, th.l.gave = nil, false
 	th.l.top, th.l.last = th.l.last, nil
@@ -95,7 +113,7 @@ func (th *Theme) giveBack(gtx layout.Context, was event.Tag) {
 	if th.Back != nil {
 		was = th.Back
 	}
-	th.l.back, th.l.gave = was, true
+	th.l.back, th.l.gave, th.l.quiet = was, true, was
 	gtx.Execute(key.FocusCmd{Tag: was})
 }
 
@@ -117,6 +135,18 @@ func track(gtx layout.Context, at *image.Point, size image.Point) {
 	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, at)
+}
+
+// where is the place in the window of a control that opens a popup, from what
+// has the keys when that is the control, and else from the pointer at the place
+// at on it.
+func (th *Theme) where(gtx layout.Context, control event.Tag, at image.Point) image.Point {
+	if gtx.Source.Focus() == control {
+		if b := gtx.Source.FocusBounds(); !b.Empty() {
+			return b.Min
+		}
+	}
+	return th.l.ptr.Sub(at)
 }
 
 // place moves a popup of size, wanted at (x, y) from an origin at org in

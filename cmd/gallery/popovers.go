@@ -12,6 +12,7 @@ import (
 // runFilters is what is set on the card of the first popover.
 type runFilters struct {
 	pop, help rime.Popover
+	look      rime.Popover
 	sides     [4]rime.Popover
 	state     int
 	since     rime.DatePicker
@@ -19,7 +20,7 @@ type runFilters struct {
 }
 
 func newFilters() runFilters {
-	f := runFilters{help: rime.Popover{Hover: true, Side: rime.PopoverRight, Align: layout.Middle, Width: 240}, since: rime.DatePicker{Title: "Since", Hint: "Any day"}}
+	f := runFilters{help: rime.Popover{Hover: true, Side: rime.PopoverRight, Align: layout.Middle, Width: 240}, look: rime.Popover{Preview: true}, since: rime.DatePicker{Title: "Since", Hint: "Any day"}}
 	for i := range f.sides {
 		f.sides[i] = rime.Popover{Side: rime.PopoverSide(i), Align: layout.Middle}
 	}
@@ -59,11 +60,41 @@ func (g *gallery) popovers() []row {
 			}, th.Text(rime.Body, th.Fg2, "Here, if there is room").Layout)
 		}
 	}
+	tip := func(icon, title string) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, g.btn("tip "+icon), rime.Standard, icon, title, false)
+		}
+	}
 	return []row{
 		{name: "Popover", states: []layout.Widget{first}},
 		{name: "Opens on hover", under: true, states: []layout.Widget{help}},
 		{name: "On any side", under: true, states: sides},
+		{name: "Preview", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			if f.look.Button.Clicked(gtx) {
+				g.toasts.Add(rime.Toast{Text: "Your app would open vuon9/rime now."})
+			}
+			return th.Popover(gtx, &f.look, func(gtx layout.Context) layout.Dimensions {
+				return th.Button(gtx, &f.look.Button, rime.Subtle, "", "vuon9/rime")
+			}, g.previewCard)
+		}}},
+		{name: "Tooltip", states: []layout.Widget{tip("copy", "Copy"), tip("rename", "Rename"), tip("pin", "Pin to the top"), tip("delete", "Delete")}},
 	}
+}
+
+// previewCard is a look at a project, with its picture.
+func (g *gallery) previewCard(gtx layout.Context) layout.Dimensions {
+	th := g.th
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return logo(gtx, 64) }),
+		layout.Rigid(layout.Spacer{Width: 14}.Layout),
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(th.Strong(rime.Body, th.Fg1, "rime").Layout),
+				layout.Rigid(layout.Spacer{Height: 2}.Layout),
+				layout.Rigid(th.Text(rime.Caption, th.Fg2, "Parts for desktop apps in Go, with frosted glass").Layout),
+				layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				layout.Rigid(th.Status(rime.Success, "All checks pass")))
+		}))
 }
 
 // filterCard is a small form: a popover can hold menus and pickers too.

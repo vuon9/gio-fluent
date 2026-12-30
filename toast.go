@@ -202,8 +202,6 @@ func (th *Theme) ToastBell(gtx layout.Context, ts *Toasts) layout.Dimensions {
 				layout.Rigid(th.Line(Caption, fg, fmt.Sprint(len(ts.List))).Layout))
 		})
 	})
-	if b.Hovered() {
-		th.Tip(gtx, d, tip, true)
-	}
+	th.TipFor(gtx, b, d, tip, true)
 	return d
 }

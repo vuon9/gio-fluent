@@ -127,7 +127,7 @@ func TestPopoverCloses(t *testing.T) {
 			pt := newPopTest(Popover{})
 			pt.r.Source().Execute(key.FocusCmd{Tag: &pt.p.Button})
 			pt.frame()
-			pt.click(t, "Filters")
+			pt.press(f32.Pt(310, 210)) // not by its name, which its title says too
 			if !pt.p.Open {
 				t.Fatal("it did not open")
 			}
@@ -259,6 +259,65 @@ func TestPopoverHover(t *testing.T) {
 	pt.to(button.Add(image.Pt(2, 0)), rest)
 	if pt.p.Open {
 		t.Error("it is open after Esc, with the pointer still there")
+	}
+}
+
+// A preview opens for the pointer and for Tab, and leaves the click to the app.
+func TestPopoverPreview(t *testing.T) {
+	button, away, rest := image.Pt(310, 210), image.Pt(700, 500), tipDelay+time.Millisecond
+	pt := newPopTest(Popover{Preview: true})
+	pt.to(button, rest)
+	if !pt.p.Open {
+		t.Fatal("it did not open under the pointer")
+	}
+	pt.press(f32.Pt(310, 210))
+	pt.now = pt.now.Add(rest)
+	pt.frame()
+	if pt.p.Open {
+		t.Error("it is open after a click")
+	}
+	pt.to(away, 2*hoverLeave)
+
+	pt = newPopTest(Popover{Preview: true})
+	pt.r.Source().Execute(key.FocusCmd{Tag: &pt.under})
+	pt.frame()
+	pt.keys(key.NameTab)
+	pt.has(t, "Tab", &pt.p.Button)
+	if pt.p.Open {
+		t.Error("it opened at once")
+	}
+	pt.now = pt.now.Add(rest)
+	pt.frame()
+	pt.frame()
+	if !pt.p.Open {
+		t.Fatal("it did not open for Tab")
+	}
+	pt.has(t, "open", &pt.p.Button)
+	if want := image.Pt(300, 200); pt.p.org != want {
+		t.Errorf("its control is at %v, want %v", pt.p.org, want)
+	}
+	pt.r.MoveFocus(key.FocusBackward)
+	pt.frame()
+	pt.now = pt.now.Add(2 * hoverLeave)
+	pt.frame()
+	pt.frame()
+	if pt.p.Open {
+		t.Error("it is open after Shift and Tab")
+	}
+
+	clicks, p, th := 0, &Popover{Preview: true}, New(true, NewShaper(), Accent{})
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		if p.Button.Clicked(gtx) {
+			clicks++
+		}
+		return th.Popover(gtx, p, func(gtx layout.Context) layout.Dimensions {
+			return th.IconButton(gtx, &p.Button, Standard, "add", "Go", false)
+		}, layout.Spacer{Width: 50, Height: 50}.Layout)
+	}}
+	s.frame()
+	s.click(t, "Go")
+	if clicks != 1 || p.Open {
+		t.Errorf("a click: the app got %d, and it is open: %v", clicks, p.Open)
 	}
 }
 

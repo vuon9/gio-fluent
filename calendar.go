@@ -109,8 +109,8 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 		last = &clock.parts[clock.last(th.AmPm)]
 	}
 	th.popover(gtx, &c.popover, d, last, func(gtx layout.Context) layout.Dimensions { return th.calendarCard(gtx, c) })
-	if b.Hovered() && !c.menu.Open {
-		th.Tip(gtx, d, title, false)
+	if !c.menu.Open {
+		th.TipFor(gtx, b, d, title, false)
 	}
 	return d, changed
 }

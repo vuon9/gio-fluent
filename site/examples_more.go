@@ -352,9 +352,7 @@ func tips(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		func(gtx layout.Context) layout.Dimensions {
 			// Buttons with only an icon show their title by themselves.
 			d := branchName.Layout(gtx, th.Line(rime.Body, th.Fg1, "dark-theme").Layout)
-			if branchName.Hovered() {
-				th.Tip(gtx, d, "The branch you are on", false) // TipAbove is for the bottom of a window
-			}
+			th.TipFor(gtx, &branchName, d, "The branch you are on", false) // for the pointer and for Tab
 			return d
 		})
 }
@@ -502,7 +500,7 @@ func account(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:popover
-var sharing = rime.Popover{} // Side, Align and Hover say where and when it opens
+var sharing = rime.Popover{} // Side, Align, Hover and Preview say where and when it opens
 var guest = rime.Field{Label: "Who can open it", Hint: "ann@example.com"}
 var invite widget.Clickable
 
