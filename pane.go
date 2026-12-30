@@ -384,11 +384,11 @@ func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked b
 		}
 		return Panel(gtx, bg, transparent, RadiusC, in, func(gtx layout.Context) layout.Dimensions { return th.tabFace(gtx, c, x, t, picked, fg) })
 	})
-	if t.Title != "" && c.Hovered() {
+	if t.Title != "" {
 		if t.Card {
 			t.Title = "\x01" + t.Title
 		}
-		th.Tip(gtx, d, t.Title, false)
+		th.TipFor(gtx, c, d, t.Title, false)
 	}
 	d.Size.X += gtx.Dp(tabGap)
 	return d
@@ -548,8 +548,8 @@ func (th *Theme) SegmentedFill(gtx layout.Context, bs []*widget.Clickable, label
 		}
 		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			d := th.segment(gtx, b, labels[i], i == picked, true)
-			if b.Hovered() && i < len(tips) {
-				th.Tip(gtx, d, tips[i], false)
+			if i < len(tips) {
+				th.TipFor(gtx, b, d, tips[i], false)
 			}
 			return d
 		}))

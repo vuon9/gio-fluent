@@ -169,8 +169,8 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	})
 	track(gtx, &m.at, d.Size)
 	th.menuPopup(gtx, m, d, items, up, icon != "")
-	if m.button.Hovered() && !m.Open {
-		th.Tip(gtx, d, m.Title, m.Right)
+	if !m.Open {
+		th.TipFor(gtx, &m.button, d, m.Title, m.Right)
 	}
 	return d, picked
 }
@@ -306,8 +306,8 @@ func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, ite
 	})
 	track(gtx, &m.at, d.Size)
 	th.menuPopup(gtx, m, d, items, false, false)
-	if m.button.Hovered() && !m.Open && m.Title != "" {
-		th.Tip(gtx, d, m.Title, m.Right)
+	if !m.Open {
+		th.TipFor(gtx, &m.button, d, m.Title, m.Right)
 	}
 	return d, picked
 }
@@ -322,8 +322,8 @@ func (th *Theme) BarMenu(gtx layout.Context, m *Menu, items []MenuItem, w layout
 	})
 	track(gtx, &m.at, d.Size)
 	th.menuPopup(gtx, m, d, items, true, false)
-	if m.button.Hovered() && !m.Open {
-		th.TipAbove(gtx, d, m.Title, m.Right)
+	if !m.Open {
+		th.tipFor(gtx, &m.button, d, m.Title, m.Right, true)
 	}
 	return d, picked
 }
@@ -729,7 +729,7 @@ func (m *Menu) start(gtx layout.Context, th *Theme, at image.Point) {
 		o.Open, o.loose = false, false
 	}
 	th.l.open, m.since, m.typed = m, gtx.Now, ""
-	m.org, m.placed, m.hl, m.over = th.l.ptr.Sub(at), true, -1, spot{level: -1}
+	m.org, m.placed, m.hl, m.over = th.where(gtx, &m.button, at), true, -1, spot{level: -1}
 	m.closeSubs(0)
 }
 

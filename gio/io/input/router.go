@@ -215,6 +215,19 @@ func (s Source) Focus() event.Tag {
 	return s.r.state().keyState.focus
 }
 
+// FocusBounds is where the focused tag was in the window in the last frame, or
+// the empty rectangle.
+func (s Source) FocusBounds() image.Rectangle {
+	if s.r == nil {
+		return image.Rectangle{}
+	}
+	h, ok := handlerFor(s.r.handlers, s.r.state().keyState.focus)
+	if q := &s.r.key.queue; ok && h.key.visible && h.key.dirOrder < len(q.dirOrder) {
+		return q.BoundsFor(&h.key)
+	}
+	return image.Rectangle{}
+}
+
 // Event returns the next event that matches at least one of filters.
 // If the source is disabled, no events will be reported.
 func (s Source) Event(filters ...event.Filter) (event.Event, bool) {

@@ -343,3 +343,26 @@ func TestSourceFocus(t *testing.T) {
 		t.Errorf("got %v, want %v", got, tag)
 	}
 }
+
+func TestSourceFocusBounds(t *testing.T) {
+	r, tag, ops := new(Router), new(int), new(op.Ops)
+	if got := r.Source().FocusBounds(); got != (image.Rectangle{}) {
+		t.Errorf("before any focus: %v", got)
+	}
+	frame := func() {
+		ops.Reset()
+		r.Source().Event(key.FocusFilter{Target: tag})
+		off := op.Offset(image.Pt(30, 40)).Push(ops)
+		area := clip.Rect(image.Rect(0, 0, 10, 20)).Push(ops)
+		event.Op(ops, tag)
+		area.Pop()
+		off.Pop()
+		r.Frame(ops)
+	}
+	frame()
+	r.Source().Execute(key.FocusCmd{Tag: tag})
+	frame()
+	if got, want := r.Source().FocusBounds(), image.Rect(30, 40, 40, 60); got != want {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

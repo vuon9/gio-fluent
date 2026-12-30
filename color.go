@@ -107,8 +107,8 @@ func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensio
 		})
 	})
 	th.popover(gtx, &p.pop, d, p.lastStop(), func(gtx layout.Context) layout.Dimensions { return th.colorPanel(gtx, p) })
-	if m.button.Hovered() && !m.Open {
-		th.Tip(gtx, d, p.Title, p.Right)
+	if !m.Open {
+		th.TipFor(gtx, &m.button, d, p.Title, p.Right)
 	}
 	return d
 }
@@ -487,9 +487,7 @@ func (th *Theme) swatchGrid(gtx layout.Context, p *ColorPicker, cs []color.NRGBA
 				bg, fg := th.buttonPaint(gtx, &p.save, Standard)
 				return box(gtx, swatchSize, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 14, fg) })
 			})
-			if p.save.Hovered() {
-				th.Tip(gtx, d, name, false)
-			}
+			th.TipFor(gtx, &p.save, d, name, false)
 			return d
 		})
 		n++

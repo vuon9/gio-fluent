@@ -103,6 +103,11 @@ type Popover struct {
 	// from what has them, and the rest of the window works.
 	Hover bool
 
+	// Preview is for a look at what the control goes to, such as a link. It opens
+	// as with Hover, and when Tab comes to the control too. A click on the control
+	// closes it, and is yours: ask Button for it.
+	Preview bool
+
 	scrim          widget.Clickable
 	fence          fence
 	shown          bool // it was open in the last frame
@@ -111,6 +116,7 @@ type Popover struct {
 	back           event.Tag
 	since          time.Time
 	restAt, leftAt time.Time
+	onAt           time.Time       // since when the pointer or the keys are on the control
 	at, size       image.Point     // the pointer on the control, and how big that is
 	org            image.Point     // where it is in the window, once the pointer was on it
 	placed         bool            // it was
@@ -191,10 +197,10 @@ func (p *Popover) update(gtx layout.Context, th *Theme) {
 	if !gtx.Enabled() { // nothing could close it
 		p.Open = false
 	}
-	if p.Hover {
+	if p.Hover || p.Preview {
 		p.hover(gtx, th)
 	}
-	if p.Button.Clicked(gtx) {
+	if !p.Preview && p.Button.Clicked(gtx) {
 		if p.Open && p.loose { // it is there already, and stays now
 			p.loose = false
 			p.take(gtx, th)
@@ -228,6 +234,9 @@ func (p *Popover) update(gtx layout.Context, th *Theme) {
 	switch {
 	case p.Open && !p.shown:
 		p.shown, p.since = true, gtx.Now
+		if gtx.Source.Focus() == event.Tag(&p.Button) {
+			p.org, p.placed = th.where(gtx, &p.Button, p.at), true
+		}
 		if !p.loose {
 			p.take(gtx, th)
 		}
@@ -253,9 +262,17 @@ func (p *Popover) take(gtx layout.Context, th *Theme) {
 // pointer is off both.
 func (p *Popover) hover(gtx layout.Context, th *Theme) {
 	control := image.Rectangle{Max: p.size}.Add(p.org)
-	on := p.Button.Hovered()
+	on, rest := p.Button.Hovered(), popoverRest
+	if p.Preview {
+		on, rest = on || gtx.Focused(&p.Button) && th.l.quiet != &p.Button, tipDelay
+	}
 	if !on {
-		p.shut = false
+		p.shut, p.onAt = false, time.Time{}
+	} else if p.onAt.IsZero() {
+		p.onAt = gtx.Now
+	}
+	if h := p.Button.History(); p.Preview && on && len(h) > 0 && !h[len(h)-1].Start.Before(p.onAt) {
+		p.Open, p.shut = false, true // it was pressed since the pointer came
 	}
 	wait := func(since *time.Time, d time.Duration) (over bool) {
 		if since.IsZero() {
@@ -268,11 +285,11 @@ func (p *Popover) hover(gtx layout.Context, th *Theme) {
 		return true
 	}
 	switch {
-	case p.Open && !p.loose:
+	case p.Open && !p.loose, !p.Open && p.shown:
 	case !p.Open && (!on || p.shut):
 		p.restAt = time.Time{}
 	case !p.Open:
-		if wait(&p.restAt, popoverRest) {
+		if wait(&p.restAt, rest) {
 			p.Open, p.loose, p.leftAt = true, true, time.Time{}
 		}
 	case on || th.l.ptr.In(control) || th.l.ptr.In(p.box.Add(p.org)) || th.MenuOpen():

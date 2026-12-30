@@ -16,16 +16,21 @@ import (
 
 // window draws w and takes clicks and keys, at 10:20 on March 11, 2027.
 type window struct {
-	th *Theme
-	r  input.Router
-	w  layout.Widget
-	n  time.Duration
+	th  *Theme
+	r   input.Router
+	w   layout.Widget
+	n   time.Duration
+	now time.Time // a clock that the test moves, when it is not zero
 }
 
 func (s *window) frame() {
 	s.n++
+	now := s.now
+	if now.IsZero() {
+		now = time.Date(2027, 3, 11, 10, 20, 0, 0, time.UTC).Add(s.n * time.Second)
+	}
 	ops := new(op.Ops)
-	gtx := layout.Context{Ops: ops, Now: time.Date(2027, 3, 11, 10, 20, 0, 0, time.UTC).Add(s.n * time.Second), Source: s.r.Source(),
+	gtx := layout.Context{Ops: ops, Now: now, Source: s.r.Source(),
 		Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(800, 600))}
 	s.th.Begin(gtx)
 	gtx.Constraints.Min = image.Point{}
