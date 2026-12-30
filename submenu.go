@@ -232,7 +232,7 @@ func (th *Theme) menuSubs(gtx layout.Context, m *Menu, items []MenuItem, box ima
 		rec := op.Record(gtx.Ops)
 		g := gtx
 		g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(360), gtx.Dp(440))}
-		g.Constraints.Max.X = th.menuWidth(g, items, gtx.Dp(160))
+		g.Constraints.Max.X = th.menuWidth(g, items, gtx.Dp(160), len(items) >= searchFrom)
 		d := th.popup(g, func(gtx layout.Context) layout.Dimensions {
 			s.high = make([]rowHigh, len(items))
 			kids := make([]layout.FlexChild, len(items))

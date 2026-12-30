@@ -33,7 +33,7 @@ func (p *popover) update(gtx layout.Context, th *Theme) bool {
 			p.close(gtx, th)
 		} else {
 			m.Open, opened = true, true
-			th.opened(gtx, m, m.at, 0)
+			th.opened(gtx, m, m.at, nil)
 		}
 	}
 	if m.scrim.Clicked(gtx) {

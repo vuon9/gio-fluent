@@ -683,3 +683,21 @@ func runList(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		})
 	})
 }
+
+//doc:menubar
+var appBar rime.Menubar
+var appMenu = []rime.MenubarMenu{
+	{Label: "File", Items: []rime.MenuItem{{Label: "New file", Key: "Cmd-N"}, {Label: "Open...", Key: "Cmd-O"}}},
+	{Label: "Edit", Items: []rime.MenuItem{{Label: "Copy", Key: "Cmd-C"}, {Label: "Paste", Key: "Cmd-V"}}},
+	{Label: "View", Items: []rime.MenuItem{{Label: "Side column", Checked: true}}},
+}
+
+func appMenus(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	d, menu, item := th.Menubar(gtx, &appBar, appMenu)
+	if menu >= 0 {
+		fmt.Println("picked", appMenu[menu].Items[item].Label)
+	}
+	return d
+}
+
+//doc:end
