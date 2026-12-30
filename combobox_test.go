@@ -6,10 +6,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
+	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 )
 
 // comboTest is a window with a Combobox at (100, 50), 300 wide, in a form.
@@ -254,5 +260,98 @@ func TestComboboxTen(t *testing.T) {
 		if len(ct.c.Picked) != 9-i {
 			t.Fatalf("%d are picked, want %d: %v", len(ct.c.Picked), 9-i, ct.c.Picked)
 		}
+	}
+}
+
+// The names of the chips are kept from frame to frame. What changes how they look
+// shows at once: a Combobox that was there before it looks as a new one.
+func TestComboboxChipsKept(t *testing.T) {
+	size := image.Pt(300, 200)
+	w, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer w.Release()
+	defer SetSize(picked.size)
+	SetSize("")
+	long := strings.Repeat("Hanoi ", 12)
+	names, dark, scale, wide, fixed := []string{"Hanoi", "Hue", long}, true, float32(1), 300, false
+	draw := func(c *Combobox) []byte {
+		c.Picked = names
+		th := New(dark, NewShaper(), Accent{})
+		var r input.Router
+		gtx := layout.Context{Ops: new(op.Ops), Now: time.Unix(100, 0), Source: r.Source(), Metric: unit.Metric{PxPerDp: scale, PxPerSp: scale}, Constraints: layout.Constraints{Max: image.Pt(wide, size.Y)}}
+		paint.Fill(gtx.Ops, th.Bg2)
+		lay := func(gtx layout.Context) layout.Dimensions { d, _ := th.Combobox(gtx, c, nil); return d }
+		if fixed {
+			th.ReadOnly(gtx, lay)
+		} else {
+			lay(gtx)
+		}
+		if err := w.Frame(gtx.Ops); err != nil {
+			t.Fatal(err)
+		}
+		img := image.NewRGBA(image.Rectangle{Max: size})
+		if err := w.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		return img.Pix
+	}
+	old := Combobox{Several: true}
+	was := draw(&old)
+	for _, tt := range []struct {
+		id     string
+		change func()
+	}{
+		{"other names", func() { names = []string{"Hue", "Osaka", long} }},
+		{"light", func() { dark = false }},
+		{"another size of the parts", func() { SetSize("dense") }},
+		{"another screen", func() { scale = 2 }},
+		{"less room", func() { wide = 200 }},
+		{"read-only", func() { fixed = true }},
+	} {
+		tt.change()
+		got, want := draw(&old), draw(&Combobox{Several: true})
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: it does not look as a new one", tt.id)
+		}
+		if slices.Equal(got, was) {
+			t.Errorf("%s: it looks as before", tt.id)
+		}
+		was = got
+	}
+}
+
+// With more chips than Gio keeps texts, their names are not laid out again in each
+// frame, which takes hundreds of allocations for each.
+func TestComboboxManyChips(t *testing.T) {
+	const n = 1500
+	ct := newComboTest(Combobox{Several: true, Picked: towns(n)})
+	if each := testing.AllocsPerRun(5, ct.frame) / n; each > 10 {
+		t.Errorf("a frame allocates %.0f times for each chip", each)
+	}
+}
+
+func towns(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprint("Town ", i)
+	}
+	return out
+}
+
+// A frame takes hardly longer with many chips.
+func BenchmarkComboboxPicks(b *testing.B) {
+	for _, n := range []int{10, 100, 450, 550, 1000, 2000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			ct := newComboTest(Combobox{Several: true, Picked: towns(n)})
+			ct.items = nil
+			for _, name := range towns(5000) {
+				ct.items = append(ct.items, MenuItem{Label: name})
+			}
+			for b.Loop() {
+				ct.frame()
+			}
+		})
 	}
 }

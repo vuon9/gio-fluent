@@ -2,17 +2,20 @@ package rime
 
 import (
 	"image"
+	"maps"
 	"slices"
 	"strings"
 
 	"gioui.org/gesture"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
+	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 )
 
 // Combobox is a Field that picks from a list, found by typing. Unlike the text
@@ -153,6 +156,22 @@ type chips struct {
 	on    int               // the one that the keys are at, or -1
 	boxes []image.Rectangle // of each, from the start of the first
 	base  int               // from the top of a chip to the line its name is on, as that of the text
+	texts []chipText        // of each
+	drawn map[string]chipText
+	look  chipLook // of those in drawn
+}
+
+// chipText is a name as it is drawn.
+type chipText struct {
+	layout.Dimensions
+	call op.CallOp
+}
+
+// chipLook is what the text of a chip depends on, besides its name.
+type chipLook struct {
+	style  material.LabelStyle
+	metric unit.Metric
+	locale system.Locale
 }
 
 // keys lets Left go from the text to the chips, and Backspace remove one.
@@ -223,14 +242,15 @@ func (cs *chips) remove(c *Combobox, i int) {
 // out. at is where the text is.
 func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layout.Dimensions, at image.Point) {
 	wide, gap := gtx.Constraints.Max.X, gtx.Dp(SpaceXS)
+	room := gtx.Dp(SpaceS) + gtx.Dp(ControlHeight-2*SpaceXS) // the X is as wide as the chip is high
+	if th.l.fixed {
+		room = 2 * gtx.Dp(SpaceS)
+	}
+	cs.write(gtx, th, max(wide-room, 0))
 	cs.boxes = cs.boxes[:0]
 	x, row := 0, 0
-	for _, name := range cs.names {
-		g := gtx
-		g.Constraints = layout.Constraints{Max: image.Pt(wide, gtx.Constraints.Max.Y)}
-		m := op.Record(gtx.Ops)
-		w := th.chipText(g, name).Size.X
-		m.Stop()
+	for _, t := range cs.texts {
+		w := t.Size.X + room
 		if x > 0 && x+w > wide {
 			x, row = 0, row+1
 		}
@@ -258,12 +278,36 @@ func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layo
 	return layout.Dimensions{Size: image.Pt(wide, row*(high+gap)+high)}, at
 }
 
-func (th *Theme) chipText(gtx layout.Context, name string) layout.Dimensions {
-	in := layout.Inset{Left: SpaceS, Right: ControlHeight - 2*SpaceXS} // the X is as wide as the chip is high
-	if th.l.fixed {
-		in.Right = in.Left
+// write lays out the names, each at most wide. It keeps them from frame to frame:
+// the cache of Gio has room for 1,000 texts, and with more than that every one
+// would be laid out again in each frame.
+func (cs *chips) write(gtx layout.Context, th *Theme, wide int) {
+	if look := (chipLook{th.Line(List, th.Fg1, ""), gtx.Metric, gtx.Locale}); cs.drawn == nil || look != cs.look {
+		cs.look, cs.drawn = look, map[string]chipText{}
 	}
-	return in.Layout(gtx, th.Line(List, th.Fg1, name).Layout)
+	text := func(ops *op.Ops, name string, wide int) chipText {
+		g := gtx
+		g.Ops, g.Constraints = ops, layout.Constraints{Max: image.Pt(wide, 1e6)}
+		m := op.Record(ops)
+		d := th.Line(List, th.Fg1, name).Layout(g)
+		return chipText{d, m.Stop()}
+	}
+	cs.texts = cs.texts[:0]
+	for _, name := range cs.names {
+		t, ok := cs.drawn[name]
+		if !ok {
+			t = text(new(op.Ops), name, 1e6)
+			cs.drawn[name] = t
+		}
+		if t.Size.X > wide { // cut off
+			t = text(gtx.Ops, name, wide)
+		}
+		cs.texts = append(cs.texts, t)
+	}
+	if len(cs.drawn) > len(cs.names) { // some are not picked any more
+		in := among(cs.names)
+		maps.DeleteFunc(cs.drawn, func(name string, _ chipText) bool { return !in[name] })
+	}
 }
 
 // draw draws the chips where flow put them, over the box and not in it, where
@@ -275,14 +319,9 @@ func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
 		round := max(min(r, gtx.Metric.PxToDp(size.Y/2)+SpaceXS)-SpaceXS, 0)
 		off := op.Offset(b.Min).Push(gtx.Ops)
 		Fill(gtx, size, round, th.Picked)
-		g := gtx
-		g.Constraints = layout.Exact(size)
-		g.Constraints.Min = image.Point{}
-		m := op.Record(gtx.Ops)
-		d := th.chipText(g, cs.names[i])
-		name := m.Stop()
-		line := op.Offset(image.Pt(0, cs.base-d.Size.Y+d.Baseline)).Push(gtx.Ops)
-		name.Add(gtx.Ops)
+		t := cs.texts[i]
+		line := op.Offset(image.Pt(gtx.Dp(SpaceS), cs.base-t.Size.Y+t.Baseline)).Push(gtx.Ops)
+		t.call.Add(gtx.Ops)
 		line.Pop()
 		if i == cs.on {
 			paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, round, focusLine))
@@ -292,6 +331,7 @@ func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
 			continue
 		}
 		x := op.Offset(image.Pt(size.X-size.Y, 0)).Push(gtx.Ops)
+		g := gtx
 		g.Constraints = layout.Exact(image.Pt(size.Y, size.Y))
 		th.tap(g, &cs.xs[i], "Remove "+cs.names[i], false, func(gtx layout.Context) layout.Dimensions {
 			fg := th.Fg3
