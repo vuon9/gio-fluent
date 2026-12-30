@@ -28,6 +28,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | `Source.StopsIn`: what Tab stops at in an area, and before and after it, for a toolbar that is one stop | `io/input/router.go`, `io/input/key.go` | Has a test, `TestSourceStopsIn` |
 | An `Editor` with a `Mask` does not copy or cut what it hides, such as a password | `widget/editor.go`, `command` | Has a test, `TestEditorMaskCopy` |
 | Enter in an `Editor` with `SingleLine` adds no space to the text | `widget/editor.go`, `command` | Has a test, `TestEditorEnter` |
+| No private AppKit cursors, which the App Store does not allow: a corner's resize cursor is the public one since macOS 15, and `CursorWait` and `CursorProgress` are the arrow | `app/os_macos.m`, `cornerCursor` | Say that it needs the macOS 15 SDK to build |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
 
 ## To ask about first

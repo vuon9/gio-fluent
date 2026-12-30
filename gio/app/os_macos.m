@@ -299,17 +299,26 @@ void gio_showCursor() {
 	}
 }
 
-// some cursors are not public, this tries to use a private cursor
-// and uses fallback when the use of private cursor fails.
-static void trySetPrivateCursor(SEL cursorName, NSCursor* fallback) {
-	if ([NSCursor respondsToSelector:cursorName]) {
-		id object = [NSCursor performSelector:cursorName];
-		if ([object isKindOfClass:[NSCursor class]]) {
-			[(NSCursor*)object set];
-			return;
+// cornerCursor is the resize cursor for a corner of a window, or for both ways
+// across it. AppKit has these since macOS 15.
+static NSCursor *cornerCursor(NSUInteger curID) {
+	if (@available(macOS 15.0, *)) {
+		switch (curID) {
+			case 14: // pointer.CursorNorthWestResize
+				return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionTopLeft inDirections:NSCursorFrameResizeDirectionsOutward];
+			case 15: // pointer.CursorNorthEastResize
+				return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionTopRight inDirections:NSCursorFrameResizeDirectionsOutward];
+			case 16: // pointer.CursorSouthWestResize
+				return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionBottomLeft inDirections:NSCursorFrameResizeDirectionsOutward];
+			case 17: // pointer.CursorSouthEastResize
+				return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionBottomRight inDirections:NSCursorFrameResizeDirectionsOutward];
+			case 24: // pointer.CursorNorthEastSouthWestResize
+				return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionTopRight inDirections:NSCursorFrameResizeDirectionsAll];
+			case 25: // pointer.CursorNorthWestSouthEastResize
+				return [NSCursor frameResizeCursorFromPosition:NSCursorFrameResizePositionTopLeft inDirections:NSCursorFrameResizeDirectionsAll];
 		}
 	}
-	[fallback set];
+	return NSCursor.resizeUpDownCursor;
 }
 
 void gio_setCursor(NSUInteger curID) {
@@ -332,8 +341,6 @@ void gio_setCursor(NSUInteger curID) {
 				[NSCursor.crosshairCursor set];
 				break;
 			case 6: // pointer.CursorAllScroll
-				// For some reason, using _moveCursor fails on Monterey.
-				// trySetPrivateCursor(@selector(_moveCursor), NSCursor.arrowCursor);
 				[NSCursor.arrowCursor set];
 				break;
 			case 7: // pointer.CursorColResize
@@ -352,22 +359,22 @@ void gio_setCursor(NSUInteger curID) {
 				[NSCursor.operationNotAllowedCursor set];
 				break;
 			case 12: // pointer.CursorWait
-				trySetPrivateCursor(@selector(busyButClickableCursor), NSCursor.arrowCursor);
+				[NSCursor.arrowCursor set];
 				break;
 			case 13: // pointer.CursorProgress
-				trySetPrivateCursor(@selector(busyButClickableCursor), NSCursor.arrowCursor);
+				[NSCursor.arrowCursor set];
 				break;
 			case 14: // pointer.CursorNorthWestResize
-				trySetPrivateCursor(@selector(_windowResizeNorthWestCursor), NSCursor.resizeUpDownCursor);
+				[cornerCursor(curID) set];
 				break;
 			case 15: // pointer.CursorNorthEastResize
-				trySetPrivateCursor(@selector(_windowResizeNorthEastCursor), NSCursor.resizeUpDownCursor);
+				[cornerCursor(curID) set];
 				break;
 			case 16: // pointer.CursorSouthWestResize
-				trySetPrivateCursor(@selector(_windowResizeSouthWestCursor), NSCursor.resizeUpDownCursor);
+				[cornerCursor(curID) set];
 				break;
 			case 17: // pointer.CursorSouthEastResize
-				trySetPrivateCursor(@selector(_windowResizeSouthEastCursor), NSCursor.resizeUpDownCursor);
+				[cornerCursor(curID) set];
 				break;
 			case 18: // pointer.CursorNorthSouthResize
 				[NSCursor.resizeUpDownCursor set];
@@ -388,10 +395,10 @@ void gio_setCursor(NSUInteger curID) {
 				[NSCursor.resizeDownCursor set];
 				break;
 			case 24: // pointer.CursorNorthEastSouthWestResize
-				trySetPrivateCursor(@selector(_windowResizeNorthEastSouthWestCursor), NSCursor.resizeUpDownCursor);
+				[cornerCursor(curID) set];
 				break;
 			case 25: // pointer.CursorNorthWestSouthEastResize
-				trySetPrivateCursor(@selector(_windowResizeNorthWestSouthEastCursor), NSCursor.resizeUpDownCursor);
+				[cornerCursor(curID) set];
 				break;
 			default:
 				[NSCursor.arrowCursor set];
