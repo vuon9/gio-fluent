@@ -49,8 +49,6 @@ func (l treeLine) opens() bool { return l.Folder || len(l.Items) > 0 }
 
 type treeRow struct{ click, arrow gesture.Click }
 
-const treeIndent = 18 // dp, for each row it is in
-
 // Tree lays out t, and says whether Picked was changed.
 func (th *Theme) Tree(gtx layout.Context, t *Tree) (layout.Dimensions, bool) {
 	was := t.Picked
@@ -230,8 +228,7 @@ func (th *Theme) treeRow(gtx layout.Context, r *treeRow, l treeLine, picked, ope
 	if ring {
 		th.innerRing(gtx, size, RadiusM)
 	}
-	const arrow = 24
-	at := unit.Dp(4 + treeIndent*l.deep)
+	at := SpaceXS + treeIndent*unit.Dp(l.deep)
 	if l.opens() { // it lies over the row, so a click on it does not pick
 		icon, name := "chevron_right", "Open "+l.Name
 		if open {
@@ -243,22 +240,22 @@ func (th *Theme) treeRow(gtx layout.Context, r *treeRow, l treeLine, picked, ope
 		}
 		off := op.Offset(image.Pt(gtx.Dp(at), 0)).Push(gtx.Ops)
 		th.tap(gtx, &r.arrow, name, false, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(arrow), size.Y))
-			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 12, c) })
+			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(treeArrow), size.Y))
+			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon12, c) })
 		})
 		off.Pop()
 	}
 	gtx.Constraints = layout.Exact(size)
-	layout.Inset{Left: at + arrow + 2, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	layout.Inset{Left: at + treeArrow + SpaceXXS, Right: SpaceM}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return Middle(gtx, func(gtx layout.Context) layout.Dimensions {
 			var kids []layout.FlexChild
 			if l.Icon != "" {
-				kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, l.Icon, 18, th.Fg2) }),
-					layout.Rigid(layout.Spacer{Width: 8}.Layout))
+				kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, l.Icon, icon18, th.Fg2) }),
+					layout.Rigid(layout.Spacer{Width: SpaceS}.Layout))
 			}
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(kids,
 				layout.Flexed(1, th.Line(Body, th.Fg1, l.Name).Layout),
-				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 				layout.Rigid(th.Line(Caption, th.Fg3, l.End).Layout))...)
 		})
 	})

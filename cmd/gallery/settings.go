@@ -28,8 +28,10 @@ func (g *gallery) settingsPage(gtx layout.Context) layout.Dimensions {
 				th.Setting("Theme", "", g.pick("set theme", &g.look.dark, themes)),
 				th.Setting("Accent", "The main button, and what is on", g.pick("set accent", &g.look.hue, names)),
 				th.Setting("Corners", "Of the panes and all controls", func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Top: 12, Bottom: 10}.Layout(gtx, g.corners)
-				}))
+					return layout.Inset{Top: rime.SpaceM, Bottom: rime.SpaceMNudge}.Layout(gtx, g.corners)
+				}),
+				th.Setting("Size", "How much room everything takes", g.pick("set size", &g.look.size, rime.SizeNames)),
+				th.Setting("Gap", "Between the panes", g.pick("set gap", &g.look.gap, rime.GapNames)))
 		},
 		g.linkGroup,
 		func(gtx layout.Context) layout.Dimensions {
@@ -66,7 +68,7 @@ func (g *gallery) settingsPage(gtx layout.Context) layout.Dimensions {
 	}
 	return g.pane(gtx, "Settings", func(gtx layout.Context) layout.Dimensions {
 		return g.scrolled(gtx, g.list("settings"), 600, len(groups), func(gtx layout.Context, i int) layout.Dimensions {
-			return layout.Inset{Top: 20, Bottom: 6}.Layout(gtx, groups[i])
+			return layout.Inset{Top: rime.SpaceXL, Bottom: rime.SpaceSNudge}.Layout(gtx, groups[i])
 		})
 	})
 }

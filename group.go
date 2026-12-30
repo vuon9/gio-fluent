@@ -62,10 +62,10 @@ func (th *Theme) Empty(gtx layout.Context, icon, title, about string) layout.Dim
 	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 28, th.Fg3) }),
-			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon28, th.Fg3) }),
+			layout.Rigid(layout.Spacer{Height: SpaceMNudge}.Layout),
 			layout.Rigid(th.Strong(Body, th.Fg1, title).Layout),
-			layout.Rigid(layout.Spacer{Height: 3}.Layout),
+			layout.Rigid(layout.Spacer{Height: SpaceXXS}.Layout),
 			layout.Rigid(th.Text(Body, th.Fg3, about).Layout))
 	})
 }

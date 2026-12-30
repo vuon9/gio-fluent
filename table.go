@@ -59,14 +59,6 @@ type grip struct {
 	by          float32 // from the line to where the pointer holds it
 }
 
-const (
-	narrowest  unit.Dp = 48 // a column can be dragged to
-	cellPad    unit.Dp = 12
-	rowHeight  unit.Dp = 42
-	headHeight unit.Dp = 34
-	boxWidth   unit.Dp = 42
-)
-
 func grown(cs []widget.Clickable, n int) []widget.Clickable {
 	return append(cs, make([]widget.Clickable, max(n-len(cs), 0))...)
 }
@@ -134,7 +126,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 	t.list.Axis, t.list.Even = layout.Vertical, true
 	left := 0
 	if t.Boxes {
-		left = gtx.Dp(boxWidth)
+		left = gtx.Dp(markSize + 2*SpaceM)
 	}
 	room := gtx
 	room.Constraints.Max.X -= left
@@ -334,7 +326,7 @@ func (th *Theme) tableGrips(gtx layout.Context, t *Table, ws []int, h int) {
 	if !t.Resize {
 		return
 	}
-	x, near, long, thin := 0, gtx.Dp(5), gtx.Dp(14), gtx.Dp(1)
+	x, near, long, thin := 0, gtx.Dp(gripNear), gtx.Dp(gripLong), gtx.Dp(1)
 	for i := range t.grips {
 		g := &t.grips[i]
 		x += ws[i]
@@ -355,7 +347,7 @@ func (th *Theme) tableGrips(gtx layout.Context, t *Table, ws []int, h int) {
 func (th *Theme) tableBox(gtx layout.Context, c *widget.Clickable, name string, h unit.Dp, on, some bool) {
 	th.press(gtx, c, semantic.CheckBox, name, RadiusM, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
-		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(boxWidth), gtx.Dp(h)))
+		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(markSize+2*SpaceM), gtx.Dp(h)))
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.check(gtx, on, some) })
 	})
 }
@@ -370,7 +362,7 @@ func (th *Theme) tableHead(gtx layout.Context, t *Table, col Column, i int) layo
 	if !col.Sort {
 		return l.Layout(gtx)
 	}
-	return th.press(gtx, c, semantic.Button, "", min(RadiusC, 6), func(gtx layout.Context) layout.Dimensions {
+	return th.press(gtx, c, semantic.Button, "", min(RadiusC, roundMark), func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(l.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				if t.SortBy != i {
@@ -380,7 +372,7 @@ func (th *Theme) tableHead(gtx layout.Context, t *Table, col Column, i int) layo
 				if t.Desc {
 					icon = "chevron_down"
 				}
-				return layout.Inset{Left: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 10, fg) })
+				return layout.Inset{Left: SpaceXS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon10, fg) })
 			}))
 	})
 }
@@ -414,7 +406,7 @@ func columnWidths(gtx layout.Context, cols []Column, dragged []unit.Dp) []int {
 
 // cells lays out one line of a table h high, each cell in the middle of it.
 func cells(gtx layout.Context, cols []Column, ws []int, h unit.Dp, cell func(gtx layout.Context, i int) layout.Dimensions) layout.Dimensions {
-	size, pad, x := image.Pt(gtx.Constraints.Max.X, gtx.Dp(h)), gtx.Dp(cellPad), 0
+	size, pad, x := image.Pt(gtx.Constraints.Max.X, gtx.Dp(h)), gtx.Dp(SpaceM), 0
 	for i, c := range cols {
 		g := gtx
 		g.Constraints = layout.Constraints{Max: image.Pt(max(ws[i]-2*pad, 0), size.Y)}

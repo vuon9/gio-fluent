@@ -122,9 +122,9 @@ func off(w layout.Widget) layout.Widget {
 func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
 	th := g.th
 	if r.states == nil {
-		return layout.Inset{Top: 28, Bottom: 6}.Layout(gtx, th.Strong(rime.Subtitle, th.Fg1, r.name).Layout)
+		return layout.Inset{Top: 28, Bottom: rime.SpaceSNudge}.Layout(gtx, th.Strong(rime.Subtitle, th.Fg1, r.name).Layout)
 	}
-	in, name := layout.Inset{Top: 16, Bottom: 6}, th.Strong(rime.List, th.Fg1, r.name).Layout
+	in, name := layout.Inset{Top: rime.SpaceL, Bottom: rime.SpaceSNudge}, th.Strong(rime.List, th.Fg1, r.name).Layout
 	if r.under {
 		in.Top = 6
 		name = func(gtx layout.Context) layout.Dimensions {
@@ -145,7 +145,7 @@ func (g *gallery) row(gtx layout.Context, r row) layout.Dimensions {
 				gtx.Constraints.Min = image.Point{}
 				kids := make([]layout.FlexChild, 0, 2*len(r.states))
 				for _, w := range r.states {
-					kids = append(kids, layout.Rigid(w), layout.Rigid(layout.Spacer{Width: 12}.Layout))
+					kids = append(kids, layout.Rigid(w), layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout))
 				}
 				return layout.Flex{Alignment: line}.Layout(gtx, kids...)
 			}))
@@ -177,7 +177,7 @@ func (g *gallery) iconPage(gtx layout.Context) layout.Dimensions {
 			return g.th.Empty(gtx, "search", "No icon found", "Try another word, such as arrow.")
 		}
 		return g.scrolled(gtx, g.list("icons"), 780, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-			return layout.UniformInset(20).Layout(gtx, func(gtx layout.Context) layout.Dimensions { return g.icons(gtx, names) })
+			return layout.UniformInset(rime.SpaceXL).Layout(gtx, func(gtx layout.Context) layout.Dimensions { return g.icons(gtx, names) })
 		})
 	}, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = gtx.Dp(220)
@@ -678,7 +678,7 @@ func (g *gallery) cards() []row {
 			return th.Card(gtx, th.Text(rime.Body, th.Fg1, "A raised surface").Layout)
 		}}},
 		{name: "Float", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
-			return th.Float(gtx, rime.Clear, layout.UniformInset(12), th.Text(rime.Body, th.Fg1, "Frosted glass").Layout)
+			return th.Float(gtx, rime.Clear, layout.UniformInset(rime.SpaceM), th.Text(rime.Body, th.Fg1, "Frosted glass").Layout)
 		}}},
 		{name: "Divider", states: []layout.Widget{wide(300, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) })}},
 		{name: "CornerTiles", states: []layout.Widget{g.corners}},
@@ -774,7 +774,7 @@ func (g *gallery) icons(gtx layout.Context, names []string) layout.Dimensions {
 		c.Constraints = layout.Exact(cell)
 		layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(c,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return rime.Icon(gtx, n, 20, th.Fg1) }),
-			layout.Rigid(layout.Spacer{Height: 4}.Layout),
+			layout.Rigid(layout.Spacer{Height: rime.SpaceXS}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = 0
 				return th.Line(10, th.Fg3, n).Layout(gtx)

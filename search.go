@@ -37,7 +37,7 @@ type Search struct {
 func (th *Theme) Search(gtx layout.Context, s *Search) layout.Dimensions {
 	s.update(gtx, th)
 	small := gtx.Dp(ControlHeight)
-	full := max(min(gtx.Dp(cmp.Or(s.Wide, 200)), gtx.Constraints.Max.X), small)
+	full := max(min(gtx.Dp(cmp.Or(s.Wide, searchWide)), gtx.Constraints.Max.X), small)
 	to := float32(0)
 	if s.Open {
 		to = 1
@@ -68,12 +68,12 @@ func (th *Theme) Search(gtx layout.Context, s *Search) layout.Dimensions {
 	part := Shape(gtx, size, RadiusC).Push(gtx.Ops)
 	field.Add(gtx.Ops)
 	part.Pop()
-	paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, RadiusC, 2))
+	paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, RadiusC, focusLine))
 	return layout.Dimensions{Size: size}
 }
 
 func (s *Search) update(gtx layout.Context, th *Theme) {
-	s.Icon, s.Hint, s.lead = "search", cmp.Or(s.Hint, "Search"), 8 // where the icon is when it is closed
+	s.Icon, s.Hint, s.lead = "search", cmp.Or(s.Hint, "Search"), (ControlHeight-icon16)/2 // where the icon is when it is closed
 	if s.icon.Clicked(gtx) || s.Text() != "" {
 		s.Open = true
 	}

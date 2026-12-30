@@ -48,7 +48,6 @@ type NumberField struct {
 const (
 	holdWait  = 400 * time.Millisecond // before a held arrow steps again
 	holdEach  = 60 * time.Millisecond  // and then this often
-	dragEach  = 2                      // dp of a drag for a step
 	numberSet = "0123456789.,"
 )
 

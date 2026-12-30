@@ -32,7 +32,7 @@ type codeBench struct {
 func newCodeBench(text string) *codeBench {
 	b := &codeBench{th: New(true, NewShaper(), Accent{}), c: &Code{Numbers: true}, now: time.Unix(1000, 0)}
 	b.c.SetText(text)
-	l := b.th.Text(codeSize, b.th.Fg1, strings.Repeat("0", 100))
+	l := b.th.Text(List, b.th.Fg1, strings.Repeat("0", 100))
 	l.Font = b.th.Mono
 	b.cell = float32(l.Layout(layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(1e6, 100)}}).Size.X) / 100
 	b.frame()

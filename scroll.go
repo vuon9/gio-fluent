@@ -24,8 +24,6 @@ type scroller struct {
 	tall  []int // 1 more than how high each row is, 0 for one not seen yet; nil when all are alike
 }
 
-const scrollerWidth unit.Dp = 12 // what takes the pointer; the thumb is thinner
-
 // update moves l, a list of n rows, as the thumb was dragged. It goes before
 // the list.
 func (s *scroller) update(gtx layout.Context, l *layout.List, n int) {
@@ -127,7 +125,7 @@ func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, 
 		return
 	}
 	s.size = size
-	s.h = min(max(int(float64(size.Y*size.Y)/long), gtx.Dp(28)), size.Y)
+	s.h = min(max(int(float64(size.Y*size.Y)/long), gtx.Dp(scrollerLeast)), size.Y)
 	if !s.held { // a held one stays at the pointer: the length of a list is a guess that changes
 		at := float64(p.Offset)
 		if s.tall == nil {
@@ -143,7 +141,7 @@ func (s *scroller) layout(gtx layout.Context, th *Theme, l *layout.List, n int, 
 	if s.hover || s.held {
 		c = th.Fg3
 	}
-	w, gap := gtx.Dp(5), gtx.Dp(2) // off the edges of the pane it is in
+	w, gap := gtx.Dp(scrollerThin), gtx.Dp(scrollerIn) // off the edges of the pane it is in
 	paint.FillShape(gtx.Ops, c, shape(gtx, image.Rect(size.X-gap-w, s.y+gap, size.X-gap, s.y+s.h-gap), w/2))
 	defer clip.Rect{Min: image.Pt(size.X-gtx.Dp(scrollerWidth), 0), Max: size}.Push(gtx.Ops).Pop()
 	pointer.CursorDefault.Add(gtx.Ops)
@@ -163,11 +161,6 @@ type Scroll struct {
 
 	bar scroller
 }
-
-const (
-	barLane   unit.Dp = 10 // the room for a scroller beside the rows
-	thumbLane unit.Dp = 6  // and for the thin thumb of a menu
-)
 
 // rowList lays out l, a list with Rows, and leaves lane for its bar.
 func (th *Theme) rowList(gtx layout.Context, l *layout.List, n int, lane unit.Dp, row layout.ListElement) layout.Dimensions {

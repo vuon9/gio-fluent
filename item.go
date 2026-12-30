@@ -29,19 +29,16 @@ type Item struct {
 func (th *Theme) Item(it Item) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		m := op.Record(gtx.Ops)
-		d := atLeast(gtx, 50, layout.Inset{Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
+		d := atLeast(gtx, twoLines, layout.Inset{Left: SpaceL, Right: SpaceM}, func(gtx layout.Context) layout.Dimensions {
 			return th.itemFace(gtx, it, false)
 		})
 		call := m.Stop()
-		const gap = 4 // off the edge of the group, with corners that follow it
+		gap := SpaceXS // off the edge of the group, with corners that follow it
 		th.itemPress(gtx, it, d.Size, gap, max(RadiusL-gap, 0), false)
 		call.Add(gtx.Ops)
 		return d
 	}
 }
-
-// twoLines is the height of a ListItem with something under its name.
-const twoLines unit.Dp = 50
 
 // ListItem lays out it as a row of a list, as wide as the list, each text on
 // one line.
@@ -52,9 +49,9 @@ func (th *Theme) ListItem(gtx layout.Context, it Item, picked bool) layout.Dimen
 	}
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(h))
 	th.itemPress(gtx, it, size, 0, RadiusM, picked)
-	in, g := gtx.Dp(12), gtx
+	in, g := gtx.Dp(SpaceM), gtx
 	defer op.Offset(image.Pt(in, 0)).Push(gtx.Ops).Pop()
-	g.Constraints = layout.Exact(image.Pt(size.X-in-gtx.Dp(8), size.Y))
+	g.Constraints = layout.Exact(image.Pt(size.X-in-gtx.Dp(SpaceS), size.Y))
 	Middle(g, func(gtx layout.Context) layout.Dimensions { return th.itemFace(gtx, it, true) })
 	return layout.Dimensions{Size: size}
 }
@@ -81,10 +78,6 @@ func (th *Theme) itemPress(gtx layout.Context, it Item, size image.Point, gap, r
 	})
 }
 
-// leadWidth is the room for an item's icon, so the names under each other
-// line up.
-const leadWidth unit.Dp = 18
-
 // itemFace is what an item shows. In a list each text is one line. In a Group
 // they wrap, and the controls go under them where the text would get too
 // narrow beside them. Each part is dim by itself, as the controls are.
@@ -103,7 +96,7 @@ func (th *Theme) itemFace(gtx layout.Context, it Item, list bool) layout.Dimensi
 				return Icon(gtx, it.Icon, leadWidth, th.Fg2)
 			})
 		}
-		gap = layout.Spacer{Width: 12}.Layout
+		gap = layout.Spacer{Width: SpaceM}.Layout
 	}
 	if it.Click != nil && !list {
 		icon := "chevron_right"
@@ -112,15 +105,15 @@ func (th *Theme) itemFace(gtx layout.Context, it Item, list bool) layout.Dimensi
 		}
 		arrow = func(gtx layout.Context) layout.Dimensions {
 			defer th.dim(gtx)()
-			return layout.Inset{Left: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, th.Fg3) })
+			return layout.Inset{Left: SpaceMNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon16, th.Fg3) })
 		}
 	}
 	room := full
 	if lead != nil {
-		room -= gtx.Dp(leadWidth) + gtx.Dp(12)
+		room -= gtx.Dp(leadWidth) + gtx.Dp(SpaceM)
 	}
 	if arrow != nil {
-		room -= gtx.Dp(26)
+		room -= gtx.Dp(icon16 + SpaceMNudge)
 	}
 	text := func(gtx layout.Context) layout.Dimensions { return th.itemText(gtx, it, list) }
 	ctl := func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} }
@@ -134,18 +127,18 @@ func (th *Theme) itemFace(gtx layout.Context, it Item, list bool) layout.Dimensi
 			call.Add(gtx.Ops)
 			return d
 		}
-		if beside := room - d.Size.X - gtx.Dp(16); !list && beside < gtx.Dp(160) && th.itemWidth(gtx, it) > beside {
+		if beside := room - d.Size.X - gtx.Dp(SpaceL); !list && beside < gtx.Dp(itemLeast) && th.itemWidth(gtx, it) > beside {
 			text = func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.itemText(gtx, it, list) }),
 					layout.Rigid(ctl),
-					layout.Rigid(layout.Spacer{Height: 10}.Layout))
+					layout.Rigid(layout.Spacer{Height: SpaceMNudge}.Layout))
 			}
 			return line(gtx, full, lead, gap, text, arrow)
 		}
 	}
 	return line(gtx, full, lead, gap, func(gtx layout.Context) layout.Dimensions {
-		return layout.Inset{Right: 16}.Layout(gtx, text)
+		return layout.Inset{Right: SpaceL}.Layout(gtx, text)
 	}, ctl, arrow)
 }
 
@@ -176,7 +169,7 @@ func (th *Theme) itemText(gtx layout.Context, it Item, list bool) layout.Dimensi
 	if list {
 		name.MaxLines, about.MaxLines = 1, 1
 	} else {
-		in = layout.Inset{Top: 7, Bottom: 8}
+		in = layout.Inset{Top: SpaceSNudge, Bottom: SpaceSNudge}
 	}
 	return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		kids := []layout.FlexChild{layout.Rigid(name.Layout)}
@@ -202,7 +195,7 @@ func ends(ws []layout.Widget) layout.Widget {
 		kids := make([]layout.FlexChild, 0, 2*len(ws))
 		for i, w := range ws {
 			if i > 0 {
-				kids = append(kids, layout.Rigid(layout.Spacer{Width: 10}.Layout))
+				kids = append(kids, layout.Rigid(layout.Spacer{Width: SpaceMNudge}.Layout))
 			}
 			kids = append(kids, layout.Rigid(w))
 		}
@@ -217,11 +210,11 @@ func (th *Theme) Status(t Tone, label string) layout.Widget {
 		_, fg, _ := th.tone(t)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				size := image.Pt(gtx.Dp(8), gtx.Dp(8))
+				size := image.Pt(gtx.Dp(dotSize), gtx.Dp(dotSize))
 				Fill(gtx, size, pill, fg)
 				return layout.Dimensions{Size: size}
 			}),
-			layout.Rigid(layout.Spacer{Width: 7}.Layout),
+			layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 			layout.Rigid(th.Line(Caption, th.Fg2, label).Layout))
 	}
 }
@@ -229,7 +222,7 @@ func (th *Theme) Status(t Tone, label string) layout.Widget {
 // Heading is the title over a Group, with a few words about it under the
 // title and actions at its right end. The Group under it gets no title.
 func (th *Theme) Heading(gtx layout.Context, title, about string, acts ...layout.Widget) layout.Dimensions {
-	return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Left: SpaceXS, Bottom: SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				defer th.dim(gtx)()
@@ -237,7 +230,7 @@ func (th *Theme) Heading(gtx layout.Context, title, about string, acts ...layout
 				if about != "" {
 					kids = append(kids, layout.Rigid(th.Text(Caption, th.Fg3, about).Layout))
 				}
-				return layout.Inset{Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Right: SpaceL}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 				})
 			}),

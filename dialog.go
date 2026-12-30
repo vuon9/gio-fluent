@@ -81,9 +81,9 @@ func (th *Theme) Dialog(gtx layout.Context, d *Dialog, w layout.Widget) Answer {
 	middle(gtx, func(gtx layout.Context) layout.Dimensions {
 		width := d.Width
 		if width == 0 {
-			width = 400
+			width = dialogWide
 		}
-		gtx.Constraints.Max = image.Pt(min(size.X-gtx.Dp(48), gtx.Dp(width)), size.Y-gtx.Dp(48))
+		gtx.Constraints.Max = image.Pt(min(size.X-gtx.Dp(2*windowRoom), gtx.Dp(width)), size.Y-gtx.Dp(2*windowRoom))
 		return Appear(gtx, d.since, func(gtx layout.Context) layout.Dimensions { return th.dialogCard(gtx, d, w) })
 	})
 	return Unanswered
@@ -153,18 +153,17 @@ func (f *fence) open(gtx layout.Context, first, last event.Tag) func() {
 
 func (th *Theme) dialogCard(gtx layout.Context, d *Dialog, w layout.Widget) layout.Dimensions {
 	m := op.Record(gtx.Ops)
-	const pad = 22
-	size := layout.UniformInset(pad).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	size := layout.UniformInset(SpaceXL).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 		kids := []layout.FlexChild{layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.dialogHead(gtx, d) })}
 		if w != nil {
-			kids = append(kids, layout.Rigid(layout.Spacer{Height: 16}.Layout), layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceL}.Layout), layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.Y = 0
 				return w(gtx)
 			}))
 		}
 		if d.Action != "" {
-			kids = append(kids, layout.Rigid(layout.Spacer{Height: 22}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.dialogButtons(gtx, d) }))
+			kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceXL}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.dialogButtons(gtx, d) }))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	}).Size
@@ -174,7 +173,7 @@ func (th *Theme) dialogCard(gtx layout.Context, d *Dialog, w layout.Widget) layo
 	event.Op(gtx.Ops, d) // takes the clicks beside its buttons, and the keys
 	call.Add(gtx.Ops)
 	if d.Action == "" { // after what is in it, so Tab gets to the X last
-		defer op.Offset(image.Pt(size.X-gtx.Dp(pad+SmallHeight), gtx.Dp(pad))).Push(gtx.Ops).Pop()
+		defer op.Offset(image.Pt(size.X-gtx.Dp(SpaceXL+SmallHeight), gtx.Dp(SpaceXL))).Push(gtx.Ops).Pop()
 		gtx.Constraints.Min = image.Point{}
 		th.SmallIconButton(gtx, &d.no, "dismiss", "Close", true)
 	}
@@ -189,7 +188,7 @@ func (th *Theme) dialogHead(gtx layout.Context, d *Dialog) layout.Dimensions {
 	return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		kids := []layout.FlexChild{layout.Rigid(th.Strong(Subtitle, th.Fg1, d.Title).Layout)}
 		if d.Text != "" {
-			kids = append(kids, layout.Rigid(layout.Spacer{Height: 6}.Layout), layout.Rigid(th.Text(Body, th.Fg2, d.Text).Layout))
+			kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceSNudge}.Layout), layout.Rigid(th.Text(Body, th.Fg2, d.Text).Layout))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})
@@ -213,7 +212,7 @@ func (th *Theme) dialogButtons(gtx layout.Context, d *Dialog) layout.Dimensions 
 	kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Min} }))
 	if !d.Message {
 		button(&d.no, Standard, "Cancel")
-		kids = append(kids, layout.Rigid(layout.Spacer{Width: 8}.Layout))
+		kids = append(kids, layout.Rigid(layout.Spacer{Width: SpaceS}.Layout))
 	}
 	button(&d.yes, kind, d.Action)
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)

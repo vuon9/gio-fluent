@@ -290,9 +290,9 @@ func (a *Autocomplete) keys(gtx layout.Context, th *Theme, can []int) int {
 func (th *Theme) suggestions(gtx layout.Context, a *Autocomplete, box image.Point, items []MenuItem, found, can []int) {
 	macro := op.Record(gtx.Ops)
 	items = bared(items)
-	gap, high := gtx.Dp(4), gtx.Dp(300)
+	gap, high := gtx.Dp(SpaceXS), gtx.Dp(suggestHigh)
 	over, under := a.box.Min.Y-gap-gtx.Dp(edge), th.l.win.Y-a.box.Max.Y-gap-gtx.Dp(edge)
-	up := under < min(high, gtx.Dp(160)) && over > under
+	up := under < min(high, gtx.Dp(suggestLeast)) && over > under
 	if up {
 		under = over
 	}
@@ -339,13 +339,13 @@ func (th *Theme) suggestions(gtx layout.Context, a *Autocomplete, box image.Poin
 
 func (th *Theme) suggestStatus(gtx layout.Context, says string, busy bool) layout.Dimensions {
 	gtx.Constraints.Min.Y = 0
-	return layout.Inset{Top: 6, Bottom: 7, Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Top: SpaceSNudge, Bottom: SpaceSNudge, Left: SpaceMNudge, Right: SpaceMNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				if !busy {
 					return layout.Dimensions{}
 				}
-				return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 14) })
+				return layout.Inset{Right: SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, icon14) })
 			}),
 			layout.Rigid(th.Line(Caption, th.Fg3, says).Layout))
 	})

@@ -29,7 +29,7 @@ func TestTabWidths(t *testing.T) {
 		gtx := layout.Context{Ops: new(op.Ops), Constraints: layout.Constraints{Max: image.Pt(room, 28)}}
 		ts := &Tabs{}
 		th.TabRow(gtx, ts, tabs, 0)
-		if xs := ts.xs; len(xs) != 4 || xs[1]-xs[0] > 100 || xs[3]-xs[2] > int(tabWidest+tabGap) || xs[3]-xs[2] < 180 {
+		if xs := ts.xs; len(xs) != 4 || xs[1]-xs[0] > 100 || xs[3]-xs[2] > int(tabWidest+SpaceXXS) || xs[3]-xs[2] < 180 {
 			t.Fatalf("a row of %d: %v", room, xs)
 		}
 	}

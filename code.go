@@ -124,7 +124,7 @@ func (c *Code) Copy(gtx layout.Context) {
 // over it. It is as high as its text, and scrolls when there is less room.
 func (th *Theme) Code(gtx layout.Context, title string, c *Code, acts ...layout.FlexChild) layout.Dimensions {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-	d := Panel(gtx, th.Bg3, transparent, RadiusL, layout.Inset{Top: 8, Bottom: 14, Left: 16, Right: 8}, func(gtx layout.Context) layout.Dimensions {
+	d := Panel(gtx, th.Bg3, transparent, RadiusL, layout.Inset{Top: SpaceS, Bottom: SpaceM, Left: SpaceL, Right: SpaceS}, func(gtx layout.Context) layout.Dimensions {
 		head := append([]layout.FlexChild{layout.Flexed(1, th.Line(Caption, th.Fg3, title).Layout)}, acts...)
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -132,8 +132,8 @@ func (th *Theme) Code(gtx layout.Context, title string, c *Code, acts ...layout.
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, head...)
 				})
 			}),
-			layout.Rigid(layout.Spacer{Height: 4}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.code(gtx, c, 0, 8, 0) }))
+			layout.Rigid(layout.Spacer{Height: SpaceXS}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.code(gtx, c, 0, SpaceS, 0) }))
 	})
 	if c.keyed(gtx) {
 		th.innerRing(gtx, d.Size, RadiusL)
@@ -145,7 +145,7 @@ func (th *Theme) Code(gtx layout.Context, title string, c *Code, acts ...layout.
 // be long: only the lines in view are laid out.
 func (th *Theme) CodeView(gtx layout.Context, c *Code) layout.Dimensions {
 	size := gtx.Constraints.Max
-	th.code(gtx, c, 16, 16, 10)
+	th.code(gtx, c, SpaceL, SpaceL, SpaceMNudge)
 	if c.keyed(gtx) {
 		th.innerRing(gtx, size, RadiusM)
 	}
@@ -156,8 +156,6 @@ func (th *Theme) CodeView(gtx layout.Context, c *Code) layout.Dimensions {
 func (c *Code) keyed(gtx layout.Context) bool { return gtx.Focused(c) && !c.pressed }
 
 const (
-	codeSize   unit.Sp = 13
-	codeHeight unit.Sp = 20 // of a row
 
 	// Of a line with more bytes, such as one of a minified file, only these
 	// show. The "…" after them is the rest.
@@ -190,9 +188,9 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	if c.lines == nil {
 		c.SetText("")
 	}
-	look := codeLook{shaper: th.Shaper, font: th.Mono, px: gtx.Sp(codeSize), left: gtx.Dp(left), height: gtx.Sp(codeHeight), end: gtx.Dp(end)}
+	look := codeLook{shaper: th.Shaper, font: th.Mono, px: gtx.Sp(List), left: gtx.Dp(left), height: gtx.Sp(codeHeight), end: gtx.Dp(end)}
 	if c.Numbers {
-		look.left += look.width(strings.Repeat("0", len(strconv.Itoa(len(c.lines))))) + gtx.Dp(18)
+		look.left += look.width(strings.Repeat("0", len(strconv.Itoa(len(c.lines))))) + gtx.Dp(SpaceL)
 	}
 	look.wide = max(gtx.Constraints.Max.X-look.left-gtx.Dp(right), look.px)
 	if look != c.look || len(c.laid) > 2000 {
@@ -224,7 +222,7 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i int) layout.Dimensions 
 	size := image.Pt(gtx.Constraints.Max.X, c.tall(i))
 	if c.Numbers {
 		n := look.rows(strconv.Itoa(i+1), 1<<20)[0]
-		th.codeInk(gtx, look, n, image.Pt(look.left-gtx.Dp(18)-n.x(n.to).Ceil(), top), nil, th.Fg3)
+		th.codeInk(gtx, look, n, image.Pt(look.left-gtx.Dp(SpaceL)-n.x(n.to).Ceil(), top), nil, th.Fg3)
 	}
 	marked := th.Picked
 	if gtx.Focused(c) {
@@ -461,11 +459,11 @@ func (c *Code) point(gtx layout.Context, e pointer.Event) {
 			return
 		}
 		moved := e.Position.Sub(c.pointer)
-		if e.Time-c.pressAt > 300*time.Millisecond || max(moved.X, -moved.X, moved.Y, -moved.Y) > float32(gtx.Dp(4)) {
+		if e.Time-c.pressAt > 300*time.Millisecond || max(moved.X, -moved.X, moved.Y, -moved.Y) > float32(gtx.Dp(pressSlop)) {
 			c.clicks = 0
 		}
 		c.clicks, c.pressAt, c.pointer = c.clicks%3+1, e.Time, e.Position
-		if c.Numbers && e.Position.X < float32(c.look.left-gtx.Dp(9)) {
+		if c.Numbers && e.Position.X < float32(c.look.left-gtx.Dp(SpaceL)/2) {
 			c.clicks = 3
 		}
 		c.drag, c.pressed = true, true

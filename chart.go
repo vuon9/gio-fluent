@@ -59,8 +59,8 @@ var seriesColors = [2][8]color.NRGBA{
 func (th *Theme) BarChart(gtx layout.Context, c *Chart) layout.Dimensions {
 	return th.chart(gtx, c, true, func(gtx layout.Context, p plot) {
 		m := len(c.Series)
-		gap := gtx.Dp(2)
-		w := min(max((p.slot*.7-float32(gap*(m-1)))/float32(m), 1), float32(gtx.Dp(24)))
+		gap := gtx.Dp(SpaceXXS)
+		w := min(max((p.slot*.7-float32(gap*(m-1)))/float32(m), 1), float32(gtx.Dp(chartBar)))
 		all := w*float32(m) + float32(gap*(m-1))
 		zero := int(p.y(p.zero))
 		for s := range c.Series {
@@ -77,7 +77,7 @@ func (th *Theme) BarChart(gtx layout.Context, c *Chart) layout.Dimensions {
 				}
 				in := clip.Rect(r).Push(gtx.Ops)
 				// Round where it ends and square at zero, where the rest is cut off.
-				radius := min(gtx.Dp(min(RadiusM, 4)), r.Dx()/2)
+				radius := min(gtx.Dp(min(RadiusM, roundBar)), r.Dx()/2)
 				if y <= zero {
 					r.Max.Y += radius * 2
 				} else {
@@ -98,7 +98,7 @@ func (th *Theme) LineChart(gtx layout.Context, c *Chart) layout.Dimensions {
 			col := th.seriesColor(c, s)
 			y := func(i int) float32 { return p.y(p.at[s*p.n+i]) }
 			dot := func(i int) {
-				r := gtx.Dp(4)
+				r := gtx.Dp(dotSize) / 2
 				at := image.Pt(int(p.x(i)), int(y(i)))
 				paint.FillShape(gtx.Ops, col, clip.Ellipse{Min: at.Sub(image.Pt(r, r)), Max: at.Add(image.Pt(r, r))}.Op(gtx.Ops))
 			}
@@ -116,7 +116,7 @@ func (th *Theme) LineChart(gtx layout.Context, c *Chart) layout.Dimensions {
 					line.LineTo(f32.Pt(p.x(i), y(i)))
 				}
 			}
-			paint.FillShape(gtx.Ops, col, clip.Stroke{Path: line.End(), Width: float32(gtx.Dp(2))}.Op())
+			paint.FillShape(gtx.Ops, col, clip.Stroke{Path: line.End(), Width: float32(gtx.Dp(chartLine))}.Op())
 			for i := range p.n {
 				_, ok := c.value(s, i)
 				_, before := c.value(s, i-1)
@@ -245,7 +245,7 @@ func scale(lo, hi float64) (from, to, step float64) {
 func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx layout.Context, p plot)) layout.Dimensions {
 	h := c.Height
 	if h == 0 {
-		h = 200
+		h = chartHigh
 	}
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(h))
 	p := plot{n: len(c.Labels)}
@@ -298,7 +298,7 @@ func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx la
 	if len(c.Series) > 1 {
 		g := gtx
 		g.Constraints = layout.Constraints{Max: size}
-		top += th.legend(g, c).Size.Y + gtx.Dp(10)
+		top += th.legend(g, c).Size.Y + gtx.Dp(SpaceMNudge)
 	}
 
 	// The scale: its numbers end where the plot starts.
@@ -314,16 +314,16 @@ func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx la
 		ticks = append(ticks, tick{i * step, s.X, d})
 		left = max(left, s.X)
 	}
-	left += gtx.Dp(10)
+	left += gtx.Dp(SpaceMNudge)
 	bottom := high.Y / 2
 	if len(c.Labels) > 0 {
-		bottom = high.Y + gtx.Dp(8)
+		bottom = high.Y + gtx.Dp(SpaceS)
 	}
 	p.in = image.Rect(left, top, max(size.X, left), max(size.Y-bottom, top))
 	p.slot = float32(p.in.Dx()) / float32(max(p.n, 1))
 	for _, t := range ticks {
 		y := int(p.y(p.high(t.v)))
-		t.draw(left-gtx.Dp(10)-t.wide, y-high.Y/2)
+		t.draw(left-gtx.Dp(SpaceMNudge)-t.wide, y-high.Y/2)
 		col := th.Stroke2
 		if t.v == 0 {
 			col = th.Stroke1
@@ -339,7 +339,7 @@ func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx la
 		}
 	}
 	widest, _ := text(wide)
-	every := max(int(math.Ceil(float64(float32(widest.X+gtx.Dp(12))/max(p.slot, .01)))), 1)
+	every := max(int(math.Ceil(float64(float32(widest.X+gtx.Dp(SpaceM))/max(p.slot, .01)))), 1)
 	for i := 0; i < len(c.Labels); i += every {
 		s, d := text(c.Labels[i])
 		d(min(max(int(p.x(i))-s.X/2, 0), size.X-s.X), size.Y-high.Y)
@@ -349,7 +349,7 @@ func (th *Theme) chart(gtx layout.Context, c *Chart, zero bool, draw func(gtx la
 	if i := c.on - 1; i >= 0 {
 		if x := int(p.x(i)); zero {
 			half := int(p.slot / 2)
-			paint.FillShape(gtx.Ops, th.Hover, shape(gtx, image.Rect(x-half, p.in.Min.Y, x+half, p.in.Max.Y), min(gtx.Dp(min(RadiusM, 6)), half)))
+			paint.FillShape(gtx.Ops, th.Hover, shape(gtx, image.Rect(x-half, p.in.Min.Y, x+half, p.in.Max.Y), min(gtx.Dp(min(RadiusM, roundMark)), half)))
 		} else {
 			paint.FillShape(gtx.Ops, th.Stroke1, clip.Rect(image.Rect(x, p.in.Min.Y, x+gtx.Dp(1), p.in.Max.Y)).Op())
 		}
@@ -387,7 +387,7 @@ func (th *Theme) legend(gtx layout.Context, c *Chart) layout.Dimensions {
 	var kids []layout.FlexChild
 	for s := range c.Series {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.seriesName(gtx, c, s) })
+			return layout.Inset{Right: SpaceL}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.seriesName(gtx, c, s) })
 		}))
 	}
 	return layout.Flex{}.Layout(gtx, kids...)
@@ -396,11 +396,11 @@ func (th *Theme) legend(gtx layout.Context, c *Chart) layout.Dimensions {
 func (th *Theme) seriesName(gtx layout.Context, c *Chart, s int) layout.Dimensions {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			dot := image.Pt(gtx.Dp(8), gtx.Dp(8))
+			dot := image.Pt(gtx.Dp(dotSize), gtx.Dp(dotSize))
 			paint.FillShape(gtx.Ops, th.seriesColor(c, s), clip.Ellipse{Max: dot}.Op(gtx.Ops))
 			return layout.Dimensions{Size: dot}
 		}),
-		layout.Rigid(layout.Spacer{Width: 6}.Layout),
+		layout.Rigid(layout.Spacer{Width: SpaceSNudge}.Layout),
 		layout.Rigid(th.Line(Caption, th.Fg2, c.Series[s].Name).Layout))
 }
 
@@ -425,19 +425,19 @@ func (th *Theme) chartCard(gtx layout.Context, c *Chart, p plot) {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.seriesName(gtx, c, s) }),
-				layout.Rigid(layout.Spacer{Width: 12}.Layout),
+				layout.Rigid(layout.Spacer{Width: SpaceM}.Layout),
 				layout.Rigid(num.Layout))
 		}))
 	}
 	macro := op.Record(gtx.Ops)
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(320), gtx.Dp(400))}
-	d := th.Float(g, Clear, layout.Inset{Top: 8, Bottom: 8, Left: 12, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(2)}.Layout(gtx, kids...)
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tipWide), gtx.Dp(cardHigh))}
+	d := th.Float(g, Clear, layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceM, Right: SpaceM}, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(SpaceXXS)}.Layout(gtx, kids...)
 	})
 	card := rec.Stop()
-	org, away := th.l.ptr.Sub(c.at), int(p.slot/2)+gtx.Dp(8)
+	org, away := th.l.ptr.Sub(c.at), int(p.slot/2)+gtx.Dp(SpaceS)
 	x, y := int(p.x(i))+away, p.in.Min.Y
 	if win := th.l.win.X; win > 0 && org.X+x+d.Size.X > win-gtx.Dp(edge) { // at the other side
 		x = int(p.x(i)) - away - d.Size.X

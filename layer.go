@@ -57,9 +57,6 @@ type barIn struct {
 	most    int  // what the widest of them needs
 }
 
-// edge is the room a popup keeps from the window's edge.
-const edge = 12
-
 const (
 	tipDelay = 500 * time.Millisecond // before the title of a control shows under the pointer
 	tipWarm  = 400 * time.Millisecond // after one went, when the next shows at once
@@ -211,20 +208,20 @@ func (th *Theme) TextCard(gtx layout.Context, at TextPlace, since time.Time, w l
 	macro := op.Record(gtx.Ops)
 	rec := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(520), gtx.Dp(400))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(cardWide), gtx.Dp(cardHigh))}
 	d := Appear(g, since, func(gtx layout.Context) layout.Dimensions {
 		if !at.Live {
 			gtx = gtx.Disabled()
 		}
-		return th.Float(gtx, th.Frosted, layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}, w)
+		return th.Float(gtx, th.Frosted, layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceMNudge, Right: SpaceMNudge}, w)
 	})
 	card := rec.Stop()
-	gap := gtx.Dp(4)
+	gap := gtx.Dp(SpaceXS)
 	under, over := at.Bottom+gap, at.Top-gap-d.Size.Y
 	if at.Over {
 		under, over = over, under
 	}
-	x, y := th.place(gtx, at.Org, at.X-gtx.Dp(10), under, over, d.Size)
+	x, y := th.place(gtx, at.Org, at.X-gtx.Dp(SpaceMNudge), under, over, d.Size)
 	off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
 	card.Add(gtx.Ops)
 	off.Pop()

@@ -74,13 +74,13 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	var over, box layout.Dimensions
 	if f.Label != "" {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			over = layout.Inset{Left: 4, Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			over = layout.Inset{Left: SpaceXS, Bottom: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				need := ""
 				if f.Required {
 					need = "Required"
 				}
 				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.fieldLabel(gtx, f) }),
-					layout.Rigid(th.Line(Caption, th.Fg3, need).Layout), layout.Rigid(layout.Spacer{Width: 4}.Layout))
+					layout.Rigid(th.Line(Caption, th.Fg3, need).Layout), layout.Rigid(layout.Spacer{Width: SpaceXS}.Layout))
 			})
 			return over
 		}))
@@ -95,7 +95,7 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 		}
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = 0
-			return layout.Inset{Left: 4, Top: 6}.Layout(gtx, th.iconLabel(icon, 14, th.Text(Caption, c, say), c))
+			return layout.Inset{Left: SpaceXS, Top: SpaceSNudge}.Layout(gtx, th.iconLabel(icon, icon14, th.Text(Caption, c, say), c))
 		}))
 	}
 	d := layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
@@ -129,40 +129,42 @@ func (th *Theme) fieldEye(gtx layout.Context, f *Field, box image.Point, r unit.
 // fieldButton is a button over the end of a field's box.
 func (th *Theme) fieldButton(gtx layout.Context, c *widget.Clickable, box image.Point, r unit.Dp, icon, name string, on bool) {
 	defer th.tight()()
-	gap := gtx.Dp(stepGap)
+	gap := gtx.Dp(SpaceXXS)
 	side := box.Y - 2*gap
-	round := max(min(r, gtx.Metric.PxToDp(box.Y/2))-stepGap, 0)
+	round := max(min(r, gtx.Metric.PxToDp(box.Y/2))-SpaceXXS, 0)
 	defer op.Offset(image.Pt(box.X-gap-side, gap)).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(side, side))
 	th.press(gtx, c, semantic.Button, name, round, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		bg, fg := th.buttonPaint(gtx, c, Subtle)
 		Fill(gtx, gtx.Constraints.Max, round, bg)
-		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
+		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon16, fg) })
 	})
 }
 
 func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
-	r, in := RadiusC, layout.Inset{Top: 7, Bottom: 7, Left: 14, Right: 14}
+	r, in := RadiusC, layout.Inset{Top: SpaceSNudge, Bottom: SpaceSNudge, Left: SpaceL, Right: SpaceL}
+	least := ControlHeight
 	switch {
 	case f.Lines > 1:
-		r, in = RadiusL, layout.Inset{Top: 11, Bottom: 11, Left: 14, Right: 14}
+		r, in = RadiusL, layout.Inset{Top: SpaceMNudge, Bottom: SpaceMNudge, Left: SpaceL, Right: SpaceL}
 	case f.Lines == 1: // as high as one line's field until it grows
 		r = RadiusL
 	case f.Small:
-		in = layout.Inset{Top: 5, Bottom: 5, Left: 11, Right: 11}
+		least = SmallHeight
+		in = layout.Inset{Top: SpaceXS, Bottom: SpaceXS, Left: SpaceMNudge, Right: SpaceMNudge}
 	}
 	if f.end != nil {
-		in.Right = stepRoom + 2
+		in.Right = stepRoom + SpaceXXS
 	}
 	if f.lead > 0 {
 		in.Left = f.lead
 	}
 	if f.tags != nil {
-		r = min(r, 16) // as with one row
-		in.Top, in.Bottom, in.Left = chipPad, chipPad, chipPad
+		r = min(r, ControlHeight/2) // as with one row
+		in.Top, in.Bottom, in.Left = SpaceXS, SpaceXS, SpaceXS
 		if f.Icon != "" || f.Before != "" {
-			in.Left = 14
+			in.Left = SpaceL
 		}
 	}
 	lead := gtx.Dp(in.Left) // what is before the text
@@ -175,22 +177,19 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 		edge = th.BrandFg
 	}
 	if gtx.Focused(&f.Editor) {
-		w = 2
+		w = focusLine
 	}
 	d := th.typeBox(gtx, &f.Editor, func(gtx layout.Context) layout.Dimensions {
 		if f.Label != "" {
 			semantic.LabelOp(f.Label).Add(gtx.Ops)
 		}
-		d := Panel(gtx, th.Bg1, transparent, r, in, func(gtx layout.Context) layout.Dimensions {
-			if f.lead > 0 { // just as high as the button it opened from
-				gtx.Constraints.Min.Y = gtx.Dp(ControlHeight) - gtx.Dp(in.Top) - gtx.Dp(in.Bottom)
-			}
+		d := Panel(gtx, th.Bg1, transparent, r, layout.Inset{}, tall(least, in, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if f.Icon == "" {
 						return layout.Dimensions{}
 					}
-					d := layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, f.Icon, 16, th.Fg3) })
+					d := layout.Inset{Right: SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, f.Icon, icon16, th.Fg3) })
 					lead += d.Size.X
 					return d
 				}),
@@ -198,7 +197,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					if f.Before == "" {
 						return layout.Dimensions{}
 					}
-					d := layout.Inset{Right: 6}.Layout(gtx, th.Line(Caption, th.Fg3, f.Before).Layout)
+					d := layout.Inset{Right: SpaceS}.Layout(gtx, th.Line(Caption, th.Fg3, f.Before).Layout)
 					lead += d.Size.X
 					return d
 				}),
@@ -224,9 +223,9 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					if f.Note == "" {
 						return layout.Dimensions{}
 					}
-					return layout.Inset{Left: 8}.Layout(gtx, th.Line(Caption, th.Fg3, f.Note).Layout)
+					return layout.Inset{Left: SpaceS}.Layout(gtx, th.Line(Caption, th.Fg3, f.Note).Layout)
 				}))
-		})
+		}))
 		paint.FillShape(gtx.Ops, edge, ring(gtx, d.Size, r, w))
 		return d
 	})
@@ -250,7 +249,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	if f.end != nil { // over the box and not in it, where the cursor is the one for text
 		box := d.Size
 		if f.tags != nil { // beside the first row
-			box.Y = f.tags.boxes[0].Dy() + 2*gtx.Dp(chipPad)
+			box.Y = f.tags.boxes[0].Dy() + 2*gtx.Dp(SpaceXS)
 		}
 		f.end(gtx, box, r)
 	}

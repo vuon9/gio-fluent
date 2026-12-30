@@ -61,7 +61,7 @@ func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
 	rows := g.formRows()
 	return g.pane(gtx, "New project", func(gtx layout.Context) layout.Dimensions {
 		return g.scrolled(gtx, g.list("form"), 520, len(rows), func(gtx layout.Context, i int) layout.Dimensions {
-			in := layout.Inset{Top: 18}
+			in := layout.Inset{Top: rime.SpaceL}
 			if i == len(rows)-1 {
 				in = layout.Inset{Top: 26, Bottom: 28}
 			}
@@ -109,20 +109,20 @@ func (g *gallery) templateCards(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return rime.Icon(gtx, t.icon, 20, th.Fg2) }),
-							layout.Rigid(layout.Spacer{Width: 9}.Layout),
+							layout.Rigid(layout.Spacer{Width: rime.SpaceS}.Layout),
 							layout.Rigid(th.Strong(rime.Body, th.Fg1, t.name).Layout))
 					}),
-					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					layout.Rigid(layout.Spacer{Height: rime.SpaceSNudge}.Layout),
 					layout.Rigid(th.Text(rime.Caption, th.Fg3, t.about).Layout))
 			})
 		})
 	}
 	row := func(a, b int) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{}.Layout(gtx, card(a), layout.Rigid(layout.Spacer{Width: 10}.Layout), card(b))
+			return layout.Flex{}.Layout(gtx, card(a), layout.Rigid(layout.Spacer{Width: rime.SpaceMNudge}.Layout), card(b))
 		})
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, row(0, 1), layout.Rigid(layout.Spacer{Height: 10}.Layout), row(2, 3))
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, row(0, 1), layout.Rigid(layout.Spacer{Height: rime.SpaceMNudge}.Layout), row(2, 3))
 }
 
 func (g *gallery) formRows() []layout.Widget {
@@ -137,12 +137,12 @@ func (g *gallery) formRows() []layout.Widget {
 			th.Arrows(gtx, bs, f.who, true)
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Left: 4, Bottom: 4}.Layout(gtx, th.Label(rime.Body, th.Fg1, "Who can see it").Layout)
+					return layout.Inset{Left: rime.SpaceXS, Bottom: rime.SpaceXS}.Layout(gtx, th.Label(rime.Body, th.Fg1, "Who can see it").Layout)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, bs[0], f.who == 0, whos[0]) }),
-						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, bs[1], f.who == 1, whos[1]) }))
 				}))
 		},
@@ -170,7 +170,7 @@ func (g *gallery) formRows() []layout.Widget {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("reset"), rime.Standard, "", "Start over")
 				}),
-				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceS}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("create"), rime.Primary, "", "Create project")
 				}))

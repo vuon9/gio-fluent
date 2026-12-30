@@ -75,7 +75,7 @@ func (g *gallery) toolbars() []row {
 	}
 	// At the right side it opens to the left, and what is beside it stays.
 	right := wide(400, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(layout.Spacer{Width: 10}.Layout),
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, layout.Rigid(layout.Spacer{Width: rime.SpaceMNudge}.Layout),
 			layout.Flexed(1, th.Strong(rime.Body, th.Fg1, "Notes").Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return th.Toolbar(gtx, &b.right, func(gtx layout.Context) layout.Dimensions { return th.Search(gtx, &b.left) }, nil,
@@ -90,7 +90,7 @@ func (g *gallery) toolbars() []row {
 	}
 	card := func(w layout.Widget) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
-			return rime.Panel(gtx, th.Bg2, th.Stroke2, rime.RadiusL, layout.UniformInset(6), w)
+			return rime.Panel(gtx, th.Bg2, th.Stroke2, rime.RadiusL, layout.UniformInset(rime.SpaceSNudge), w)
 		}
 	}
 	return []row{

@@ -48,10 +48,10 @@ func (th *Theme) Progress(gtx layout.Context, p *Progress) layout.Dimensions {
 			if p.Label == "" && p.Value == "" {
 				return layout.Dimensions{}
 			}
-			return layout.Inset{Bottom: 7}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Bottom: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx,
 					layout.Flexed(1, th.Line(Body, th.Fg1, p.Label).Layout),
-					layout.Rigid(layout.Spacer{Width: 12}.Layout),
+					layout.Rigid(layout.Spacer{Width: SpaceM}.Layout),
 					layout.Rigid(th.Line(Caption, th.Fg3, value).Layout))
 			})
 		}),
@@ -65,7 +65,7 @@ func (th *Theme) Progress(gtx layout.Context, p *Progress) layout.Dimensions {
 }
 
 func (th *Theme) progressBar(gtx layout.Context, p *Progress) layout.Dimensions {
-	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(10))
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(progressHigh))
 	d := layout.Dimensions{Size: size}
 	if p.Unknown {
 		p.shown, p.bar.V = true, 0 // once it is known, it starts at the left
@@ -96,7 +96,7 @@ func (th *Theme) progressBar(gtx layout.Context, p *Progress) layout.Dimensions 
 func (th *Theme) shine(gtx layout.Context, size image.Point, to int) {
 	defer shape(gtx, image.Rect(0, 0, to, size.Y), size.Y/2).Push(gtx.Ops).Pop()
 	const round = 1600
-	half := gtx.Dp(45)
+	half := gtx.Dp(progressGlow)
 	at := int(float32(gtx.Now.UnixMilli()%round)/round*float32(size.X+2*half)) - half // its middle
 	light := color.NRGBA{R: 255, G: 255, B: 255, A: 85}
 	if th.Dark { // where the bar is light itself

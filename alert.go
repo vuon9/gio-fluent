@@ -62,8 +62,8 @@ func (th *Theme) Alert(gtx layout.Context, a *Alert) (layout.Dimensions, bool) {
 	}
 	icon, fg, bg := th.tone(a.Tone)
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-	d := Panel(gtx, bg, transparent, RadiusL, layout.Inset{Top: 12, Bottom: 13, Left: 16, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-		return th.news(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 20, fg) }, a.Title, a.Text, a.Action, &a.act, func(gtx layout.Context) layout.Dimensions {
+	d := Panel(gtx, bg, transparent, RadiusL, layout.Inset{Top: SpaceM, Bottom: SpaceM, Left: SpaceL, Right: SpaceM}, func(gtx layout.Context) layout.Dimensions {
+		return th.news(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon20, fg) }, a.Title, a.Text, a.Action, &a.act, func(gtx layout.Context) layout.Dimensions {
 			if !a.Close {
 				return layout.Dimensions{}
 			}
@@ -78,10 +78,10 @@ func (th *Theme) Alert(gtx layout.Context, a *Alert) (layout.Dimensions, bool) {
 func (th *Theme) news(gtx layout.Context, lead layout.Widget, title, text, action string, act *widget.Clickable, x layout.Widget) layout.Dimensions {
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 4, Right: 11}.Layout(gtx, lead)
+			return layout.Inset{Top: SpaceXS, Right: SpaceMNudge}.Layout(gtx, lead)
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				var kids []layout.FlexChild
 				if title != "" {
 					kids = append(kids, layout.Rigid(th.Strong(Body, th.Fg1, title).Layout))
@@ -94,12 +94,12 @@ func (th *Theme) news(gtx layout.Context, lead layout.Widget, title, text, actio
 					kids = append(kids, layout.Rigid(th.Text(Body, c, text).Layout))
 				}
 				if action != "" {
-					kids = append(kids, layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceMNudge}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, act, Standard, action) }))
 				}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 			})
 		}),
-		layout.Rigid(layout.Spacer{Width: 8}.Layout),
+		layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 		layout.Rigid(x))
 }

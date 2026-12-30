@@ -19,7 +19,7 @@ func (th *Theme) Message(gtx layout.Context, w layout.Widget) layout.Dimensions 
 	return layout.E.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = gtx.Constraints.Max.X * 2 / 3
 		gtx.Constraints.Min = image.Point{}
-		return Panel(gtx, th.Bubble, transparent, min(RadiusC, 20), layout.Inset{Top: 9, Bottom: 10, Left: 16, Right: 16}, w)
+		return Panel(gtx, th.Bubble, transparent, min(RadiusC, RadiusL), layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceL, Right: SpaceL}, w)
 	})
 }
 
@@ -28,15 +28,15 @@ func (th *Theme) Message(gtx layout.Context, w layout.Widget) layout.Dimensions 
 func (th *Theme) Step(gtx layout.Context, c *widget.Clickable, icon, label string, busy, open bool) layout.Dimensions {
 	gtx.Constraints.Min = image.Point{}
 	line := func(gtx layout.Context) layout.Dimensions {
-		return layout.Inset{Top: 5, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return tall(SmallHeight, layout.Inset{Left: SpaceS, Right: SpaceS}, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if busy {
-						return th.Spinner(gtx, 16)
+						return th.Spinner(gtx, icon16)
 					}
-					return Icon(gtx, icon, 16, th.Fg2)
+					return Icon(gtx, icon, icon16, th.Fg2)
 				}),
-				layout.Rigid(layout.Spacer{Width: 9}.Layout),
+				layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 				layout.Rigid(th.Line(Body, th.Fg2, label).Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if c == nil {
@@ -46,9 +46,9 @@ func (th *Theme) Step(gtx layout.Context, c *widget.Clickable, icon, label strin
 					if open {
 						way = "chevron_down"
 					}
-					return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, way, 12, th.Fg3) })
+					return layout.Inset{Left: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, way, icon12, th.Fg3) })
 				}))
-		})
+		})(gtx)
 	}
 	if c == nil {
 		return line(gtx)
@@ -105,11 +105,11 @@ func (th *Theme) Composer(gtx layout.Context, c *Composer, tools ...layout.FlexC
 		icon, title = "stop", "Stop"
 	}
 	return th.typeBox(gtx, &c.Editor, func(gtx layout.Context) layout.Dimensions {
-		return Panel(gtx, th.Bg1, edge, RadiusL+4, layout.Inset{Top: 14, Bottom: 10, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
+		return Panel(gtx, th.Bg1, edge, RadiusL+SpaceXS, layout.Inset{Top: SpaceM, Bottom: SpaceMNudge, Left: SpaceMNudge, Right: SpaceMNudge}, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Sp(Body)*10)
-					return layout.Inset{Left: 8, Right: 8, Bottom: 10}.Layout(gtx, th.Editor(&c.Editor, c.Hint).Layout)
+					return layout.Inset{Left: SpaceS, Right: SpaceS, Bottom: SpaceMNudge}.Layout(gtx, th.Editor(&c.Editor, c.Hint).Layout)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					kids := append(tools[:len(tools):len(tools)], layout.Flexed(1, layout.Spacer{}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {

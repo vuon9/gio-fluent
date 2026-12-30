@@ -65,14 +65,7 @@ const opacityEntry = 3
 // colorNames are the entries of each mode.
 var colorNames = [][]string{{"Hex"}, {"Red", "Green", "Blue"}, {"Hue", "Saturation", "Lightness"}, {"Hue", "Saturation", "Brightness"}}
 
-const (
-	colorWidth unit.Dp = 280
-	colorPad   unit.Dp = 12 // around a picker that a button opens, in popover
-	swatchSize unit.Dp = 24
-	swatchGap  unit.Dp = 8 // nine of them are colorWidth wide
-	swatchRow          = 9
-	colorKnob  unit.Dp = 20
-)
+const swatchRow = 9
 
 // ColorButton is a button that shows p's color and opens p over the window.
 // A click beside it or Esc closes it, and so does a pick from a Basic one.
@@ -87,7 +80,7 @@ func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensio
 	d := th.press(gtx, &m.button, semantic.Button, p.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
 		bg, fg := th.menuPaint(m, nil)
-		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{Top: 7, Bottom: 7, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
+		return Panel(gtx, bg, transparent, RadiusC, layout.Inset{}, tall(ControlHeight, layout.Inset{Left: SpaceMNudge, Right: SpaceMNudge}, func(gtx layout.Context) layout.Dimensions {
 			text := func(w unit.Sp, c color.NRGBA, s string) layout.FlexChild { // as wide for any color
 				return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.X = gtx.Sp(w)
@@ -95,16 +88,16 @@ func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensio
 				})
 			}
 			kids := []layout.FlexChild{
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.swatch(gtx, p.Value, 18) }),
-				layout.Rigid(layout.Spacer{Width: 9}.Layout),
-				text(68, fg, Hex(alpha(p.Value, 255))),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.swatch(gtx, p.Value, markSize) }),
+				layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
+				text(hexWide, fg, Hex(alpha(p.Value, 255))),
 			}
 			if p.Opacity {
-				kids = append(kids, text(42, th.Fg3, strconv.Itoa(percent(p.Value.A))+"%"))
+				kids = append(kids, text(percentWide, th.Fg3, strconv.Itoa(percent(p.Value.A))+"%"))
 			}
 			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return upDown(gtx, th.Fg2) }))
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, kids...)
-		})
+		}))
 	})
 	th.popover(gtx, &p.pop, d, p.lastStop(), func(gtx layout.Context) layout.Dimensions { return th.colorPanel(gtx, p) })
 	if !m.Open {
@@ -144,24 +137,24 @@ func (th *Theme) colorPanel(gtx layout.Context, p *ColorPicker) layout.Dimension
 	}
 	if !p.Basic {
 		add(0, func(gtx layout.Context) layout.Dimensions { return th.colorArea(gtx, p) })
-		add(12, func(gtx layout.Context) layout.Dimensions { return th.colorStrips(gtx, p) })
-		add(14, func(gtx layout.Context) layout.Dimensions {
+		add(SpaceM, func(gtx layout.Context) layout.Dimensions { return th.colorStrips(gtx, p) })
+		add(SpaceM, func(gtx layout.Context) layout.Dimensions {
 			bs := make([]*widget.Clickable, len(p.modes))
 			for i := range bs {
 				bs[i] = &p.modes[i]
 			}
 			return th.SegmentedFill(gtx, bs, colorModes, nil, int(p.Mode))
 		})
-		add(10, func(gtx layout.Context) layout.Dimensions { return th.colorEntries(gtx, p) })
+		add(SpaceMNudge, func(gtx layout.Context) layout.Dimensions { return th.colorEntries(gtx, p) })
 	}
 	if len(p.Swatches) > 0 {
-		add(12, func(gtx layout.Context) layout.Dimensions {
+		add(SpaceM, func(gtx layout.Context) layout.Dimensions {
 			return th.swatchGrid(gtx, p, p.Swatches, p.swatches, false)
 		})
 	}
 	if p.Saves && !p.Basic {
-		add(12, th.Line(Caption, th.Fg3, "Saved").Layout)
-		add(6, func(gtx layout.Context) layout.Dimensions { return th.swatchGrid(gtx, p, p.Saved, p.saved, true) })
+		add(SpaceM, th.Line(Caption, th.Fg3, "Saved").Layout)
+		add(SpaceSNudge, func(gtx layout.Context) layout.Dimensions { return th.swatchGrid(gtx, p, p.Saved, p.saved, true) })
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 }
@@ -296,10 +289,10 @@ func arrows(gtx layout.Context, tag event.Tag, up bool) (x, y int) {
 }
 
 func (th *Theme) colorArea(gtx layout.Context, p *ColorPicker) layout.Dimensions {
-	size, half := image.Pt(gtx.Constraints.Max.X, gtx.Dp(160)), gtx.Dp(colorKnob)/2
+	size, half := image.Pt(gtx.Constraints.Max.X, gtx.Dp(colorHigh)), gtx.Dp(colorKnob)/2
 	p.area.size = size.Sub(image.Pt(2*half, 2*half))
-	r := max(RadiusL-colorPad, 0)
-	n := size.Div(max(gtx.Dp(3), 1)) // the GPU enlarges it smoothly
+	r := max(RadiusL-SpaceM, 0)
+	n := size.Div(max(gtx.Dp(colorDot), 1)) // the GPU enlarges it smoothly
 	along := func(i, n, size int) float64 {
 		return clamp1(((float64(i)+.5)/float64(n)*float64(size) - float64(half)) / float64(size-2*half))
 	}
@@ -327,8 +320,8 @@ func (th *Theme) colorArea(gtx layout.Context, p *ColorPicker) layout.Dimensions
 // colorKnob is a round handle filled with what it picks.
 func (th *Theme) colorKnob(gtx layout.Context, at image.Point, c color.NRGBA) {
 	defer op.Offset(at).Push(gtx.Ops).Pop()
-	size, edge := gtx.Dp(colorKnob), gtx.Dp(3)
-	th.Shadow(gtx, image.Pt(size, size), colorKnob/2, 1.5)
+	size, edge := gtx.Dp(colorKnob), gtx.Dp(colorRim)
+	th.Shadow(gtx, image.Pt(size, size), colorKnob/2, knobShadow)
 	Fill(gtx, image.Pt(size, size), colorKnob/2, white)
 	defer op.Offset(image.Pt(edge, edge)).Push(gtx.Ops).Pop()
 	Fill(gtx, image.Pt(size-2*edge, size-2*edge), colorKnob/2, c)
@@ -362,7 +355,7 @@ func (th *Theme) colorStrips(gtx layout.Context, p *ColorPicker) layout.Dimensio
 		return th.colorStrip(gtx, &p.hue, "Hue", &p.hues, nil, p.hsb.h/360, hsb{p.hsb.h, 1, 1}.rgb(), func(t float64, _ bool) color.NRGBA { return hsb{360 * t, 1, 1}.rgb() })
 	})}
 	if p.Opacity {
-		strips = append(strips, layout.Rigid(layout.Spacer{Height: 8}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+		strips = append(strips, layout.Rigid(layout.Spacer{Height: SpaceS}.Layout), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			a := float64(p.Value.A) / 255
 			return th.colorStrip(gtx, &p.alpha, "Opacity", &p.fade, full, a, over(p.Value, false), func(t float64, dark bool) color.NRGBA {
 				return over(alpha(full, uint8(math.Round(255*t))), dark)
@@ -370,8 +363,8 @@ func (th *Theme) colorStrips(gtx layout.Context, p *ColorPicker) layout.Dimensio
 		}))
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.swatch(gtx, p.Value, 40) }),
-		layout.Rigid(layout.Spacer{Width: 12}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.swatch(gtx, p.Value, swatchLarge) }),
+		layout.Rigid(layout.Spacer{Width: SpaceM}.Layout),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, strips...)
 		}))
@@ -381,7 +374,7 @@ func (th *Theme) colorStrips(gtx layout.Context, p *ColorPicker) layout.Dimensio
 // that at t, 0 to 1, on a light or a dark check. The strip is drawn again
 // when key changes.
 func (th *Theme) colorStrip(gtx layout.Context, f *widget.Float, name string, pic *picture, of any, v float64, knob color.NRGBA, at func(t float64, dark bool) color.NRGBA) layout.Dimensions {
-	size, half, line := image.Pt(gtx.Constraints.Max.X, gtx.Dp(colorKnob)), gtx.Dp(colorKnob)/2, gtx.Dp(12)
+	size, half, line := image.Pt(gtx.Constraints.Max.X, gtx.Dp(colorKnob)), gtx.Dp(colorKnob)/2, gtx.Dp(colorStripHigh)
 	n, check := image.Pt(size.X, line), max(line/2, 1)
 	img := pic.get(of, n, func(x, y int) color.NRGBA {
 		return at(clamp1((float64(x)+.5-float64(half))/float64(size.X-2*half)), (x/check+y/check)%2 == 1)
@@ -443,7 +436,7 @@ func (th *Theme) swatch(gtx layout.Context, c color.NRGBA, d unit.Dp) layout.Dim
 	if c.A < 255 {
 		func() {
 			defer Shape(gtx, size, RadiusC).Push(gtx.Ops).Pop()
-			n := gtx.Dp(6)
+			n := gtx.Dp(colorCheck)
 			for y := 0; y*n < size.Y; y++ {
 				for x := y % 2; x*n < size.X; x += 2 {
 					paint.FillShape(gtx.Ops, over(c, true), clip.Rect(image.Rect(x*n, y*n, (x+1)*n, (y+1)*n)).Op())
@@ -469,8 +462,8 @@ func (th *Theme) swatchGrid(gtx layout.Context, p *ColorPicker, cs []color.NRGBA
 				semantic.SelectedOp(c == p.Value).Add(gtx.Ops)
 				d := th.swatch(gtx, c, swatchSize)
 				if c == p.Value {
-					defer op.Offset(image.Pt(gtx.Dp(5), gtx.Dp(5))).Push(gtx.Ops).Pop()
-					Icon(gtx, "checkmark", swatchSize-10, readOn(over(c, false)))
+					defer op.Offset(image.Pt(gtx.Dp((swatchSize-icon14)/2), gtx.Dp((swatchSize-icon14)/2))).Push(gtx.Ops).Pop()
+					Icon(gtx, "checkmark", icon14, readOn(over(c, false)))
 				}
 				return d
 			})
@@ -485,7 +478,7 @@ func (th *Theme) swatchGrid(gtx layout.Context, p *ColorPicker, cs []color.NRGBA
 		place(n, func(gtx layout.Context) layout.Dimensions {
 			d := th.press(gtx, &p.save, semantic.Button, name, RadiusC, func(gtx layout.Context) layout.Dimensions {
 				bg, fg := th.buttonPaint(gtx, &p.save, Standard)
-				return box(gtx, swatchSize, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 14, fg) })
+				return box(gtx, swatchSize, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon14, fg) })
 			})
 			th.TipFor(gtx, &p.save, d, name, false)
 			return d
@@ -616,7 +609,7 @@ func (p *ColorPicker) write() {
 
 // colorEntries is the entries side by side, each over its name.
 func (th *Theme) colorEntries(gtx layout.Context, p *ColorPicker) layout.Dimensions {
-	gap := gtx.Dp(6)
+	gap := gtx.Dp(SpaceSNudge)
 	each := (gtx.Constraints.Max.X - 3*gap) / 4 // the opacity is as wide in every mode
 	var kids []layout.FlexChild
 	for _, i := range p.shown() {
@@ -629,7 +622,7 @@ func (th *Theme) colorEntries(gtx layout.Context, p *ColorPicker) layout.Dimensi
 			gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.fieldBox(gtx, f) }),
-				layout.Rigid(layout.Spacer{Height: 4}.Layout),
+				layout.Rigid(layout.Spacer{Height: SpaceXS}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.X = 0
 					return th.Line(Caption, th.Fg3, name).Layout(gtx)

@@ -67,10 +67,10 @@ func (th *Theme) popover(gtx layout.Context, p *popover, d layout.Dimensions, la
 	macro := op.Record(gtx.Ops)
 	th.menuScrim(gtx, m)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(400), gtx.Dp(480))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(popoverMost), gtx.Dp(popoverHigh))}
 	rec := op.Record(gtx.Ops)
 	size := Appear(g, m.since, func(gtx layout.Context) layout.Dimensions {
-		return th.Float(gtx, Clear, layout.UniformInset(12), w)
+		return th.Float(gtx, Clear, layout.UniformInset(SpaceM), w)
 	})
 	card := rec.Stop()
 	x, y := th.menuAt(gtx, m, d, size, false)
@@ -135,7 +135,6 @@ const (
 
 const (
 	popoverRest = 300 * time.Millisecond // before one opens under the pointer
-	popoverGap  = 6                      // dp from its control
 )
 
 // Popover lays out control, which is a button with p.Button or anything else
@@ -160,15 +159,15 @@ func (th *Theme) Popover(gtx layout.Context, p *Popover, control, card layout.Wi
 	g := gtx
 	width := p.Width
 	if width == 0 {
-		width = 320
+		width = popoverWide
 	}
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(width), gtx.Dp(480))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(width), gtx.Dp(popoverHigh))}
 	if th.l.win != (image.Point{}) {
 		g.Constraints.Max = image.Pt(min(g.Constraints.Max.X, th.l.win.X-2*gtx.Dp(edge)), min(g.Constraints.Max.Y, th.l.win.Y-2*gtx.Dp(edge)))
 	}
 	rec := op.Record(gtx.Ops)
 	size := Appear(g, p.since, func(gtx layout.Context) layout.Dimensions {
-		return th.Float(gtx, Clear, layout.UniformInset(14), card)
+		return th.Float(gtx, Clear, layout.UniformInset(SpaceM), card)
 	}).Size
 	call := rec.Stop()
 	at := p.beside(gtx, th, size)
@@ -302,7 +301,7 @@ func (p *Popover) hover(gtx layout.Context, th *Theme) {
 // beside is where a card of size goes, from the control: on its side, or on the
 // other one when there is no room for it, and inside the window.
 func (p *Popover) beside(gtx layout.Context, th *Theme, size image.Point) image.Point {
-	gap := gtx.Dp(popoverGap)
+	gap := gtx.Dp(SpaceSNudge)
 	along := func(control, card int) int {
 		switch p.Align {
 		case layout.Middle:

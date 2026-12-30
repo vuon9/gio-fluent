@@ -10,7 +10,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/unit"
 )
 
 // ScrollArea shows a part of something larger than its place, such as a picture
@@ -32,8 +31,6 @@ type areaBar struct {
 	grab        int // where in the thumb the pointer holds it
 	held, hover bool
 }
-
-const fadeLong unit.Dp = 28
 
 // ScrollArea lays out w in s. It is as large as w, and no larger than there is
 // room.
@@ -70,7 +67,7 @@ func (th *Theme) ScrollArea(gtx layout.Context, s *ScrollArea, w layout.Widget) 
 	}
 	area.Pop()
 	if more != (image.Point{}) && gtx.Focused(s) {
-		th.innerRing(gtx, s.view, 4)
+		th.innerRing(gtx, s.view, roundBar)
 	}
 	return layout.Dimensions{Size: s.view}
 }
@@ -118,7 +115,7 @@ func (s *ScrollArea) update(gtx layout.Context) {
 		filters = append(filters, key.FocusFilter{Target: s}, named(key.NameUpArrow), named(key.NameDownArrow), named(key.NameLeftArrow), named(key.NameRightArrow),
 			named(key.NamePageUp), named(key.NamePageDown), named(key.NameHome), named(key.NameEnd))
 	}
-	line, page := gtx.Dp(40), max(s.view.Y-gtx.Dp(40), gtx.Dp(40))
+	line, page := gtx.Dp(scrollStep), max(s.view.Y-gtx.Dp(scrollStep), gtx.Dp(scrollStep))
 	by := map[key.Name]image.Point{key.NameUpArrow: {Y: -line}, key.NameDownArrow: {Y: line}, key.NameLeftArrow: {X: -line}, key.NameRightArrow: {X: line},
 		key.NamePageUp: {Y: -page}, key.NamePageDown: {Y: page}, key.NameHome: {Y: -1e6}, key.NameEnd: {Y: 1e6}}
 	for {
@@ -186,13 +183,13 @@ func (b *areaBar) layout(gtx layout.Context, th *Theme, s *ScrollArea, axis layo
 		return
 	}
 	room := b.room(gtx, s, view.X)
-	b.long = min(max(room*view.X/(view.X+more), gtx.Dp(28)), room)
+	b.long = min(max(room*view.X/(view.X+more), gtx.Dp(scrollerLeast)), room)
 	b.at = at * (room - b.long) / more
 	c := th.Stroke1
 	if b.hover || b.held {
 		c = th.Fg3
 	}
-	w, gap := gtx.Dp(5), gtx.Dp(2)
+	w, gap := gtx.Dp(scrollerThin), gtx.Dp(scrollerIn)
 	put := func(r image.Rectangle) image.Rectangle {
 		return image.Rectangle{Min: axis.Convert(r.Min), Max: axis.Convert(r.Max)}
 	}

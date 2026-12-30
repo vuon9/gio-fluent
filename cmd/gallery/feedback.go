@@ -48,7 +48,7 @@ func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
 				continue
 			}
 			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: 5, Bottom: 5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: rime.SpaceSNudge, Bottom: rime.SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					d, did := th.Alert(gtx, a)
 					if did {
 						g.toasts.Add(rime.Toast{Text: "An app would do it now: " + a.Action, For: 4 * time.Second})
@@ -63,7 +63,7 @@ func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
 				gtx.Execute(op.InvalidateCmd{})
 			}
 			kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: rime.SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return th.SmallButton(gtx, g.btn("alerts back"), rime.Subtle, "Bring back the closed ones")
 				})
 			}))

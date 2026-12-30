@@ -80,9 +80,9 @@ func (g *gallery) palettePage(gtx layout.Context) layout.Dimensions {
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(th.Strong(rime.Subtitle, th.Fg1, "Everything here, a few letters away").Layout),
-				layout.Rigid(layout.Spacer{Height: 6}.Layout),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceSNudge}.Layout),
 				layout.Rigid(th.Text(rime.Body, th.Fg2, "Press "+paletteKey()+" on any page, then type what you want, such as \"failed\" or \"rose\".").Layout),
-				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("open palette"), rime.Primary, "search", "Open the palette")
 				}))

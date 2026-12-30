@@ -331,16 +331,20 @@ func TestPopoverPlace(t *testing.T) {
 		at    image.Point
 		right func(card image.Rectangle, at image.Point) bool
 	}{
-		{"below", Popover{}, image.Pt(300, 100), func(c image.Rectangle, at image.Point) bool { return c.Min == at.Add(image.Pt(0, h+popoverGap)) }},
-		{"above", Popover{Side: PopoverAbove}, image.Pt(300, 300), func(c image.Rectangle, at image.Point) bool { return c.Max.Y == at.Y-popoverGap && c.Min.X == at.X }},
-		{"right", Popover{Side: PopoverRight}, image.Pt(300, 100), func(c image.Rectangle, at image.Point) bool { return c.Min == at.Add(image.Pt(w+popoverGap, 0)) }},
-		{"left", Popover{Side: PopoverLeft}, image.Pt(400, 100), func(c image.Rectangle, at image.Point) bool { return c.Max.X == at.X-popoverGap && c.Min.Y == at.Y }},
+		{"below", Popover{}, image.Pt(300, 100), func(c image.Rectangle, at image.Point) bool { return c.Min == at.Add(image.Pt(0, h+int(SpaceSNudge))) }},
+		{"above", Popover{Side: PopoverAbove}, image.Pt(300, 300), func(c image.Rectangle, at image.Point) bool {
+			return c.Max.Y == at.Y-int(SpaceSNudge) && c.Min.X == at.X
+		}},
+		{"right", Popover{Side: PopoverRight}, image.Pt(300, 100), func(c image.Rectangle, at image.Point) bool { return c.Min == at.Add(image.Pt(w+int(SpaceSNudge), 0)) }},
+		{"left", Popover{Side: PopoverLeft}, image.Pt(400, 100), func(c image.Rectangle, at image.Point) bool {
+			return c.Max.X == at.X-int(SpaceSNudge) && c.Min.Y == at.Y
+		}},
 		{"in the middle", Popover{Align: layout.Middle}, image.Pt(300, 100), func(c image.Rectangle, at image.Point) bool { return c.Min.X == at.X+(w-c.Dx())/2 }},
 		{"at the end", Popover{Align: layout.End}, image.Pt(400, 100), func(c image.Rectangle, at image.Point) bool { return c.Max.X == at.X+w }},
-		{"no room below", Popover{}, image.Pt(300, 540), func(c image.Rectangle, at image.Point) bool { return c.Max.Y == at.Y-popoverGap }},
-		{"no room above", Popover{Side: PopoverAbove}, image.Pt(300, 20), func(c image.Rectangle, at image.Point) bool { return c.Min.Y == at.Y+h+popoverGap }},
-		{"no room at the right", Popover{Side: PopoverRight}, image.Pt(700, 100), func(c image.Rectangle, at image.Point) bool { return c.Max.X == at.X-popoverGap }},
-		{"no room at the left", Popover{Side: PopoverLeft}, image.Pt(40, 100), func(c image.Rectangle, at image.Point) bool { return c.Min.X == at.X+w+popoverGap }},
+		{"no room below", Popover{}, image.Pt(300, 540), func(c image.Rectangle, at image.Point) bool { return c.Max.Y == at.Y-int(SpaceSNudge) }},
+		{"no room above", Popover{Side: PopoverAbove}, image.Pt(300, 20), func(c image.Rectangle, at image.Point) bool { return c.Min.Y == at.Y+h+int(SpaceSNudge) }},
+		{"no room at the right", Popover{Side: PopoverRight}, image.Pt(700, 100), func(c image.Rectangle, at image.Point) bool { return c.Max.X == at.X-int(SpaceSNudge) }},
+		{"no room at the left", Popover{Side: PopoverLeft}, image.Pt(40, 100), func(c image.Rectangle, at image.Point) bool { return c.Min.X == at.X+w+int(SpaceSNudge) }},
 		{"at the window's edge", Popover{}, image.Pt(740, 100), func(c image.Rectangle, at image.Point) bool { return c.Max.X == 800-edge }},
 	} {
 		t.Run(tt.id, func(t *testing.T) {

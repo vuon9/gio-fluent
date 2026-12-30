@@ -42,20 +42,20 @@ func (th *Theme) NoteFor(gtx layout.Context, n *Note, c *widget.Clickable, d lay
 	gtx.Execute(op.InvalidateCmd{At: end})
 	macro := op.Record(gtx.Ops)
 	g := gtx
-	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(240), gtx.Dp(200))}
+	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(noteWide), gtx.Dp(tipHigh))}
 	rec := op.Record(gtx.Ops)
 	card := Appear(g, n.at, func(gtx layout.Context) layout.Dimensions {
 		return th.popup(gtx, func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 2, Bottom: 2, Left: 3, Right: 5}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: SpaceXXS, Bottom: SpaceXXS, Left: SpaceXXS, Right: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "checkmark", 14, th.Success) }),
-					layout.Rigid(layout.Spacer{Width: 5}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "checkmark", icon14, th.Success) }),
+					layout.Rigid(layout.Spacer{Width: SpaceSNudge}.Layout),
 					layout.Rigid(th.Line(Caption, th.Fg1, n.text).Layout))
 			})
 		})
 	})
 	call := rec.Stop()
-	gap := gtx.Dp(4)
+	gap := gtx.Dp(SpaceXS)
 	x, y := th.place(gtx, th.where(gtx, c, n.org), (d.Size.X-card.Size.X)/2, -card.Size.Y-gap, d.Size.Y+gap, card.Size)
 	off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
 	area := clip.Rect{Max: card.Size}.Push(gtx.Ops)

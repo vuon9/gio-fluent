@@ -162,9 +162,9 @@ func (th *Theme) Sheet(gtx layout.Context, size image.Point, tint color.NRGBA) {
 // Frost is a pane of size that blurs what is already drawn under it, with a
 // tint, an edge and a soft shadow.
 func (th *Theme) Frost(gtx layout.Context, size image.Point, r unit.Dp) {
-	th.Shadow(gtx, size, r, 12)
+	th.Shadow(gtx, size, r, cardShadow)
 	area := Shape(gtx, size, r).Push(gtx.Ops)
-	Blur(gtx, 16)
+	Blur(gtx, frostBlur)
 	th.Tint(gtx)
 	area.Pop()
 	if th.Thin {
@@ -357,7 +357,7 @@ func (th *Theme) Gap() unit.Dp {
 	if th.Thin {
 		return 1
 	}
-	return 12
+	return paneGap
 }
 
 // Corner is the radius of a pane's corners.
@@ -372,7 +372,7 @@ func (th *Theme) Corner() unit.Dp {
 // the panes next to it too, to not fall on them.
 func (th *Theme) Under(gtx layout.Context) layout.Dimensions {
 	if !th.Thin {
-		th.Shadow(gtx, gtx.Constraints.Max, RadiusX, 24)
+		th.Shadow(gtx, gtx.Constraints.Max, RadiusX, paneShadow)
 	}
 	return layout.Dimensions{Size: gtx.Constraints.Max}
 }

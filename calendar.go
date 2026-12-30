@@ -11,7 +11,6 @@ import (
 	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
-	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -98,7 +97,7 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 				fg = th.Fg3
 			}
 		}
-		return box(gtx, ControlHeight, 14, RadiusC, bg, th.iconLabel("calendar_ltr", 16, th.Label(Body, fg, says), icon))
+		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon))
 	})
 	last := &c.nav[3]
 	if c.withTime {
@@ -266,11 +265,6 @@ func addMonths(day time.Time, n int) time.Time {
 	return first.AddDate(0, 0, min(day.Day(), last.Day())-1)
 }
 
-const (
-	dayCell unit.Dp = 34 // a day, as wide as high
-	weekGap unit.Dp = 2
-)
-
 // calendarCard is the open calendar: a month under its name, and the times.
 func (th *Theme) calendarCard(gtx layout.Context, c *calendar) layout.Dimensions {
 	gtx.Constraints = layout.Constraints{Min: image.Pt(7*gtx.Dp(dayCell), 0), Max: image.Pt(7*gtx.Dp(dayCell), gtx.Constraints.Max.Y)}
@@ -280,7 +274,7 @@ func (th *Theme) calendarCard(gtx layout.Context, c *calendar) layout.Dimensions
 	}
 	if c.withTime {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) })
+			return layout.Inset{Top: SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) })
 		}))
 		if c.ranged {
 			kids = append(kids, th.timeRow(&c.clocks[0], "From", "Start time"), th.timeRow(&c.clocks[1], "To", "End time"))
@@ -294,7 +288,7 @@ func (th *Theme) calendarCard(gtx layout.Context, c *calendar) layout.Dimensions
 func (th *Theme) timeRow(t *TimePicker, label, title string) layout.FlexChild {
 	t.Title = title
 	return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-		return layout.Inset{Top: 8, Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: SpaceS, Left: SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, th.Line(Body, th.Fg2, label).Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -307,7 +301,7 @@ func (th *Theme) timeRow(t *TimePicker, label, title string) layout.FlexChild {
 
 func (th *Theme) monthBar(gtx layout.Context, c *calendar) layout.Dimensions {
 	kids := []layout.FlexChild{
-		layout.Rigid(layout.Spacer{Width: 8}.Layout),
+		layout.Rigid(layout.Spacer{Width: SpaceS}.Layout),
 		layout.Flexed(1, th.Strong(Body, th.Fg1, c.at.Format("January 2006")).Layout)}
 	for i, b := range []struct{ icon, title string }{{"chevron_double_left", "Previous year"}, {"chevron_left", "Previous month"},
 		{"chevron_right", "Next month"}, {"chevron_double_right", "Next year"}} {
@@ -320,7 +314,7 @@ func (th *Theme) monthBar(gtx layout.Context, c *calendar) layout.Dimensions {
 }
 
 func (th *Theme) monthDays(gtx layout.Context, c *calendar) layout.Dimensions {
-	cell, line := gtx.Dp(dayCell), gtx.Dp(dayCell+weekGap)
+	cell, line := gtx.Dp(dayCell), gtx.Dp(dayCell+SpaceXXS)
 	first, today := c.first(th), dayOf(gtx.Now.In(c.loc))
 	put := func(col, y int, w layout.Widget) {
 		defer op.Offset(image.Pt(col*cell, y)).Push(gtx.Ops).Pop()
@@ -378,7 +372,7 @@ func (th *Theme) monthDays(gtx layout.Context, c *calendar) layout.Dimensions {
 			})
 		})
 	}
-	return layout.Dimensions{Size: image.Pt(7*cell, 7*line-gtx.Dp(weekGap))}
+	return layout.Dimensions{Size: image.Pt(7*cell, 7*line-gtx.Dp(SpaceXXS))}
 }
 
 // shown is where what is picked starts and ends, in days from first. A range
