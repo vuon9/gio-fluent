@@ -96,6 +96,11 @@ func (f *Field) problem() string {
 			return s
 		}
 	}
+	if f.past != nil {
+		if s := f.past(); s != "" {
+			return s
+		}
+	}
 	n := len(strings.TrimSpace(f.said()))
 	if f.Required && n == 0 {
 		if f.other {
