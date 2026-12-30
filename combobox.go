@@ -1,0 +1,274 @@
+package rime
+
+import (
+	"image"
+	"slices"
+	"strings"
+
+	"gioui.org/gesture"
+	"gioui.org/io/event"
+	"gioui.org/io/key"
+	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
+	"gioui.org/widget"
+)
+
+// Combobox is a Field that picks from a list, found by typing. Unlike the text
+// of an Autocomplete, what is typed is only the search: Picked is the value. A
+// long list is easier to pick from here than in a Select.
+//
+// The options are those of Autocomplete. The first one found is always the one
+// that Enter takes, and a click always opens the list.
+type Combobox struct {
+	Autocomplete
+	Several bool     // more than one can be picked, and each shows as a chip in the field
+	Picked  []string // the names of the picked items, in the order they were picked
+
+	wanted string // the text when nothing is searched
+	opened bool   // in the last frame
+	toggle widget.Clickable
+	chips  chips
+}
+
+// Combobox lays out c with items, whose Headings start a group. It says whether
+// c.Picked changed in this frame.
+func (th *Theme) Combobox(gtx layout.Context, c *Combobox, items []MenuItem) (layout.Dimensions, bool) {
+	was := slices.Clone(c.Picked)
+	if !c.Several && len(c.Picked) > 1 {
+		c.Picked = c.Picked[:1]
+	}
+	c.combo, c.OnClick, c.toggle.SkipTab = c, true, true
+	c.Submit = true // Enter is not text
+	c.value = func() string { return strings.Join(c.Picked, ", ") }
+	focused := gtx.Focused(&c.Editor)
+	if want := c.name1(); want != c.wanted || !focused && c.Text() != want {
+		c.search(want)
+	}
+	if !focused {
+		c.chips.on = -1
+	}
+	c.chips.names = nil
+	if c.Several {
+		c.chips.keys(gtx, c)
+		c.chips.taps(gtx, c)
+		c.chips.names = c.Picked
+	}
+	c.tags = nil
+	if len(c.chips.names) > 0 {
+		c.tags = &c.chips
+	}
+	items = slices.Clone(items)
+	for i := range items {
+		items[i].Checked = slices.Contains(c.Picked, items[i].Label)
+		items[i].Stay = !items[i].Heading // room for the tick
+	}
+	at, text := c.at, c.Text()
+	d, _ := th.Autocomplete(gtx, &c.Autocomplete, items)
+	if c.at != at || c.Text() != text {
+		c.chips.on = -1
+	}
+	if c.opened && !c.open { // the search is over
+		c.search(c.name1())
+	}
+	c.opened = c.open
+	changed := !slices.Equal(was, c.Picked)
+	if changed {
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	return d, changed
+}
+
+// name1 is what the field says when nothing is searched.
+func (c *Combobox) name1() string {
+	if c.Several || len(c.Picked) == 0 {
+		return ""
+	}
+	return c.Picked[0]
+}
+
+func (c *Combobox) search(text string) {
+	c.fill(text)
+	c.wanted = c.name1()
+}
+
+// take picks name, or takes it back when it is one of several.
+func (c *Combobox) take(name string) {
+	if !c.Several {
+		c.Picked = []string{name}
+		c.search(name)
+		c.open, c.at, c.name = false, -1, ""
+		return
+	}
+	if i := slices.Index(c.Picked, name); i >= 0 {
+		c.Picked = slices.Delete(slices.Clone(c.Picked), i, i+1)
+	} else {
+		c.Picked = append(slices.Clone(c.Picked), name)
+	}
+	c.search("")
+	c.name = name // for the next one from here
+}
+
+// chips is the picked names in the box of a Field, before what is typed.
+type chips struct {
+	names []string
+	xs    []gesture.Click
+	on    int               // the one that the keys are at, or -1
+	boxes []image.Rectangle // of each, from the start of the first
+	base  int               // from the top of a chip to the line its name is on, as that of the text
+}
+
+// keys lets Left go from the text to the chips, and Backspace remove one.
+func (cs *chips) keys(gtx layout.Context, c *Combobox) {
+	for len(c.Picked) > 0 {
+		named := func(n key.Name) event.Filter { return key.Filter{Focus: &c.Editor, Name: n} }
+		var fs []event.Filter
+		start, end := c.Editor.Selection()
+		if cs.on >= 0 {
+			fs = append(fs, named(key.NameRightArrow), named(key.NameDeleteForward))
+		}
+		if cs.on >= 0 || start == 0 && end == 0 {
+			fs = append(fs, named(key.NameLeftArrow))
+		}
+		if cs.on >= 0 || c.Text() == "" {
+			fs = append(fs, named(key.NameDeleteBackward))
+		}
+		if len(fs) == 0 {
+			return
+		}
+		ev, ok := gtx.Event(fs...)
+		if !ok {
+			return
+		}
+		e, ok := ev.(key.Event)
+		if !ok || e.State != key.Press {
+			continue
+		}
+		last := len(c.Picked) - 1
+		switch e.Name {
+		case key.NameLeftArrow:
+			if cs.on < 0 {
+				cs.on = last + 1
+			}
+			cs.on = max(cs.on-1, 0)
+		case key.NameRightArrow:
+			if cs.on++; cs.on > last {
+				cs.on = -1
+			}
+		default:
+			if cs.on < 0 {
+				cs.remove(c, last)
+				continue
+			}
+			cs.remove(c, cs.on)
+			cs.on = min(cs.on, last-1) // the next one, and none when it was the only one
+		}
+	}
+}
+
+func (cs *chips) taps(gtx layout.Context, c *Combobox) {
+	for len(cs.xs) < len(c.Picked) {
+		cs.xs = append(cs.xs, gesture.Click{})
+	}
+	for i := range c.Picked {
+		if tapped(gtx, &cs.xs[i]) {
+			cs.remove(c, i)
+			return
+		}
+	}
+}
+
+func (cs *chips) remove(c *Combobox, i int) {
+	c.Picked = slices.Delete(slices.Clone(c.Picked), i, i+1)
+}
+
+const (
+	chipPad = 5 // from the edge of the box
+	chipGap = 4
+)
+
+// flow puts the chips in rows with the text after the last one, which draw lays
+// out. at is where the text is.
+func (cs *chips) flow(gtx layout.Context, th *Theme, text layout.Widget) (d layout.Dimensions, at image.Point) {
+	wide, gap := gtx.Constraints.Max.X, gtx.Dp(chipGap)
+	cs.boxes = cs.boxes[:0]
+	x, row := 0, 0
+	for _, name := range cs.names {
+		g := gtx
+		g.Constraints = layout.Constraints{Max: image.Pt(wide, gtx.Constraints.Max.Y)}
+		m := op.Record(gtx.Ops)
+		w := th.chipText(g, name).Size.X
+		m.Stop()
+		if x > 0 && x+w > wide {
+			x, row = 0, row+1
+		}
+		cs.boxes = append(cs.boxes, image.Rect(x, row, x+w, row))
+		x += w + gap
+	}
+	x += gap
+	if wide-x < gtx.Dp(72) { // too little to type in
+		x, row = gtx.Dp(4), row+1
+	}
+	m := op.Record(gtx.Ops)
+	g := gtx
+	g.Constraints.Min.X, g.Constraints.Max.X = wide-x, wide-x
+	td := text(g)
+	call := m.Stop()
+	high := td.Size.Y + gtx.Dp(14-2*chipPad) // so that a field with one row is as high as one with none
+	for i, b := range cs.boxes {
+		y := b.Min.Y * (high + gap)
+		cs.boxes[i] = image.Rect(b.Min.X, y, b.Max.X, y+high)
+	}
+	at = image.Pt(x, row*(high+gap)+(high-td.Size.Y)/2)
+	cs.base = (high-td.Size.Y)/2 + td.Size.Y - td.Baseline
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	call.Add(gtx.Ops)
+	return layout.Dimensions{Size: image.Pt(wide, row*(high+gap)+high)}, at
+}
+
+func (th *Theme) chipText(gtx layout.Context, name string) layout.Dimensions {
+	return layout.Inset{Left: 9, Right: 22}.Layout(gtx, th.Line(Caption+1, th.Fg1, name).Layout)
+}
+
+// draw draws the chips where flow put them, over the box and not in it, where
+// the cursor is the one for text.
+func (cs *chips) draw(gtx layout.Context, th *Theme, r unit.Dp) {
+	defer th.tight()()
+	for i, b := range cs.boxes {
+		size := b.Size()
+		round := max(min(r, gtx.Metric.PxToDp(size.Y/2)+chipPad)-chipPad, 0)
+		off := op.Offset(b.Min).Push(gtx.Ops)
+		Fill(gtx, size, round, th.Picked)
+		g := gtx
+		g.Constraints = layout.Exact(size)
+		g.Constraints.Min = image.Point{}
+		m := op.Record(gtx.Ops)
+		d := th.chipText(g, cs.names[i])
+		name := m.Stop()
+		line := op.Offset(image.Pt(0, cs.base-d.Size.Y+d.Baseline)).Push(gtx.Ops)
+		name.Add(gtx.Ops)
+		line.Pop()
+		if i == cs.on {
+			paint.FillShape(gtx.Ops, th.BrandFg, ring(gtx, size, round, 2))
+		}
+		x := op.Offset(image.Pt(size.X-size.Y, 0)).Push(gtx.Ops)
+		g.Constraints = layout.Exact(image.Pt(size.Y, size.Y))
+		th.tap(g, &cs.xs[i], "Remove "+cs.names[i], false, func(gtx layout.Context) layout.Dimensions {
+			fg := th.Fg3
+			if cs.xs[i].Hovered() {
+				fg = th.Fg1
+				Fill(gtx, gtx.Constraints.Max, round, th.Hover)
+			}
+			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "dismiss", 11, fg) })
+		})
+		x.Pop()
+		off.Pop()
+	}
+}
+
+// over says whether the pointer is on a button in the box, where a press does
+// not open the list.
+func (c *Combobox) over() bool {
+	return c.toggle.Hovered() || c.x.Hovered() || slices.ContainsFunc(c.chips.xs, func(x gesture.Click) bool { return x.Hovered() })
+}

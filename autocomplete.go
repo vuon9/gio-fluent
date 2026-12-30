@@ -47,6 +47,7 @@ type Autocomplete struct {
 	since   time.Time
 	box     image.Rectangle // the field's box and the list, in the window
 	listed  image.Rectangle
+	combo   *Combobox // when it is the search of one
 }
 
 // Autocomplete lays out a with suggestions from items, whose Headings start a
@@ -69,29 +70,49 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 			break
 		}
 	}
-	focused := gtx.Focused(&a.Editor)
+	c, focused := a.combo, gtx.Focused(&a.Editor)
 	if a.Clear && a.x.Clicked(gtx) {
-		a.Editor.SetText("")
-		a.said, a.open = "", false
+		if c != nil {
+			c.Picked = nil
+		}
+		a.fill("")
+		a.open = false
 		gtx.Execute(key.FocusCmd{Tag: &a.Editor})
 	}
 	if text := a.Text(); text != a.said {
 		a.said, a.at, a.name = text, -1, ""
 		a.list.Position = layout.Position{}
-		if a.First {
+		if c != nil && !c.Several && text == "" {
+			c.Picked, c.wanted = nil, ""
+		}
+		if a.First || c != nil && text != "" {
 			a.at = 0
 		}
 		if focused {
 			a.show(gtx, th)
 		}
 	}
+	if c != nil && !c.Several && focused && !a.had {
+		a.Editor.SetCaret(a.Editor.Len(), 0) // typing takes the place of the picked one
+	}
+	toggle := c != nil && c.toggle.Clicked(gtx)
 	switch in := th.l.ptr.In(a.box); {
+	case c != nil && c.over():
 	case a.OnClick && focused && !a.had && (a.pressed || th.l.press): // by a click in it
 		a.show(gtx, th)
 	case th.l.press && focused && in && a.OnClick:
 		a.show(gtx, th)
 	case th.l.press && !in && !th.l.ptr.In(a.listed):
 		a.open = false
+	}
+	if toggle {
+		if a.open {
+			a.open = false
+		} else {
+			a.show(gtx, th)
+			gtx.Execute(key.FocusCmd{Tag: &a.Editor})
+			focused = true
+		}
 	}
 	a.had, a.pressed = focused, th.l.press
 	if !focused || !gtx.Enabled() {
@@ -109,15 +130,21 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 			taken = i
 		}
 	}
-	if taken >= 0 {
-		text := items[taken].Label
-		a.Editor.SetText(text)
-		a.Editor.SetCaret(len([]rune(text)), len([]rune(text)))
-		a.said, a.open, a.at, a.name, seen = text, false, -1, "", false
+	if taken >= 0 && c != nil {
+		c.take(items[taken].Label)
+		seen = seen && a.open
+	} else if taken >= 0 {
+		a.fill(items[taken].Label)
+		a.open, a.at, a.name, seen = false, -1, "", false
 	}
-	a.picks = seen && a.at >= 0 && a.at < len(can)
+	a.picks = seen && a.at >= 0 && a.at < len(can) || c != nil && a.query() != ""
 	a.end = nil
-	if a.Clear && a.Text() != "" {
+	if c != nil {
+		a.end = func(gtx layout.Context, box image.Point, r unit.Dp) {
+			th.fieldButton(gtx, &c.toggle, box, r, "chevron_down", "Show the list", a.open)
+		}
+	}
+	if a.Clear && (a.Text() != "" || c != nil && len(c.Picked) > 0) {
 		a.end = func(gtx layout.Context, box image.Point, r unit.Dp) {
 			th.fieldButton(gtx, &a.x, box, r, "dismiss", "Clear", false)
 		}
@@ -140,10 +167,29 @@ func (th *Theme) Autocomplete(gtx layout.Context, a *Autocomplete, items []MenuI
 	return d, taken
 }
 
+// query is what to find.
+func (a *Autocomplete) query() string {
+	if c := a.combo; c != nil && a.Text() == c.wanted {
+		return ""
+	}
+	return a.Text()
+}
+
+// fill sets the text, which is not a search.
+func (a *Autocomplete) fill(text string) {
+	a.Editor.SetText(text)
+	n := a.Editor.Len()
+	a.Editor.SetCaret(n, n)
+	a.said = text
+}
+
 // show opens the suggestions.
 func (a *Autocomplete) show(gtx layout.Context, th *Theme) {
 	if !a.open {
 		a.open, a.since, a.ptr = true, gtx.Now, th.Pointer() // which picks once it moves
+		if a.combo != nil && a.query() == "" {
+			a.at, a.name = -1, a.combo.name1()
+		}
 	}
 }
 
@@ -162,7 +208,7 @@ func (a *Autocomplete) find(items []MenuItem) (out, can []int) {
 		}
 		fit := 1
 		if !a.Found {
-			fit = it.fits(a.Text(), a.Fuzzy)
+			fit = it.fits(a.query(), a.Fuzzy)
 		}
 		if fit > 0 {
 			g := &groups[len(groups)-1]
@@ -220,7 +266,11 @@ func (a *Autocomplete) keys(gtx layout.Context, th *Theme, can []int) int {
 		case key.NameReturn, key.NameEnter:
 			return can[a.at]
 		case key.NameDownArrow, key.NameUpArrow:
+			was := a.open
 			a.show(gtx, th)
+			if !was && a.name != "" { // it opens at the picked one
+				continue
+			}
 			// Past either end is the text itself, and then the other end.
 			if a.at++; e.Name == key.NameUpArrow {
 				a.at -= 2
