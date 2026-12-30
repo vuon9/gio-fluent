@@ -27,7 +27,7 @@ func main() {
 	flag.Parse()
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(900, 560))
+		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(least, 560))
 		show := run
 		if *fast {
 			show = speed
@@ -118,6 +118,7 @@ type gallery struct {
 	lookup   lookup
 	boxes    boxes
 	areas    areas
+	drawers  drawers
 	codes    codes
 	people   people
 	bars     bars
@@ -149,6 +150,7 @@ func newGallery() *gallery {
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
 		areas:      newAreas(),
+		drawers:    newDrawers(),
 		codes:      newCodes(),
 		people:     newPeople(),
 		bars:       newBars(),
@@ -309,18 +311,21 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	th.Begin(gtx)
 	defer th.End(gtx)
 	th.Backdrop(gtx, false)
-	layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Max.X = gtx.Dp(216)
-				return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) })
-			}),
-			layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min = gtx.Constraints.Max
-				return pages[g.page].draw(gtx)
-			}))
+	g.drawerRoom(gtx).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Max.X = gtx.Dp(216)
+					return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) })
+				}),
+				layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					return pages[g.page].draw(gtx)
+				}))
+		})
 	})
+	g.drawerLayer(gtx)
 	top := gtx
 	top.Constraints.Min = top.Constraints.Max
 	g.runUpload(gtx)

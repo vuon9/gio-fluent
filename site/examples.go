@@ -67,6 +67,7 @@ var groups = []group{
 		{id: "alerts", title: "Alerts", names: "Alert", size: image.Pt(640, 198), draw: alerts},
 		{id: "toasts", title: "Notifications", names: "Toast Toasts.Add Toasts.Change Theme.ToastStack Theme.ToastBell Note Theme.NoteFor", size: image.Pt(640, 210), draw: toasts, window: true},
 		{id: "dialog", title: "Dialogs", names: "Dialog", size: image.Pt(640, 240), draw: dialog, window: true},
+		{id: "drawer", title: "Drawers", names: "Drawer Drawer.Room Theme.Drawer", size: image.Pt(640, 300), draw: detailsPanel, window: true},
 		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
 		{id: "tips", title: "Tooltips", names: "Theme.TipFor Theme.Tip Theme.TipAbove Theme.Popup", size: image.Pt(640, 190), draw: tips, hover: image.Pt(270, 60)},
 		{id: "progress", title: "Progress", names: "Progress Theme.Progress Theme.Meter Theme.MeterIn Theme.Ring Theme.RingIn Theme.Spinner", size: image.Pt(640, 264), draw: progress},
