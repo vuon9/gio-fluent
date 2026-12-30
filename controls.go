@@ -137,7 +137,23 @@ func tall(h unit.Dp, in layout.Inset, w layout.Widget) layout.Widget {
 // Button is a button with an icon, a label or both. In a disabled gtx it is
 // dim.
 func (th *Theme) Button(gtx layout.Context, c *widget.Clickable, kind Kind, icon, label string) layout.Dimensions {
-	return th.button(gtx, c, kind, icon, label, "")
+	d := layout.Dimensions{}
+	if th.barIcon(icon, label) {
+		d = th.IconButton(gtx, c, kind, icon, label, false)
+	} else {
+		d = th.button(gtx, c, kind, icon, label, "")
+	}
+	if label != "" {
+		th.barLacks(gtx, d, th.textButton(icon, label, transparent, th.Fg1))
+	}
+	return d
+}
+
+// textButton is what a button with a text looks like.
+func (th *Theme) textButton(icon, label string, bg, fg color.NRGBA) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel(icon, icon16, th.Label(Body, fg, label), fg))
+	}
 }
 
 // button is a Button with a name for screen readers, for one without a label.
@@ -151,7 +167,7 @@ func (th *Theme) button(gtx layout.Context, c *widget.Clickable, kind Kind, icon
 		if label == "" {
 			return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon18, fg) })
 		}
-		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel(icon, icon16, th.Label(Body, fg, label), fg))
+		return th.textButton(icon, label, bg, fg)(gtx)
 	})
 }
 
@@ -249,7 +265,11 @@ func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label str
 		return th.asFixed(gtx, c, RadiusC, func(gtx layout.Context) layout.Dimensions { return th.Toggle(gtx, c, icon, label, on) })
 	}
 	r, over := th.barButton(icon, label)
-	return th.press(gtx, c, semantic.Button, "", r, func(gtx layout.Context) layout.Dimensions {
+	small, name := th.barIcon(icon, label), ""
+	if small {
+		name = label
+	}
+	d := th.press(gtx, c, semantic.Button, name, r, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		defer th.dim(gtx)()
 		bg, fg := th.Control, th.Fg1
@@ -266,8 +286,16 @@ func (th *Theme) Toggle(gtx layout.Context, c *widget.Clickable, icon, label str
 		if over {
 			return th.iconOver(gtx, icon, label, bg, fg)
 		}
-		return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel(icon, icon16, th.Label(Body, fg, label), fg))
+		if small {
+			return box(gtx, ControlHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon18, fg) })
+		}
+		return th.textButton(icon, label, bg, fg)(gtx)
 	})
+	if small {
+		th.TipFor(gtx, c, d, label, false)
+	}
+	th.barLacks(gtx, d, th.textButton(icon, label, transparent, th.Fg1))
+	return d
 }
 
 // Meter is a thin bar filled to frac (0 to 1), in the warning color from

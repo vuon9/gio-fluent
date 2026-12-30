@@ -152,9 +152,12 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	}
 	defer th.dim(gtx)()
 	picked := m.update(gtx, th, items)
-	name := ""
+	name, title := "", m.Title
+	small := th.barIcon(icon, label) && !m.Field
 	if label == "" {
-		name = m.Title
+		name = title
+	} else if small {
+		name, title = label, cmp.Or(title, label)
 	}
 	r, over := th.barButton(icon, label)
 	d := th.press(gtx, &m.button, semantic.Button, name, r, func(gtx layout.Context) layout.Dimensions {
@@ -162,6 +165,11 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 		bg, fg := th.menuPaint(m, items)
 		if over {
 			return th.iconOver(gtx, icon, label, bg, fg)
+		}
+		if small {
+			full := label
+			th.barLacks(gtx, layout.Dimensions{}, func(gtx layout.Context) layout.Dimensions { return th.menuLabel(gtx, m, full, fg) })
+			label = ""
 		}
 		var several []string // those picked, for the button to say
 		if m.Field && label == "" {
@@ -199,7 +207,7 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	track(gtx, &m.at, d.Size)
 	th.menuPopup(gtx, m, d, items, up, icon != "")
 	if !m.Open {
-		th.TipFor(gtx, &m.button, d, m.Title, m.Right)
+		th.TipFor(gtx, &m.button, d, title, m.Right)
 	}
 	return d, picked
 }
@@ -248,7 +256,12 @@ func (th *Theme) menuButton(gtx layout.Context, m *Menu, icon, label string, sev
 			if several != nil {
 				return th.menuNames(gtx, several, fg)
 			}
-			return th.menuLabel(gtx, m, label, fg)
+			says := func(gtx layout.Context) layout.Dimensions { return th.menuLabel(gtx, m, label, fg) }
+			d := says(gtx)
+			if label != "" {
+				th.barLacks(gtx, d, says)
+			}
+			return d
 		}),
 		layout.Rigid(after),
 		layout.Rigid(end),

@@ -27,11 +27,14 @@ type Toolbar struct {
 	Title   string // what it is for, for screen readers
 	Upright bool   // from the top down, with Up and Down. A button has its text under its icon there
 	OffToo  bool   // the arrow keys go to disabled buttons and menus too, so that their titles can be read
+	Icons   bool   // with too little room for all texts, what has an icon too shows only that, and its text as a title. Not with Upright
 
-	last event.Tag // the one that had the keys last
-	at   int       // its place, for one that was there instead of it, such as the icon of a Search
-	in   bool      // it has them, in the last frame
-	wide int       // the buttons with a text, when it is upright
+	last  event.Tag // the one that had the keys last
+	at    int       // its place, for one that was there instead of it, such as the icon of a Search
+	in    bool      // it has them, in the last frame
+	wide  int       // the buttons with a text, when it is upright
+	room  int       // in the last frame
+	small bool      // there is too little of it for the texts
 }
 
 // Toolbar lays out ws in t, with a little room between them. A nil one is a line
@@ -45,15 +48,22 @@ func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) la
 	was := th.l.bar
 	var d layout.Dimensions
 	var call op.CallOp
-	for range 2 { // again when its widest button is another
-		th.l.bar = barIn{on: true, upright: t.Upright, wide: t.wide, offToo: t.OffToo && gtx.Enabled(), source: gtx.Source}
+	texts, room := t.Icons && !t.Upright, gtx.Constraints.Max.X
+	if !texts || room != t.room { // a field in it may have taken what is left, so it starts with the texts
+		t.small = false
+	}
+	t.room = room
+	for range 2 { // again when its widest button is another, or the texts have no room or have it again
+		th.l.bar = barIn{on: true, upright: t.Upright, wide: t.wide, texts: texts, icons: t.small, offToo: t.OffToo && gtx.Enabled(), source: gtx.Source}
 		m := op.Record(gtx.Ops)
-		d = t.layout(gtx, th, ws)
+		all := 0
+		d, all = t.layout(gtx, th, ws)
 		call = m.Stop()
-		if th.l.bar.most == t.wide {
+		small := texts && all+th.l.bar.lacks > room
+		if th.l.bar.most == t.wide && small == t.small {
 			break
 		}
-		t.wide = th.l.bar.most
+		t.wide, t.small = th.l.bar.most, small
 	}
 	th.l.bar = was
 	if gtx.Enabled() { // after the controls, which take the keys they need
@@ -67,8 +77,10 @@ func (th *Theme) Toolbar(gtx layout.Context, t *Toolbar, ws ...layout.Widget) la
 	return d
 }
 
-func (t *Toolbar) layout(gtx layout.Context, th *Theme, ws []layout.Widget) layout.Dimensions {
+// layout is also how wide all of it is, which can be more than there is room for.
+func (t *Toolbar) layout(gtx layout.Context, th *Theme, ws []layout.Widget) (d layout.Dimensions, all int) {
 	gap := SpaceXS
+	all = max(len(ws)-1, 0) * gtx.Dp(gap)
 	kids := make([]layout.FlexChild, 0, 2*len(ws))
 	for i, w := range ws {
 		if i > 0 {
@@ -88,14 +100,19 @@ func (t *Toolbar) layout(gtx layout.Context, th *Theme, ws []layout.Widget) layo
 				return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, !t.Upright) })
 			}
 		}
-		kids = append(kids, layout.Rigid(w))
+		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			d := w(gtx)
+			all += d.Size.X
+			return d
+		}))
 	}
 	gtx.Constraints.Min = image.Point{}
 	axis := layout.Horizontal
 	if t.Upright {
 		axis = layout.Vertical
 	}
-	return layout.Flex{Axis: axis, Alignment: layout.Middle}.Layout(gtx, kids...)
+	d = layout.Flex{Axis: axis, Alignment: layout.Middle}.Layout(gtx, kids...)
+	return d, all
 }
 
 // barButton says whether a button has its text under its icon, as in an upright
@@ -105,6 +122,19 @@ func (th *Theme) barButton(icon, label string) (r unit.Dp, over bool) {
 		return RadiusM, true
 	}
 	return RadiusC, false
+}
+
+// barIcon says whether a button shows only its icon, in a Toolbar with Icons.
+func (th *Theme) barIcon(icon, label string) bool {
+	return th.l.bar.icons && icon != "" && label != ""
+}
+
+// barLacks tells a Toolbar with Icons how much wider than d a button is with all of
+// its text, which is what full draws.
+func (th *Theme) barLacks(gtx layout.Context, d layout.Dimensions, full layout.Widget) {
+	if th.l.bar.texts {
+		th.l.bar.lacks += widthOf(wideOf(gtx), full) - d.Size.X
+	}
 }
 
 // iconOver is a button with a small text under its icon. In a bar they are all
