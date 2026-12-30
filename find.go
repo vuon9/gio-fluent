@@ -220,7 +220,8 @@ func (f *Find) bar(gtx layout.Context, th *Theme) {
 	gtx.Constraints = layout.Constraints{Max: image.Pt(min(gtx.Dp(findWide), win.X-gtx.Dp(2*toastsSide())), win.Y)}
 	m := op.Record(gtx.Ops)
 	size := Appear(gtx, f.since, func(gtx layout.Context) layout.Dimensions {
-		return th.Float(gtx, Clear, layout.UniformInset(SpaceSNudge), func(gtx layout.Context) layout.Dimensions {
+		m := op.Record(gtx.Ops)
+		d := layout.UniformInset(SpaceSNudge).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			button := func(c *widget.Clickable, icon, title string) layout.FlexChild {
 				return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if f.of == 0 && c != &f.x {
@@ -234,12 +235,16 @@ func (f *Find) bar(gtx layout.Context, th *Theme) {
 				layout.Rigid(layout.Spacer{Width: SpaceXS}.Layout),
 				button(&f.prev, "chevron_up", "The one before"), button(&f.next, "chevron_down", "The next one"), button(&f.x, "dismiss", "Close"))
 		})
+		call := m.Stop()
+		th.Frost(gtx, d.Size, RadiusL) // before the area, which would cut its shadow
+		defer clip.Rect{Max: d.Size}.Push(gtx.Ops).Pop()
+		event.Op(gtx.Ops, f)
+		call.Add(gtx.Ops)
+		return d
 	}).Size
 	card := m.Stop()
 	th.l.findHigh = size.Y + gtx.Dp(SpaceS)
 	defer op.Offset(image.Pt(win.X-size.X-gtx.Dp(toastsSide()), gtx.Dp(toastsTop()))).Push(gtx.Ops).Pop()
-	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
-	event.Op(gtx.Ops, f)
 	card.Add(gtx.Ops)
 }
 
