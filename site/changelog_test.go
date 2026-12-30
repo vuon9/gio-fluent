@@ -33,4 +33,7 @@ func TestReleases(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got:\n%v\nwant:\n%v", got, want)
 	}
+	if v := latest(got); v != "v0.10.0" { // the header has it
+		t.Errorf("the latest that is out is %s, not v0.10.0", v)
+	}
 }

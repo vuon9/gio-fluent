@@ -58,7 +58,7 @@ func write(out string) error {
 	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
 	for _, p := range pages {
 		var b strings.Builder
-		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Title": p.title, "About": p.about, "Moved": moved,
+		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "About": p.about, "Moved": moved,
 			"Slides": slides, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
 			return err
 		}

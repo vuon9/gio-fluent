@@ -84,6 +84,11 @@ func releases() ([]published, error) {
 	return all, nil
 }
 
+// latest is the newest version that is out.
+func latest(all []published) string {
+	return all[slices.IndexFunc(all, func(r published) bool { return r.Date != "" })].Version
+}
+
 // picture is a picture of a version, in dark and light. Each version has its
 // own, which stay as rime looked then.
 func picture(version, name, alt string) (template.HTML, error) {

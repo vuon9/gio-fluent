@@ -11,8 +11,11 @@
 <script src="/webmcp.js" defer></script>
 </head>
 <body>
+{{template "header" .}}
 <div class="changelog">
-<nav class="pane"><a class="home" href="/"><img src="/rime.svg" width="22" height="22" alt="">rime</a><a href="/docs/">Docs</a><a target="_blank" href="/gallery/">Gallery</a><a href="/changelog/" aria-current="page">Changelog</a></nav>
+<nav class="pane" id="contents">
+{{template "menu-pages" .}}
+</nav>
 <main>
 	<h1>{{.Title}}</h1>
 	<p>{{.About}}</p>
@@ -23,6 +26,7 @@
 {{end}}</main>
 </div>
 {{template "foot"}}
+{{template "header-script"}}
 <script>
 	// The parts of .views show one at a time, with a button for each.
 	for (const views of document.querySelectorAll(".views")) {
