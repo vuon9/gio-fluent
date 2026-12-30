@@ -41,6 +41,7 @@ type Field struct {
 	eye                                widget.Clickable
 	drag                               *gesture.Drag                                        // takes a drag of the label
 	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
+	lead                               unit.Dp                                              // from the edge of the box to the icon, 0 for the usual
 	tags                               *chips                                               // before what is typed
 	textAt                             image.Point                                          // where the text was in the box, in the last frame
 	value                              func() string                                        // what is checked, when it is not the text
@@ -154,6 +155,9 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	if f.end != nil {
 		in.Right = stepRoom + 2
 	}
+	if f.lead > 0 {
+		in.Left = f.lead
+	}
 	if f.tags != nil {
 		r = min(r, 16) // as with one row
 		in.Top, in.Bottom, in.Left = chipPad, chipPad, chipPad
@@ -178,6 +182,9 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 			semantic.LabelOp(f.Label).Add(gtx.Ops)
 		}
 		d := Panel(gtx, th.Bg1, transparent, r, in, func(gtx layout.Context) layout.Dimensions {
+			if f.lead > 0 { // just as high as the button it opened from
+				gtx.Constraints.Min.Y = gtx.Dp(ControlHeight) - gtx.Dp(in.Top) - gtx.Dp(in.Bottom)
+			}
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if f.Icon == "" {

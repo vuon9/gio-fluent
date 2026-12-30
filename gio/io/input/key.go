@@ -26,6 +26,8 @@ type EditorState struct {
 type TextInputState uint8
 
 type keyQueue struct {
+	// tabbed is the tag that MoveFocus gave the focus to last.
+	tabbed   event.Tag
 	order    []event.Tag
 	dirOrder []dirFocusEntry
 	hint     key.InputHint

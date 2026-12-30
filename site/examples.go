@@ -33,6 +33,7 @@ var groups = []group{
 	{"controls", "Controls", []example{
 		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
 		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff Theme.Toggle", size: image.Pt(640, 120), draw: small},
+		{id: "toolbar", title: "Toolbars", names: "Toolbar Theme.Toolbar Search Theme.Search", size: image.Pt(640, 128), draw: toolbar},
 		{id: "fields", title: "Text fields", names: "Field NumberField Theme.NumberField", size: image.Pt(640, 382), draw: fields},
 		{id: "autocomplete", title: "Autocomplete", names: "Autocomplete Theme.Autocomplete", size: image.Pt(640, 360), draw: autocomplete, hover: image.Pt(300, 84), click: true},
 		{id: "combobox", title: "Combobox", names: "Combobox Theme.Combobox", size: image.Pt(640, 360), draw: combobox, hover: image.Pt(500, 84), click: true},

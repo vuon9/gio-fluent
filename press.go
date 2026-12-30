@@ -62,9 +62,15 @@ func (th *Theme) dim(gtx layout.Context) func() {
 // Tab comes in at the picked one, -1 for none. With pick, the one the keys go
 // to is clicked too, as with radio buttons. It goes before bs are laid out, and
 // returns the one the keys went to, or -1. Segmented, Chips and TabRow do it
-// themselves.
+// themselves. In a Toolbar, the arrow keys of the bar go to each of them.
 func (th *Theme) Arrows(gtx layout.Context, bs []*widget.Clickable, picked int, pick bool) int {
 	if !gtx.Enabled() || len(bs) == 0 {
+		return -1
+	}
+	if th.l.bar.on {
+		for _, b := range bs {
+			b.SkipTab = false
+		}
 		return -1
 	}
 	to, at := -1, slices.IndexFunc(bs, func(b *widget.Clickable) bool { return gtx.Focused(b) })
@@ -136,6 +142,9 @@ func tapped(gtx layout.Context, c *gesture.Click) bool {
 	}
 }
 
+// ringOut is how far a focus ring reaches out of its control.
+const ringOut unit.Dp = 2
+
 // focusRing is a soft band in the accent color around a control of size, as on
 // macOS. It lies on the control's edge, so that nothing shows between the two.
 // In a table or a row of tabs, which would cut it, it is an innerRing.
@@ -144,10 +153,10 @@ func (th *Theme) focusRing(gtx layout.Context, size image.Point, r unit.Dp) {
 		th.innerRing(gtx, size, r)
 		return
 	}
-	const out, wide = 2, 3
-	px := gtx.Dp(out)
+	const wide = 3
+	px := gtx.Dp(ringOut)
 	defer op.Offset(image.Pt(-px, -px)).Push(gtx.Ops).Pop()
-	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size.Add(image.Pt(2*px, 2*px)), r+out, wide))
+	paint.FillShape(gtx.Ops, th.ringColor(), ring(gtx, size.Add(image.Pt(2*px, 2*px)), r+ringOut, wide))
 }
 
 // innerRing is a focusRing that stays inside, where there is no room around it.

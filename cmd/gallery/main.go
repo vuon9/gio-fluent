@@ -117,6 +117,7 @@ type gallery struct {
 	pops     runFilters
 	lookup   lookup
 	boxes    boxes
+	bars     bars
 	alerts   []*rime.Alert
 	links    []*link
 	link     string // the open one
@@ -142,6 +143,7 @@ func newGallery() *gallery {
 		pops:       newFilters(),
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
+		bars:       newBars(),
 		alerts:     newAlerts(),
 		charts:     newCharts(),
 		links:      newLinks(),
