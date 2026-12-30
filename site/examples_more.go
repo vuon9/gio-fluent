@@ -1091,7 +1091,7 @@ var paragraphs = []string{
 	"A pane is glass: what is behind it shows through, blurred. The glass is neutral, and the accent is only for the main button and for what is on.",
 	"How solid the glass is, is a setting of the theme. Text on it stays easy to read, in dark and in light.",
 }
-var reads [2]rime.Selectable // it finds in every Selectable, dialog and alert
+var reads [2]rime.Selectable // it finds in every Selectable, Code, dialog and alert. For rows out of view, see Texts of a Scroll
 
 func findText(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	d := layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {

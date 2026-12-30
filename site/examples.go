@@ -97,7 +97,7 @@ var groups = []group{
 	}},
 	{"content", "Content", []example{
 		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
-		{id: "find-text", title: "Find in the window", names: "Find Theme.Find", size: image.Pt(640, 260), draw: findText, window: true, types: "glass"},
+		{id: "find-text", title: "Find in the window", names: "Find Theme.Find Findable", size: image.Pt(640, 260), draw: findText, window: true, types: "glass"},
 		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView CodeToken CodeKind", size: image.Pt(640, 212), draw: codeBlock},
 		{id: "messages", title: "Messages", names: "Theme.Message Theme.Step", size: image.Pt(640, 212), draw: messages},
 		{id: "composer", title: "Chat box", names: "Composer Theme.Composer", size: image.Pt(640, 174), draw: composer},

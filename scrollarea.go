@@ -55,7 +55,8 @@ func (th *Theme) ScrollArea(gtx layout.Context, s *ScrollArea, w layout.Widget) 
 		in.Constraints.Min.X = gtx.Constraints.Min.X
 	}
 	m := op.Record(gtx.Ops)
-	defer th.scrollsIn(s)()
+	_, done := th.scrollsIn(s)
+	defer done()
 	d := w(in)
 	call := m.Stop()
 	s.full, s.view = d.Size, gtx.Constraints.Constrain(d.Size)
@@ -103,6 +104,8 @@ func (s *ScrollArea) showBars(gtx layout.Context, th *Theme) {
 		s.bars[axis].layout(gtx, th, s, layout.Axis(axis))
 	}
 }
+
+func (s *ScrollArea) toRow(int) {} // all of it is laid out
 
 func (s *ScrollArea) show(gtx layout.Context, r image.Rectangle) image.Point {
 	was := s.At
