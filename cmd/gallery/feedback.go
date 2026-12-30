@@ -37,7 +37,9 @@ var notes = []struct {
 func (g *gallery) feedbackPage(gtx layout.Context) layout.Dimensions {
 	th := g.th
 	rows := append([]row{{name: "Notifications"}, {name: "Toast", states: g.noteButtons()}}, g.uploadRows()...)
-	rows = append(rows, []row{{name: "Dialogs"}, {name: "Dialog", states: g.dialogButtons()}, {name: "Status"}}...)
+	rows = append(rows, []row{{name: "Dialogs"}, {name: "Dialog", states: g.dialogButtons()}}...)
+	rows = append(rows, g.drawerRows()...)
+	rows = append(rows, row{name: "Status"})
 	rows = append(rows, g.status()...)
 	alerts := func(gtx layout.Context) layout.Dimensions {
 		kids := []layout.FlexChild{layout.Rigid(func(gtx layout.Context) layout.Dimensions { return g.row(gtx, row{name: "Alerts"}) })}

@@ -61,11 +61,11 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 
 [The components page](https://rimeui.dev/docs/components/) has a picture and the code of each one.
 
-- **Controls:** buttons, text fields, also for a password or with suggestions, a combobox for one or several picks, boxes for a sign-in code, forms that check their fields, number fields, checkboxes, also one over a group of others, radio buttons, switches, toggles, sliders for a value or a range, steppers, pickers for a date, a range of dates, a time and a color, segmented switches, menus, popovers with anything in them, toolbars, also with a search icon that opens into a field, and tabs.
+- **Controls:** buttons, text fields, also for a password or with suggestions, a combobox for one or several picks, boxes for a sign-in code, forms that check their fields, number fields, checkboxes, also one over a group of others, radio buttons, switches, toggles, sliders for a value or a range, steppers, pickers for a date, a range of dates, a time and a color, segmented switches, menus, a menu bar for File and Edit, popovers with anything in them, toolbars, also with a search icon that opens into a field or as a navigation menu, and tabs.
 - **Panes and lists:** glass panes, title bars, side column rows, trees that open, lists to pick one or several from, list rows with an icon and a status, lists that scroll with a bar to drag, areas that scroll both ways with soft ends, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick, with columns to drag wider.
 - **Sizes:** roomy, compact, or dense, for every part at once, and the gap between the panes on its own.
 - **Charts:** bars and lines, with the values under the pointer. They can move when a filter changes them.
-- **Feedback:** alerts, notifications that can follow a task from start to end, a note beside a button, dialogs with one to three buttons or anything else in them, badges, avatars, progress bars, also for work with no known end, meters, rings, and spinners.
+- **Feedback:** alerts, notifications that can follow a task from start to end, a note beside a button, dialogs with one to three buttons or anything else in them, drawers that slide in from a side, badges, avatars, progress bars, also for work with no known end, meters, rings, and spinners.
 - **Chat:** messages, steps, and the box to write in.
 - **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.
 - **Command palette:** find a command by typing a part of its name.

@@ -94,7 +94,9 @@ type Menu struct {
 	since   time.Time          // when it opened
 	back    event.Tag          // what had the keys before
 	letters
-	hl int // the item picked with the keys, -1 for none
+	hl   int  // the item picked with the keys, -1 for none
+	bar  bool // it is in a Menubar
+	step int  // Left and Right want the menu before or after it there
 }
 
 // menuMark is the room for a row's icon or checkmark.
@@ -102,6 +104,10 @@ func menuMark() unit.Dp { return icon16 + SpaceM }
 
 // searchFrom is how many items make a menu long enough for a search box.
 const searchFrom = 12
+
+// long says whether it has a search box over items. In a Menubar the keys go to
+// the next menu instead.
+func (m *Menu) long(items []MenuItem) bool { return !m.bar && len(items) >= searchFrom }
 
 // shown is the items i < body the search lets through, with the headings
 // of the groups that keep one.
@@ -363,7 +369,7 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 		case m.Open && m.loose: // it is there already, and stays now
 			since := m.since
 			m.loose = false
-			th.opened(gtx, m, m.at, len(items))
+			th.opened(gtx, m, m.at, items)
 			m.since = since
 		case m.Open:
 			m.Open = false
@@ -373,10 +379,13 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 			m.search.SingleLine = true
 			m.search.SetText("")
 			keys := gtx.Focused(&m.button)
-			th.opened(gtx, m, m.at, len(items))
+			th.opened(gtx, m, m.at, items)
 			m.showChecked(items)
-			if keys && m.Field {
+			switch {
+			case keys && m.Field:
 				m.toChecked(items, false)
+			case keys && m.bar:
+				m.toEnd(items, false)
 			}
 		}
 	}
@@ -387,6 +396,9 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 	picked := -1
 	if m.Field && !m.Open {
 		picked = m.closedKeys(gtx, th, items)
+	}
+	if m.bar && !m.Open {
+		m.barKeys(gtx, th, items)
 	}
 	m.keepSubs(items)
 	for level := 0; level <= len(m.subs); level++ {
@@ -441,7 +453,7 @@ func (m *Menu) closedKeys(gtx layout.Context, th *Theme, items []MenuItem) int {
 		if e.Name == key.NameUpArrow || e.Name == key.NameDownArrow {
 			m.Open = true
 			m.search.SetText("")
-			th.opened(gtx, m, m.at, len(items))
+			th.opened(gtx, m, m.at, items)
 			m.showChecked(items)
 			m.toChecked(items, e.Name == key.NameUpArrow)
 			return picked
@@ -459,6 +471,15 @@ func (m *Menu) closedKeys(gtx layout.Context, th *Theme, items []MenuItem) int {
 // toChecked puts the keys on the first Checked item, or with none on the first
 // or the last.
 func (m *Menu) toChecked(items []MenuItem, last bool) {
+	m.toEnd(items, last)
+	rows := m.keyRows(items)
+	if i := slices.IndexFunc(rows, func(i int) bool { return items[i].Checked }); i >= 0 {
+		m.hl = rows[i]
+	}
+}
+
+// toEnd puts the keys on the first item or the last.
+func (m *Menu) toEnd(items []MenuItem, last bool) {
 	rows := m.keyRows(items)
 	if len(rows) == 0 {
 		return
@@ -466,9 +487,6 @@ func (m *Menu) toChecked(items []MenuItem, last bool) {
 	m.hl = rows[0]
 	if last {
 		m.hl = rows[len(rows)-1]
-	}
-	if i := slices.IndexFunc(rows, func(i int) bool { return items[i].Checked }); i >= 0 {
-		m.hl = rows[i]
 	}
 }
 
@@ -555,7 +573,7 @@ func (m *Menu) keys(gtx layout.Context, th *Theme, items []MenuItem) int {
 }
 
 func (m *Menu) keyTag(items []MenuItem) event.Tag {
-	if len(items) >= searchFrom {
+	if m.long(items) {
 		return &m.search
 	}
 	return m
@@ -595,6 +613,8 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, e key.E
 		case e.Name == key.NameEscape:
 			m.Open = false
 			th.closed(gtx, m)
+		case m.bar:
+			m.step = -1
 		}
 		return -1
 	case key.NameRightArrow:
@@ -602,6 +622,8 @@ func (m *Menu) keyPress(gtx layout.Context, th *Theme, items []MenuItem, e key.E
 			m.closeSubs(level + 1)
 			m.openSub(spot{level, *hl})
 			m.firstSub(items)
+		} else if m.bar {
+			m.step = 1
 		}
 		return -1
 	case key.NameHome:
@@ -675,7 +697,7 @@ func (m *letters) picks(gtx layout.Context, e key.Event) bool {
 // while the menu stays open.
 func (m *Menu) holdKeys(gtx layout.Context, items []MenuItem) {
 	var tag event.Tag = m
-	if len(items) >= searchFrom {
+	if m.long(items) {
 		tag = &m.search
 		m.search.SingleLine = true
 		// Read typed text here: the search box is drawn later, in the
@@ -724,7 +746,7 @@ func (m *Menu) keepHL(items []MenuItem) {
 
 // opened makes m the one open menu, at a button whose origin is where
 // the pointer at is on it, and gives it the keys.
-func (th *Theme) opened(gtx layout.Context, m *Menu, at image.Point, n int) {
+func (th *Theme) opened(gtx layout.Context, m *Menu, at image.Point, items []MenuItem) {
 	if o := th.l.open; o != nil && o != m && o.Open && !o.loose {
 		o.Open, m.back = false, o.back
 		o.closeSubs(0)
@@ -732,11 +754,7 @@ func (th *Theme) opened(gtx layout.Context, m *Menu, at image.Point, n int) {
 		m.back = th.had(gtx)
 	}
 	m.start(gtx, th, at)
-	var tag event.Tag = m
-	if n >= searchFrom {
-		tag = &m.search
-	}
-	gtx.Execute(key.FocusCmd{Tag: tag})
+	gtx.Execute(key.FocusCmd{Tag: m.keyTag(items)})
 }
 
 // start is what m has when it opens.
@@ -787,7 +805,7 @@ func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, ite
 	if over >= 0 { // it covers its button
 		least = d.Size.X + gtx.Dp(menuMark())
 	}
-	g.Constraints.Max.X = th.menuWidth(g, items, least)
+	g.Constraints.Max.X = th.menuWidth(g, items, least, m.long(items))
 	body := menuBody(items)
 	pd := Appear(g, m.since, func(gtx layout.Context) layout.Dimensions {
 		return th.popup(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -837,8 +855,8 @@ func (th *Theme) menuOver(gtx layout.Context, m *Menu, d, pd layout.Dimensions, 
 
 // menuWidth is the widest a menu may be, or for a short one what its widest
 // row takes, and least at the least.
-func (th *Theme) menuWidth(gtx layout.Context, items []MenuItem, least int) int {
-	if len(items) >= searchFrom || slices.ContainsFunc(items, func(it MenuItem) bool { return it.Seg != nil }) {
+func (th *Theme) menuWidth(gtx layout.Context, items []MenuItem, least int, long bool) int {
+	if long || slices.ContainsFunc(items, func(it MenuItem) bool { return it.Seg != nil }) {
 		return gtx.Constraints.Max.X
 	}
 	defer op.Record(gtx.Ops).Stop() // only measured
@@ -901,13 +919,13 @@ func (th *Theme) menuKids(gtx layout.Context, m *Menu, items []MenuItem, body in
 		open = m.subs[0].of
 	}
 	list := func(gtx layout.Context) layout.Dimensions { return th.menuList(gtx, m, items, vis, open) }
-	if body == len(items) && len(items) < searchFrom {
+	if body == len(items) && !m.long(items) {
 		d := list(gtx)
 		m.top = m.listTop(vis, open)
 		return d
 	}
 	var kids []layout.FlexChild
-	if len(items) >= searchFrom { // a long menu: a search box over its rows
+	if m.long(items) { // a long menu: a search box over its rows
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			d := th.menuSearch(m)(gtx)
 			over = d.Size.Y
@@ -915,7 +933,7 @@ func (th *Theme) menuKids(gtx layout.Context, m *Menu, items []MenuItem, body in
 		}))
 	}
 	kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-		if len(items) < searchFrom { // no taller than its rows
+		if !m.long(items) { // no taller than its rows
 			gtx.Constraints.Min.Y = 0
 		}
 		return list(gtx)
@@ -1037,7 +1055,7 @@ func (th *Theme) Context(gtx layout.Context, m *ContextMenu, key string, items f
 		}
 		if e := ev.(pointer.Event); e.Buttons.Contain(pointer.ButtonSecondary) {
 			m.Key, m.click, m.Open, m.ctx = key, e.Position.Round(), true, true
-			th.opened(gtx, &m.Menu, image.Pt(0, m.click.Y), len(items()))
+			th.opened(gtx, &m.Menu, image.Pt(0, m.click.Y), items())
 		}
 	}
 	rec := op.Record(gtx.Ops)

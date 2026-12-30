@@ -27,7 +27,7 @@ func main() {
 	flag.Parse()
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(900, 560))
+		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(least, 560))
 		show := run
 		if *fast {
 			show = speed
@@ -114,26 +114,29 @@ type gallery struct {
 	charts     []*rime.Chart
 	filters    [2]int // what is picked over the first two charts
 
-	parts    parts
-	pops     runFilters
-	lookup   lookup
-	boxes    boxes
-	areas    areas
-	codes    codes
-	people   people
-	bars     bars
-	work     work
-	upload   upload
-	alerts   []*rime.Alert
-	links    []*link
-	link     string // the open one
-	agent    agent
-	form     form
-	runs     runs
-	files    []*rime.Code
-	file     int
-	opacity  widget.Float
-	textSize int
+	parts      parts
+	pops       runFilters
+	lookup     lookup
+	boxes      boxes
+	areas      areas
+	navigation navigation
+	menubar    menubar
+	drawers    drawers
+	codes      codes
+	people     people
+	bars       bars
+	work       work
+	upload     upload
+	alerts     []*rime.Alert
+	links      []*link
+	link       string // the open one
+	agent      agent
+	form       form
+	runs       runs
+	files      []*rime.Code
+	file       int
+	opacity    widget.Float
+	textSize   int
 }
 
 func newGallery() *gallery {
@@ -150,6 +153,9 @@ func newGallery() *gallery {
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
 		areas:      newAreas(),
+		navigation: newNavigation(),
+		menubar:    menubar{side: true},
+		drawers:    newDrawers(),
 		codes:      newCodes(),
 		people:     newPeople(),
 		bars:       newBars(),
@@ -312,18 +318,21 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	th.Begin(gtx)
 	defer th.End(gtx)
 	th.Backdrop(gtx, false)
-	layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Max.X = gtx.Dp(216)
-				return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) })
-			}),
-			layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min = gtx.Constraints.Max
-				return pages[g.page].draw(gtx)
-			}))
+	g.drawerRoom(gtx).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Max.X = gtx.Dp(216)
+					return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions { return g.side(gtx, pages, nav, theme) })
+				}),
+				layout.Rigid(layout.Spacer{Width: th.Gap()}.Layout),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Min = gtx.Constraints.Max
+					return pages[g.page].draw(gtx)
+				}))
+		})
 	})
+	g.drawerLayer(gtx)
 	top := gtx
 	top.Constraints.Min = top.Constraints.Max
 	g.runUpload(gtx)

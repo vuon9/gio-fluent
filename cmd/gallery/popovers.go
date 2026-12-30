@@ -78,6 +78,7 @@ func (g *gallery) popovers() []row {
 			}, g.previewCard)
 		}}},
 		{name: "Tooltip", states: []layout.Widget{tip("copy", "Copy"), tip("rename", "Rename"), tip("pin", "Pin to the top"), tip("delete", "Delete")}},
+		g.navigationRow(),
 	}
 }
 

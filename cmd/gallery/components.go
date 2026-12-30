@@ -629,6 +629,7 @@ func (g *gallery) menuRows() []row {
 			})
 			return d
 		}}},
+		g.menubarRow(),
 	}
 }
 

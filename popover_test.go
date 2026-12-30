@@ -358,3 +358,63 @@ func TestPopoverPlace(t *testing.T) {
 		})
 	}
 }
+
+// In a row of them the pointer goes on from an open one to the next at once. One
+// on the card of another opens beside it.
+func TestPopoverGoesOn(t *testing.T) {
+	for _, tt := range []struct {
+		id     string
+		inside bool // the second is on the card of the first
+		click  bool // the first was clicked, and stays
+		first  bool // it is open after
+		second bool
+	}{
+		{"in a row", false, false, false, true},
+		{"on its card", true, false, true, false},
+		{"after a click", false, true, true, false},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			a, b := &Popover{Hover: true}, &Popover{Hover: true}
+			th := New(true, NewShaper(), Accent{})
+			pop := func(p *Popover, name string, card layout.Widget) layout.Widget {
+				return func(gtx layout.Context) layout.Dimensions {
+					return th.Popover(gtx, p, func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, &p.Button, Standard, "", name) }, card)
+				}
+			}
+			text := th.Text(Body, th.Fg1, "Card").Layout
+			s := &window{th: th, now: time.Unix(1000, 0)}
+			s.w = func(gtx layout.Context) layout.Dimensions {
+				second := pop(b, "Second", text)
+				if tt.inside {
+					return pop(a, "First", second)(gtx)
+				}
+				return layout.Flex{}.Layout(gtx, layout.Rigid(pop(a, "First", text)), layout.Rigid(second))
+			}
+			to := func(at image.Point) {
+				s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: layout.FPt(at)})
+				s.frame()
+				s.frame()
+			}
+			s.frame()
+			to(image.Pt(20, 15))
+			s.now = s.now.Add(popoverRest + time.Millisecond)
+			s.frame()
+			s.frame()
+			if !a.Open {
+				t.Fatal("the first did not open")
+			}
+			if tt.click {
+				s.press(f32.Pt(20, 15))
+				s.frame()
+			}
+			next := image.Pt(a.size.X+20, 15)
+			if tt.inside {
+				next = a.box.Min.Add(image.Pt(30, 30))
+			}
+			to(next)
+			if a.Open != tt.first || b.Open != tt.second {
+				t.Errorf("the first is open %v and the second %v, want %v and %v", a.Open, b.Open, tt.first, tt.second)
+			}
+		})
+	}
+}
