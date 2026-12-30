@@ -60,10 +60,11 @@ type grip struct {
 }
 
 const (
-	narrowest unit.Dp = 48 // a column can be dragged to
-	cellPad   unit.Dp = 12
-	rowHeight unit.Dp = 42
-	boxWidth  unit.Dp = 42
+	narrowest  unit.Dp = 48 // a column can be dragged to
+	cellPad    unit.Dp = 12
+	rowHeight  unit.Dp = 42
+	headHeight unit.Dp = 34
+	boxWidth   unit.Dp = 42
 )
 
 func grown(cs []widget.Clickable, n int) []widget.Clickable {
@@ -137,6 +138,11 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 	}
 	room := gtx
 	room.Constraints.Max.X -= left
+	bar := 0 // the room for it, beside the rows
+	if n*gtx.Dp(rowHeight) > gtx.Constraints.Max.Y-gtx.Dp(headHeight)-gtx.Dp(1) {
+		bar = gtx.Dp(barLane)
+	}
+	room.Constraints.Max.X -= bar
 	ws := t.widths(room, cols)
 	was := t.rows
 	t.keys(gtx, n)
@@ -144,10 +150,10 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if t.Boxes {
-				th.tableBox(gtx, &t.all, "All rows", 34, n > 0 && t.Picked >= n, t.Picked > 0 && t.Picked < n)
+				th.tableBox(gtx, &t.all, "All rows", headHeight, n > 0 && t.Picked >= n, t.Picked > 0 && t.Picked < n)
 			}
 			defer op.Offset(image.Pt(left, 0)).Push(gtx.Ops).Pop()
-			d := cells(gtx, cols, ws, 34, func(gtx layout.Context, i int) layout.Dimensions { return th.tableHead(gtx, t, cols[i], i) })
+			d := cells(gtx, cols, ws, headHeight, func(gtx layout.Context, i int) layout.Dimensions { return th.tableHead(gtx, t, cols[i], i) })
 			th.tableGrips(gtx, t, ws, d.Size.Y)
 			d.Size.X += left
 			return d
@@ -155,7 +161,10 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			t.bar.update(gtx, &t.list.List, n)
+			m := op.Record(gtx.Ops)
 			d := t.list.Layout(gtx, n, func(gtx layout.Context, row int) layout.Dimensions {
+				gtx.Constraints.Max.X -= bar
+				gtx.Constraints.Min.X = min(gtx.Constraints.Min.X, gtx.Constraints.Max.X)
 				r := was[row]
 				if r == nil {
 					r = new(tableRow)
@@ -172,7 +181,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 					size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(rowHeight))
 					switch {
 					case on:
-						Fill(gtx, size, RadiusM, th.BrandBg)
+						pickedRow(gtx, size, th.BrandBg, row > 0 && picked(row-1), row < n-1 && picked(row+1))
 					case r.click.Hovered() || r.box.Hovered():
 						Fill(gtx, size, RadiusM, th.Hover)
 					}
@@ -185,6 +194,17 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 				}
 				return d
 			})
+			call := m.Stop()
+			if bar > 0 {
+				// The rows go under the line at the top, and are cut round at the end.
+				r := gtx.Dp(RadiusM)
+				ends := shape(gtx, image.Rect(0, -2*r, gtx.Constraints.Max.X-bar, d.Size.Y), r).Push(gtx.Ops)
+				call.Add(gtx.Ops)
+				ends.Pop()
+				d.Size.X = gtx.Constraints.Max.X
+			} else {
+				call.Add(gtx.Ops)
+			}
 			t.bar.layout(gtx, th, &t.list.List, n, d.Size)
 			t.high = d.Size.Y
 			return d

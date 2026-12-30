@@ -556,3 +556,16 @@ func combobox(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:listbox
+var visit = rime.Listbox{Title: "Cities", Several: true, Picked: []string{"Hanoi", "Osaka"}} // with Ticks, a click adds one
+
+func listbox(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	d, changed := th.Listbox(gtx, &visit, towns)
+	if changed {
+		fmt.Println("off to", visit.Picked)
+	}
+	return d
+}
+
+//doc:end

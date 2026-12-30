@@ -732,7 +732,7 @@ func (g *gallery) listRows() []row {
 				th.Item(rime.Item{Icon: "folder", Name: "Folder", Ends: []layout.Widget{th.Status(rime.Quiet, folder)}, Click: g.btn(key + "folder")}))
 		}
 	}
-	return []row{
+	return append([]row{
 		{name: "ListItem", states: []layout.Widget{wide(340, g.listItems)}},
 		{name: "Tree", states: []layout.Widget{wide(340, func(gtx layout.Context) layout.Dimensions {
 			d, _ := th.Tree(gtx, &g.parts.tree)
@@ -743,7 +743,7 @@ func (g *gallery) listRows() []row {
 		{name: "Confirm", states: []layout.Widget{wide(480, func(gtx layout.Context) layout.Dimensions {
 			return th.Confirm(gtx, "Remove this session?", "Remove", g.btn("yes"), g.btn("no"))
 		})}},
-	}
+	}, g.listboxes()...)
 }
 
 func (g *gallery) tabRow(gtx layout.Context) layout.Dimensions {
