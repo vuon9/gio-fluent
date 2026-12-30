@@ -16,6 +16,7 @@ type runFilters struct {
 	sides     [4]rime.Popover
 	arrows    [4]rime.Popover
 	through   rime.Popover
+	answer    rime.Selectable
 	state     int
 	since     rime.DatePicker
 	mine      bool
@@ -53,7 +54,7 @@ func (g *gallery) popovers() []row {
 	help := func(gtx layout.Context) layout.Dimensions {
 		return th.Popover(gtx, &f.help, func(gtx layout.Context) layout.Dimensions {
 			return th.Button(gtx, &f.help.Button, rime.Subtle, "info", "What is a run?")
-		}, th.Text(rime.Body, th.Fg2, "One time that an agent works on a task, from your message to its answer.").Layout)
+		}, g.reads(&f.answer, th.Text(rime.Body, th.Fg2, "One time that an agent works on a task, from your message to its answer.")))
 	}
 	four := func(ps *[4]rime.Popover, text string) []layout.Widget {
 		ws := make([]layout.Widget, len(ps))

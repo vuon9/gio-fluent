@@ -24,6 +24,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
 | `List.Even`: a far scroll goes there without a layout of every child it passes | `layout/list.go`, `skip` | Has a test, `TestListEven` |
 | `Clickable.SkipTab`: Tab goes past one of a group, where the arrow keys go from one to the next | `widget/button.go` | Has a test, `TestClickableSkipTab` |
+| `Selectable.SkipTab`: Tab goes past a text that can be selected, which a press still gives the focus | `widget/selectable.go` | Has a test, `TestSelectableSkipTab` |
 | `Clickable.History` has presses with Enter and Space too, so that a tooltip goes when its button is pressed | `widget/button.go` | Has a test, `TestClickableHistory` |
 | `Source.Focus`: which tag has the keys, to give them back later | `io/input/router.go` | Has a test, `TestSourceFocus` |
 | `Source.FocusBounds`: where that tag is in the window, to put a popup beside it | `io/input/router.go` | Has a test, `TestSourceFocusBounds` |

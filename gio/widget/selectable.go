@@ -70,14 +70,17 @@ type Selectable struct {
 	// PaintSelectionWhenUnfocused controls whether the selection is highlighted
 	// even when the selectable does not have focus.
 	PaintSelectionWhenUnfocused bool
-	initialized                 bool
-	source                      stringSource
+	// SkipTab makes Tab go past it. It still gets the focus from a press.
+	SkipTab     bool
+	initialized bool
+	source      stringSource
 	// scratch is a buffer reused to efficiently read text out of the
 	// textView.
 	scratch   []byte
 	lastValue string
 	text      textView
 	focused   bool
+	pressed   bool
 	dragging  bool
 	dragger   gesture.Drag
 
@@ -231,6 +234,7 @@ func (e *Selectable) processPointer(gtx layout.Context) {
 					Y: int(math.Round(float64(evt.Position.Y))),
 				})
 				gtx.Execute(key.FocusCmd{Tag: e})
+				e.pressed = true
 				if evt.Modifiers == key.ModShift {
 					start, end := e.text.Selection()
 					// If they clicked closer to the end, then change the end to
@@ -297,9 +301,13 @@ func (e *Selectable) clickDragEvents(gtx layout.Context) []event.Event {
 }
 
 func (e *Selectable) processKey(gtx layout.Context) {
+	// With SkipTab it is not told when the focus goes, as it asks only while it has it.
+	tab := !e.SkipTab || e.pressed || gtx.Focused(e)
+	if e.pressed = false; e.SkipTab {
+		e.focused = gtx.Focused(e)
+	}
 	for {
-		ke, ok := gtx.Event(
-			key.FocusFilter{Target: e},
+		filters := []event.Filter{
 			key.Filter{Focus: e, Name: key.NameLeftArrow, Optional: key.ModShortcutAlt | key.ModShift},
 			key.Filter{Focus: e, Name: key.NameRightArrow, Optional: key.ModShortcutAlt | key.ModShift},
 			key.Filter{Focus: e, Name: key.NameUpArrow, Optional: key.ModShortcutAlt | key.ModShift},
@@ -313,7 +321,11 @@ func (e *Selectable) processKey(gtx layout.Context) {
 			key.Filter{Focus: e, Name: "C", Required: key.ModShortcut},
 			key.Filter{Focus: e, Name: "X", Required: key.ModShortcut},
 			key.Filter{Focus: e, Name: "A", Required: key.ModShortcut},
-		)
+		}
+		if tab {
+			filters = append(filters, key.FocusFilter{Target: e})
+		}
+		ke, ok := gtx.Event(filters...)
 		if !ok {
 			break
 		}

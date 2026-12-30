@@ -48,6 +48,7 @@ type Alert struct {
 	Close       bool   // it has an X
 	Gone        bool   // closed: it takes no room
 	act, x      widget.Clickable
+	wording     wording
 }
 
 // Alert lays out a as wide as it can be. It is true in the frame its action
@@ -63,7 +64,7 @@ func (th *Theme) Alert(gtx layout.Context, a *Alert) (layout.Dimensions, bool) {
 	icon, fg, bg := th.tone(a.Tone)
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	d := Panel(gtx, bg, transparent, RadiusL, layout.Inset{Top: SpaceM, Bottom: SpaceM, Left: SpaceL, Right: SpaceM}, func(gtx layout.Context) layout.Dimensions {
-		return th.news(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon20, fg) }, a.Title, a.Text, a.Action, &a.act, func(gtx layout.Context) layout.Dimensions {
+		return th.news(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon20, fg) }, a.Title, a.Text, &a.wording, a.Action, &a.act, func(gtx layout.Context) layout.Dimensions {
 			if !a.Close {
 				return layout.Dimensions{}
 			}
@@ -74,8 +75,13 @@ func (th *Theme) Alert(gtx layout.Context, a *Alert) (layout.Dimensions, bool) {
 }
 
 // news is what an Alert and a Toast have: an icon, a title over a text, with
-// an action under them, and an X at the right.
-func (th *Theme) news(gtx layout.Context, lead layout.Widget, title, text, action string, act *widget.Clickable, x layout.Widget) layout.Dimensions {
+// an action under them, and an X at the right. The texts can be selected with sel, and
+// not when it is nil.
+func (th *Theme) news(gtx layout.Context, lead layout.Widget, title, text string, sel *wording, action string, act *widget.Clickable, x layout.Widget) layout.Dimensions {
+	var selTitle, selText *Selectable
+	if sel != nil {
+		selTitle, selText = &sel.title, &sel.text
+	}
 	return layout.Flex{}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: SpaceXS, Right: SpaceMNudge}.Layout(gtx, lead)
@@ -84,14 +90,14 @@ func (th *Theme) news(gtx layout.Context, lead layout.Widget, title, text, actio
 			return layout.Inset{Top: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				var kids []layout.FlexChild
 				if title != "" {
-					kids = append(kids, layout.Rigid(th.Strong(Body, th.Fg1, title).Layout))
+					kids = append(kids, layout.Rigid(th.read(selTitle, th.Strong(Body, th.Fg1, title))))
 				}
 				if text != "" {
 					c := th.Fg2
 					if title == "" {
 						c = th.Fg1
 					}
-					kids = append(kids, layout.Rigid(th.Text(Body, c, text).Layout))
+					kids = append(kids, layout.Rigid(th.read(selText, th.Text(Body, c, text))))
 				}
 				if action != "" {
 					kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceMNudge}.Layout),

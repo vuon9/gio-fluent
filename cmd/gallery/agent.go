@@ -8,6 +8,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/vuon9/rime"
 	"github.com/vuon9/rime/internal/gocode"
@@ -33,6 +34,7 @@ type turn struct {
 	icon       string
 	open       bool
 	c          widget.Clickable
+	read       rime.Selectable // its text, or what a step has more of
 	code       *rime.Code
 }
 
@@ -302,7 +304,7 @@ func (g *gallery) turn(gtx layout.Context, s *session, t *turn, busy bool) layou
 	th := g.th
 	switch t.kind {
 	case you:
-		return th.Message(gtx, th.Text(rime.Body, th.Fg1, t.text).Layout)
+		return th.Message(gtx, g.reads(&t.read, th.Text(rime.Body, th.Fg1, t.text)))
 	case step:
 		if t.c.Clicked(gtx) {
 			t.open = !t.open
@@ -313,7 +315,7 @@ func (g *gallery) turn(gtx layout.Context, s *session, t *turn, busy bool) layou
 				if !t.open {
 					return layout.Dimensions{}
 				}
-				return layout.Inset{Left: 33, Top: rime.SpaceXXS, Bottom: rime.SpaceXS}.Layout(gtx, th.Text(rime.Body, th.Fg3, t.more).Layout)
+				return layout.Inset{Left: 33, Top: rime.SpaceXXS, Bottom: rime.SpaceXS}.Layout(gtx, g.reads(&t.read, th.Text(rime.Body, th.Fg3, t.more)))
 			}))
 	case code:
 		if t.c.Clicked(gtx) {
@@ -327,7 +329,12 @@ func (g *gallery) turn(gtx layout.Context, s *session, t *turn, busy bool) layou
 	}
 	l := th.Text(rime.Body+1, th.Fg1, t.text)
 	l.LineHeightScale = 1.35
-	return layout.Inset{Left: rime.SpaceS, Right: rime.SpaceS}.Layout(gtx, l.Layout)
+	return layout.Inset{Left: rime.SpaceS, Right: rime.SpaceS}.Layout(gtx, g.reads(&t.read, l))
+}
+
+// reads is a text that can be selected with the mouse.
+func (g *gallery) reads(s *rime.Selectable, l material.LabelStyle) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions { return g.th.Selectable(gtx, s, l) }
 }
 
 // question is what the agent waits for a yes to.
@@ -346,7 +353,7 @@ func (g *gallery) question(gtx layout.Context, s *session, t *turn) layout.Dimen
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				l := th.Text(13, th.Fg1, t.text)
 				l.Font = th.Mono
-				return layout.Inset{Top: rime.SpaceMNudge, Bottom: rime.SpaceL}.Layout(gtx, l.Layout)
+				return layout.Inset{Top: rime.SpaceMNudge, Bottom: rime.SpaceL}.Layout(gtx, g.reads(&t.read, l))
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{}.Layout(gtx,

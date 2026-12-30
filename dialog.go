@@ -33,6 +33,7 @@ type Dialog struct {
 	Open        bool
 
 	yes, other, no, scrim widget.Clickable
+	wording               wording
 	shown                 bool // it has the keys
 	fence                 fence
 	back                  event.Tag // what had the keys before
@@ -121,7 +122,7 @@ func (d *Dialog) answer(gtx layout.Context, esc bool) Answer {
 	case d.no.Clicked(gtx), beside:
 		a = Cancelled
 	}
-	filters := []event.Filter{key.FocusFilter{Target: d}, key.Filter{Focus: d, Name: key.NameReturn}}
+	filters := append(d.wording.enters(), key.FocusFilter{Target: d}, key.Filter{Focus: d, Name: key.NameReturn})
 	if esc {
 		filters = append(filters, key.Filter{Name: key.NameEscape})
 	}
@@ -206,9 +207,9 @@ func (th *Theme) dialogHead(gtx layout.Context, d *Dialog) layout.Dimensions {
 		in.Right = SmallHeight // for the X
 	}
 	return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		kids := []layout.FlexChild{layout.Rigid(th.Strong(Subtitle, th.Fg1, d.Title).Layout)}
+		kids := []layout.FlexChild{layout.Rigid(th.read(&d.wording.title, th.Strong(Subtitle, th.Fg1, d.Title)))}
 		if d.Text != "" {
-			kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceSNudge}.Layout), layout.Rigid(th.Text(Body, th.Fg2, d.Text).Layout))
+			kids = append(kids, layout.Rigid(layout.Spacer{Height: SpaceSNudge}.Layout), layout.Rigid(th.read(&d.wording.text, th.Text(Body, th.Fg2, d.Text))))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})

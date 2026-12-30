@@ -58,6 +58,7 @@ type parts struct {
 	label                      rime.ColorPicker
 	tree                       rime.Tree
 	remembers                  rime.CheckGroup
+	surface, passage           rime.Selectable
 }
 
 // swatches are the colors to pick with a click.
@@ -335,6 +336,7 @@ func (g *gallery) text() []row {
 			th.Text(rime.Caption, th.Fg1, "Caption").Layout, th.Text(rime.Body, th.Fg1, "Body").Layout,
 			th.Text(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Text(rime.Title, th.Fg1, "Title").Layout,
 		}},
+		{name: "Selectable", states: []layout.Widget{wide(420, g.reads(&g.parts.passage, th.Text(rime.Body, th.Fg1, "Drag over this text to select a part of it. Two clicks select a word, and three a line. Cmd-C or Ctrl-C copies it.")))}},
 		{name: "Strong", states: []layout.Widget{
 			th.Strong(rime.Caption, th.Fg1, "Caption").Layout, th.Strong(rime.Body, th.Fg1, "Body").Layout,
 			th.Strong(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Strong(rime.Title, th.Fg1, "Title").Layout,
@@ -783,7 +785,7 @@ func (g *gallery) cards() []row {
 	th := g.th
 	return []row{
 		{name: "Card", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
-			return th.Card(gtx, th.Text(rime.Body, th.Fg1, "A raised surface").Layout)
+			return th.Card(gtx, g.reads(&g.parts.surface, th.Text(rime.Body, th.Fg1, "A raised surface")))
 		}}},
 		{name: "Float", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			return th.Float(gtx, rime.Clear, layout.UniformInset(rime.SpaceM), th.Text(rime.Body, th.Fg1, "Frosted glass").Layout)
