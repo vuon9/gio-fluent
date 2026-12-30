@@ -11,7 +11,7 @@ import (
 )
 
 // Item is one thing in a list: a row of a Group (th.Item), or a row of a
-// list to pick from (th.ListItem).
+// list to pick from (th.ListItem). In a disabled gtx it is dim.
 type Item struct {
 	Icon string        // before its name
 	Lead layout.Widget // in place of Icon: a Spinner, or nothing drawn, to line up with the row above
@@ -62,12 +62,13 @@ func (th *Theme) ListItem(gtx layout.Context, it Item, picked bool) layout.Dimen
 // itemPress is what takes the press on an item, under all that is on it, so
 // the controls there take their own.
 func (th *Theme) itemPress(gtx layout.Context, it Item, size image.Point, gap, r unit.Dp, picked bool) {
+	defer th.dim(gtx)()
 	in := gtx.Dp(gap)
 	size = size.Sub(image.Pt(2*in, 2*in))
 	defer op.Offset(image.Pt(in, in)).Push(gtx.Ops).Pop()
 	if picked {
 		Fill(gtx, size, r, th.Picked)
-	} else if it.Click != nil && it.Click.Hovered() {
+	} else if it.Click != nil && it.Click.Hovered() && gtx.Enabled() {
 		Fill(gtx, size, r, th.Hover)
 	}
 	if it.Click == nil {
@@ -86,13 +87,14 @@ const leadWidth unit.Dp = 18
 
 // itemFace is what an item shows. In a list each text is one line. In a Group
 // they wrap, and the controls go under them where the text would get too
-// narrow beside them.
+// narrow beside them. Each part is dim by itself, as the controls are.
 func (th *Theme) itemFace(gtx layout.Context, it Item, list bool) layout.Dimensions {
 	full := gtx.Constraints.Max.X
 	gtx.Constraints.Min = image.Point{}
 	var lead, arrow, gap layout.Widget
 	if it.Lead != nil || it.Icon != "" {
 		lead = func(gtx layout.Context) layout.Dimensions {
+			defer th.dim(gtx)()
 			gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(leadWidth), gtx.Dp(leadWidth)))
 			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				if it.Lead != nil {
@@ -109,6 +111,7 @@ func (th *Theme) itemFace(gtx layout.Context, it Item, list bool) layout.Dimensi
 			icon = "chevron_down"
 		}
 		arrow = func(gtx layout.Context) layout.Dimensions {
+			defer th.dim(gtx)()
 			return layout.Inset{Left: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, th.Fg3) })
 		}
 	}
@@ -164,6 +167,7 @@ func line(gtx layout.Context, width int, ws ...layout.Widget) layout.Dimensions 
 }
 
 func (th *Theme) itemText(gtx layout.Context, it Item, list bool) layout.Dimensions {
+	defer th.dim(gtx)()
 	name, about := th.Text(Body, th.Fg1, it.Name), th.Text(Caption, th.Fg3, it.About)
 	if it.Err != "" {
 		about = th.Text(Caption, th.Danger, it.Err)
@@ -209,6 +213,7 @@ func ends(ws []layout.Widget) layout.Widget {
 // Status is how something is, in a word after a dot in the color of t.
 func (th *Theme) Status(t Tone, label string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
+		defer th.dim(gtx)()
 		_, fg, _ := th.tone(t)
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -227,6 +232,7 @@ func (th *Theme) Heading(gtx layout.Context, title, about string, acts ...layout
 	return layout.Inset{Left: 4, Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+				defer th.dim(gtx)()
 				kids := []layout.FlexChild{layout.Rigid(th.Strong(Body, th.Fg1, title).Layout)}
 				if about != "" {
 					kids = append(kids, layout.Rigid(th.Text(Caption, th.Fg3, about).Layout))

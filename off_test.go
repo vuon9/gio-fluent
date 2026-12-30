@@ -70,6 +70,16 @@ func TestDisabledLooks(t *testing.T) {
 			{"card button", func(gtx layout.Context) layout.Dimensions {
 				return th.CardButton(gtx, c, "x", true, th.Text(Body, th.Fg1, "Card").Layout)
 			}},
+			{"tabs", func(gtx layout.Context) layout.Dimensions {
+				return th.TabRow(gtx, new(Tabs), []Tab{{Label: "a.go"}, {Label: "b.go"}}, 0)
+			}},
+			{"section", func(gtx layout.Context) layout.Dimensions { return th.Section(gtx, c, "Details", false) }},
+			{"item", th.Item(Item{Icon: "calendar_ltr", Name: "Calendar", About: "Signed in"})},
+			{"list item", func(gtx layout.Context) layout.Dimensions {
+				return th.ListItem(gtx, Item{Icon: "branch_fork", Name: "main", Click: c}, false)
+			}},
+			{"status", th.Status(Success, "Connected")},
+			{"group title", func(gtx layout.Context) layout.Dimensions { return th.Group(gtx, "Window") }},
 		} {
 			shot := func(off bool) []byte {
 				r, ops := new(input.Router), new(op.Ops)
@@ -230,5 +240,80 @@ func TestDisabledTip(t *testing.T) {
 	s.frame()
 	if title() {
 		t.Error("the title is still there")
+	}
+}
+
+// A tab that is off cannot be picked or closed, and Tab goes past it.
+func TestTabOff(t *testing.T) {
+	th, ts, picked, closed := New(true, NewShaper(), Accent{}), new(Tabs), 0, -1
+	tabs := []Tab{{Label: "a.go"}, {Label: "b.go", Close: true, Off: true}, {Label: "c.go", Close: true}}
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		if i := ts.Clicked(gtx, len(tabs)); i >= 0 {
+			picked = i
+		}
+		if i := ts.Closed(gtx, len(tabs)); i >= 0 {
+			closed = i
+		}
+		return th.TabRow(gtx, ts, tabs, picked)
+	}}
+	s.frame()
+	s.frame()
+	s.clickText(t, "b.go")
+	if picked != 0 {
+		t.Error("it was picked with a click")
+	}
+	x := ts.xs[3] - 12 // the X at the end of the second tab
+	s.press(f32.Pt(float32(x), 14))
+	if closed != -1 {
+		t.Error("it was closed")
+	}
+	for range 6 {
+		s.keys(key.NameTab)
+		if s.r.Source().Focused(&ts.tabs[1]) || s.r.Source().Focused(&ts.closes[1]) {
+			t.Fatal("Tab went to it")
+		}
+	}
+	s.clickText(t, "c.go")
+	if picked != 2 {
+		t.Error("another tab was not picked")
+	}
+	s.press(f32.Pt(float32(ts.xs[5]-12), 14))
+	if closed != 2 {
+		t.Error("another tab was not closed")
+	}
+}
+
+// A control in a disabled row is as dim as one on its own, not dim twice.
+func TestDimOnce(t *testing.T) {
+	size := image.Pt(300, 60)
+	w, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Skip("nothing to draw with: ", err)
+	}
+	defer w.Release()
+	th, c := New(true, NewShaper(), NewAccent(rgb(0x3a63d8), true)), new(widget.Clickable)
+	shot := func(row bool) image.Image {
+		r, ops := new(input.Router), new(op.Ops)
+		gtx := layout.Context{Ops: ops, Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: size}}
+		if row {
+			gtx = gtx.Disabled()
+		}
+		th.Setting("Wi-Fi", "", func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx.Disabled(), c, true) })(gtx)
+		img := image.NewRGBA(image.Rectangle{Max: size})
+		if err := w.Frame(ops); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		return img.SubImage(image.Rect(200, 0, 300, 60)) // the switch
+	}
+	alone, inRow := shot(false), shot(true)
+	for y := range 60 {
+		for x := 200; x < 300; x++ {
+			if alone.At(x, y) != inRow.At(x, y) {
+				t.Fatalf("at %d, %d: %v in a disabled row, %v alone", x, y, inRow.At(x, y), alone.At(x, y))
+			}
+		}
 	}
 }

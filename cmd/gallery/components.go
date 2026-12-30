@@ -46,7 +46,7 @@ var swatches = []color.NRGBA{
 }
 
 func newParts() parts {
-	p := parts{names: []string{"Files", "Changes", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
+	p := parts{names: []string{"Files", "Changes", "Preview", "server.go"}, slider: widget.Float{Value: .4}, steps: 3,
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:  rime.Field{Hint: "A few lines", Lines: 2},
 		mono:  rime.Field{Lines: 3, Mono: true},
@@ -392,6 +392,9 @@ func (g *gallery) listItems(gtx layout.Context) layout.Dimensions {
 		kids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ListItem(gtx, it, i == p) })
 	}
 	g.picked["branch"] = p
+	kids = append(kids, layout.Rigid(off(func(gtx layout.Context) layout.Dimensions {
+		return th.ListItem(gtx, rime.Item{Icon: "branch_fork", Name: "release", About: "Locked", Click: g.btn("branch release")}, false)
+	})))
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 }
 
@@ -438,6 +441,14 @@ func (g *gallery) panes() []row {
 					return layout.Inset{Left: 26}.Layout(gtx, th.Text(rime.Body, th.Fg2, "What the section holds").Layout)
 				}))
 		})}},
+		{name: "Section, disabled", states: []layout.Widget{wide(300, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Section(gtx, g.btn("no section"), "Details", true)
+		}))}},
+		{name: "Group, disabled", states: []layout.Widget{wide(400, off(func(gtx layout.Context) layout.Dimensions {
+			return th.Group(gtx, "Backups",
+				th.Setting("Back up each night", "Pick a folder first", g.flip("no backup")),
+				th.Item(rime.Item{Icon: "folder", Name: "Folder", Ends: []layout.Widget{th.Status(rime.Quiet, "None")}, Click: g.btn("no folder")}))
+		}))}},
 		{name: "Confirm", states: []layout.Widget{wide(480, func(gtx layout.Context) layout.Dimensions {
 			return th.Confirm(gtx, "Remove this session?", "Remove", g.btn("yes"), g.btn("no"))
 		})}},
@@ -463,7 +474,7 @@ func (g *gallery) tabRow(gtx layout.Context) layout.Dimensions {
 	}
 	tabs := make([]rime.Tab, len(g.parts.names))
 	for i, n := range g.parts.names {
-		tabs[i] = rime.Tab{Label: n, Close: n == "server.go", Dot: n == "Changes"}
+		tabs[i] = rime.Tab{Label: n, Close: n == "server.go", Dot: n == "Changes", Off: n == "Preview"}
 	}
 	return g.th.TabRow(gtx, &g.parts.tabs, tabs, g.picked["tab"])
 }

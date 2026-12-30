@@ -12,7 +12,8 @@ import (
 
 // Group is a list of settings or facts on one surface, under its title:
 // rows, such as those of Setting and Item, with a line between two. For words
-// or actions beside the title, lay out a Heading over it instead.
+// or actions beside the title, lay out a Heading over it instead. In a disabled
+// gtx its title, its rows and their controls are dim.
 func (th *Theme) Group(gtx layout.Context, title string, rows ...layout.Widget) layout.Dimensions {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	kids := make([]layout.FlexChild, 0, 2*len(rows))
