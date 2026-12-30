@@ -131,6 +131,7 @@ func (g *gallery) status() []row {
 		{name: "Badge", states: []layout.Widget{badge("New", th.BrandBg, th.BrandFg), badge("Waiting", th.WarnBg, th.Warning), badge("Failed", th.DangerBg, th.Danger)}},
 		{name: "Status", states: []layout.Widget{th.Status(rime.Success, "Connected"), th.Status(rime.Info, "Updating"), th.Status(rime.Warning, "Almost full"), th.Status(rime.Error, "Signed out"), th.Status(rime.Quiet, "Off")}},
 	}
+	rows = append(rows, g.avatarRows()...)
 	rows = append(rows, g.progressRows()...)
 	return append(rows, []row{
 		{name: "Meter", states: []layout.Widget{meter(.4), meter(.9), meterIn}},
