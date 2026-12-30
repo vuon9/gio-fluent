@@ -36,6 +36,7 @@ type Tab struct {
 	Dot    bool   // changed since it was last picked
 	Bad    int    // errors in it, a red count after the label
 	Card   bool   // Title shows as a hover card, its first line bold
+	Off    bool   // it cannot be picked or closed now: dim, and the keys go past it
 }
 
 // Tabs keeps the clicks of a row of tabs and its scroll: tabs that do not
@@ -44,6 +45,7 @@ type Tabs struct {
 	// Wrap, when set, lays out tab i through it, for a right-click menu.
 	Wrap         func(gtx layout.Context, i int, w layout.Widget) layout.Dimensions
 	tabs, closes []widget.Clickable
+	off          []bool // those that were Off last frame
 	list         layout.List
 	picked       int
 	reveal       bool        // the picked tab is not all in view yet
@@ -169,11 +171,19 @@ func (ts *Tabs) Clicked(gtx layout.Context, n int) int {
 func (ts *Tabs) Click(gtx layout.Context, n int) (int, bool) {
 	ts.grow(n)
 	for i := range n {
-		if c, ok := ts.tabs[i].Update(gtx); ok {
+		if c, ok := ts.tabs[i].Update(ts.source(gtx, i)); ok {
 			return i, c.NumClicks > 1
 		}
 	}
 	return -1, false
+}
+
+// source is gtx for the events of tab i, which gets none while it is Off.
+func (ts *Tabs) source(gtx layout.Context, i int) layout.Context {
+	if i < len(ts.off) && ts.off[i] {
+		return gtx.Disabled()
+	}
+	return gtx
 }
 
 // Overflow says whether some tabs did not fit last frame.
@@ -186,7 +196,7 @@ func (ts *Tabs) Overflow() bool {
 func (ts *Tabs) Closed(gtx layout.Context, n int) int {
 	ts.grow(n)
 	for i := range n {
-		if ts.closes[i].Clicked(gtx) {
+		if ts.closes[i].Clicked(ts.source(gtx, i)) {
 			return i
 		}
 	}
@@ -210,6 +220,10 @@ func (ts *Tabs) grow(n int) {
 // ts.Closed.
 func (th *Theme) TabRow(gtx layout.Context, ts *Tabs, tabs []Tab, picked int) layout.Dimensions {
 	ts.grow(len(tabs))
+	ts.off = ts.off[:0]
+	for _, t := range tabs {
+		ts.off = append(ts.off, t.Off)
+	}
 	th.tabRevealNew(ts, picked)
 	ts.list.Alignment = layout.Middle
 	gtx.Constraints.Min = image.Point{}
@@ -325,6 +339,10 @@ const (
 )
 
 func (th *Theme) tab(gtx layout.Context, c, x *widget.Clickable, t Tab, picked bool) layout.Dimensions {
+	if t.Off {
+		gtx = gtx.Disabled()
+	}
+	defer th.dim(gtx)()
 	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(tabWidest))
 	d := th.press(gtx, c, semantic.Button, "", RadiusC, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(picked).Add(gtx.Ops)
@@ -433,13 +451,14 @@ func (th *Theme) Chips(gtx layout.Context, bs []*widget.Clickable, labels []stri
 
 // Section is a fold row inside a panel: a chevron and the section's
 // title, then acts at its right end. A click on it folds or unfolds; the
-// caller keeps folded.
+// caller keeps folded. In a disabled gtx it is dim.
 func (th *Theme) Section(gtx layout.Context, c *widget.Clickable, title string, folded bool, acts ...layout.FlexChild) layout.Dimensions {
 	icon := "chevron_down"
 	if folded {
 		icon = "chevron_right"
 	}
 	kids := append([]layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+		defer th.dim(gtx)() // not acts, which are dim by themselves
 		return th.press(gtx, c, semantic.Button, "", RadiusM, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Inset{Top: 8, Bottom: 8, Left: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
