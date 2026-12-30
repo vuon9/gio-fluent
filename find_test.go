@@ -5,11 +5,17 @@ import (
 	"image"
 	"slices"
 	"testing"
+	"time"
 
 	"gioui.org/f32"
+	"gioui.org/gpu/headless"
+	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/op"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -273,5 +279,39 @@ func TestFindToasts(t *testing.T) {
 	f.Open = false
 	if at := top(); at != was {
 		t.Errorf("the notification is at %d after all, and was at %d", at, was)
+	}
+}
+
+// The shadow of the bar goes on past its box, and is not cut at the corners.
+func TestFindShadow(t *testing.T) {
+	size := image.Pt(500, 160)
+	w, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer w.Release()
+	th, f, r := New(false, NewShaper(), Accent{}), &Find{Open: true}, new(input.Router)
+	img := image.NewRGBA(image.Rectangle{Max: size})
+	for i := range 4 {
+		ops := new(op.Ops)
+		gtx := layout.Context{Ops: ops, Now: time.Unix(int64(1000+i), 0), Source: r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(size)}
+		th.Begin(gtx)
+		paint.Fill(ops, white)
+		th.Find(gtx, f)
+		th.End(gtx)
+		r.Frame(ops)
+		if err := w.Frame(ops); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Screenshot(img); err != nil {
+		t.Fatal(err)
+	}
+	box := r.Source().Bounds(f)
+	for _, at := range []image.Point{{box.Min.X, box.Max.Y - 1}, {box.Max.X - 1, box.Max.Y - 1}} {
+		in, out := img.RGBAAt(at.X, at.Y), img.RGBAAt(at.X, at.Y+1)
+		if d := int(out.R) - int(in.R); d > 4 || d < -4 {
+			t.Errorf("at the corner %v the shadow goes from %d to %d in one step", at, in.R, out.R)
+		}
 	}
 }
