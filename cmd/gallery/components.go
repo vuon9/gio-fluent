@@ -39,6 +39,8 @@ type parts struct {
 	field, bad  rime.Field
 	off         rime.Field
 	many, mono  rime.Field
+	secret      rime.Field
+	shown       rime.Field
 	grow, small rime.Field
 	steps       int
 	radio       int
@@ -70,8 +72,9 @@ func newParts() parts {
 		least: rime.RangeSlider{Values: []float64{40, 120}, Max: 200, Step: 5, Fixed: []bool{true}},
 		marks: rime.RangeSlider{Values: []float64{20, 50, 80}, Gap: 5}, level: rime.StepSlider{Value: 35, Upright: true}, band: rime.RangeSlider{Values: []float64{30, 70}, Upright: true},
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
-		many:  rime.Field{Hint: "A few lines", Lines: 2},
-		mono:  rime.Field{Lines: 3, Mono: true},
+		many:   rime.Field{Hint: "A few lines", Lines: 2},
+		mono:   rime.Field{Lines: 3, Mono: true},
+		secret: rime.Field{Password: true}, shown: rime.Field{Password: true, Shown: true},
 		grow:  rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
 		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
 		clock: rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
@@ -94,6 +97,8 @@ func newParts() parts {
 		{ID: "README.md", Name: "README.md", Icon: "document_text"}}}
 	p.off = rime.Field{Label: "Address", Help: "It comes from your team's settings."}
 	p.off.Editor.SetText("https://example.com")
+	p.secret.Editor.SetText("open sesame")
+	p.shown.Editor.SetText("open sesame")
 	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
 	return p
 }
@@ -201,6 +206,7 @@ func (g *gallery) fields() []row {
 		{name: "More lines", under: true, states: []layout.Widget{field(&p.many)}},
 		{name: "Grows as you type", under: true, states: []layout.Widget{field(&p.grow)}},
 		{name: "For code", under: true, states: []layout.Widget{field(&p.mono)}},
+		{name: "For a password", under: true, states: []layout.Widget{wide(200, field(&p.secret)), wide(200, field(&p.shown))}},
 		{name: "Disabled", under: true, states: []layout.Widget{off(field(&p.off))}},
 		{name: "NumberField", states: []layout.Widget{number(&p.number)}},
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},

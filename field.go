@@ -30,9 +30,12 @@ type Field struct {
 	Small            bool   // SmallHeight high, for slim bars and rows; only without Lines
 	Mono             bool   // what is typed is in the theme's font for code: JSON, a key, a path
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
+	Password         bool   // dots in place of the text, which can not be copied, and an eye button to show it
+	Shown            bool   // the text of a Password is shown. Make it false again when the form is sent
 
+	eye  widget.Clickable
 	drag *gesture.Drag                                        // takes a drag of the label
-	end  func(gtx layout.Context, box image.Point, r unit.Dp) // draws two small arrows over the box
+	end  func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
 }
 
 // Text is what is typed in it.
@@ -44,6 +47,16 @@ func (f *Field) Text() string { return f.Editor.Text() }
 func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	defer th.dim(gtx)()
 	f.Editor.SingleLine, f.Editor.Submit = f.Lines == 0, f.Submit
+	if f.Password {
+		if f.eye.Clicked(gtx) {
+			f.Shown = !f.Shown
+		}
+		f.Editor.InputHint, f.Editor.Mask = key.HintPassword, '•'
+		if f.Shown {
+			f.Editor.Mask = 0
+		}
+		f.end = func(gtx layout.Context, box image.Point, r unit.Dp) { th.fieldEye(gtx, f, box, r) }
+	}
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	var kids []layout.FlexChild
 	var over, box layout.Dimensions
@@ -90,6 +103,26 @@ func (th *Theme) fieldLabel(gtx layout.Context, f *Field) layout.Dimensions {
 	}
 	d.Size = gtx.Constraints.Constrain(image.Pt(max(d.Size.X, size.X), d.Size.Y))
 	return d
+}
+
+// fieldEye is the button that shows a password, over the end of its box.
+func (th *Theme) fieldEye(gtx layout.Context, f *Field, box image.Point, r unit.Dp) {
+	defer th.tight()()
+	gap := gtx.Dp(stepGap)
+	side := box.Y - 2*gap
+	round := max(min(r, gtx.Metric.PxToDp(box.Y/2))-stepGap, 0)
+	defer op.Offset(image.Pt(box.X-gap-side, gap)).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(image.Pt(side, side))
+	th.press(gtx, &f.eye, semantic.Button, "Show password", round, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(f.Shown).Add(gtx.Ops)
+		bg, fg := th.buttonPaint(gtx, &f.eye, Subtle)
+		Fill(gtx, gtx.Constraints.Max, round, bg)
+		icon := "eye"
+		if f.Shown {
+			icon = "eye_off"
+		}
+		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, 16, fg) })
+	})
 }
 
 func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
