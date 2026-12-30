@@ -87,6 +87,7 @@ func (b *Menubar) goOn(gtx layout.Context, th *Theme, all []MenubarMenu) {
 	m.Open, m.step = true, 0
 	m.org = at.Add(image.Pt(b.left(gtx, to), 0))
 	m.since = gtx.Now.Add(-appearFor) // the bar is open already
+	m.glide = glide{was.box.Add(was.org), gtx.Now}
 	if m.back == event.Tag(&was.button) {
 		m.back = &m.button
 	}

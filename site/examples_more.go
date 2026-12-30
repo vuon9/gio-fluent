@@ -515,7 +515,7 @@ func account(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:popover
-var sharing = rime.Popover{} // Side, Align, Hover and Preview say where and when it opens
+var sharing = rime.Popover{} // Side, Align, Hover and Preview say where and when it opens. Arrow and Through are options too
 var guest = rime.Field{Label: "Who can open it", Hint: "ann@example.com"}
 var invite widget.Clickable
 

@@ -393,9 +393,13 @@ func (th *Theme) tip(gtx layout.Context, c *widget.Clickable, keys bool, d layou
 	l.tipOn = true
 	l.ptrTip = l.ptrTip || !keys
 	if l.tip != title || l.tipOf != c {
+		l.tipGlide = glide{}
+		if l.tipSeen || !l.tipGone.IsZero() && gtx.Now.Sub(l.tipGone) < tipWarm/4 { // or it was over the room between two
+			l.tipGlide = glide{l.tipBox.Inset(gtx.Dp(SpaceXS)), gtx.Now}
+		}
 		l.tipAt, l.tipOver = gtx.Now, gtx.Now
 		if keys || l.tipSeen || !l.tipGone.IsZero() && gtx.Now.Sub(l.tipGone) < tipWarm {
-			l.tipAt = gtx.Now.Add(-tipDelay - appearFor) // at once, without fading in
+			l.tipAt = gtx.Now.Add(-th.Waits.tip() - appearFor) // at once, without fading in
 		}
 		l.tip, l.tipOf, l.tipSeen = title, c, false
 	}
@@ -406,8 +410,8 @@ func (th *Theme) tip(gtx layout.Context, c *widget.Clickable, keys bool, d layou
 	case c == nil || c.Hovered(): // and not on the title
 		l.tipOrg = l.ptr.Sub(*at)
 	}
-	if wait := l.tipAt.Add(tipDelay).Sub(gtx.Now); wait > 0 { // shown after a rest, so it does not flicker
-		gtx.Execute(op.InvalidateCmd{At: l.tipAt.Add(tipDelay)})
+	if wait := l.tipAt.Add(th.Waits.tip()).Sub(gtx.Now); wait > 0 { // shown after a rest, so it does not flicker
+		gtx.Execute(op.InvalidateCmd{At: l.tipAt.Add(th.Waits.tip())})
 		return
 	}
 	l.tipSeen = true
@@ -415,7 +419,9 @@ func (th *Theme) tip(gtx layout.Context, c *widget.Clickable, keys bool, d layou
 	rec := op.Record(gtx.Ops)
 	g := gtx
 	g.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(tipWide), gtx.Dp(tipHigh))}
-	td := Appear(g, l.tipAt.Add(tipDelay), func(gtx layout.Context) layout.Dimensions { return th.tipCard(gtx, title) })
+	card := func(gtx layout.Context) layout.Dimensions { return th.tipCard(gtx, title) }
+	td := l.tipGlide.draw(g, th, func(size image.Point) image.Point { return l.tipOrg.Add(th.tipAt(gtx, d.Size, size, keys, end, up)) }, card,
+		func(gtx layout.Context) layout.Dimensions { return Appear(gtx, l.tipAt.Add(th.Waits.tip()), card) })
 	tip := rec.Stop()
 	put := th.tipAt(gtx, d.Size, td.Size, keys, end, up)
 	box := image.Rectangle{Max: td.Size}.Add(put)

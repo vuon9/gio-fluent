@@ -99,9 +99,10 @@ type Menu struct {
 	since   time.Time          // when it opened
 	back    event.Tag          // what had the keys before
 	letters
-	hl   int  // the item picked with the keys, -1 for none
-	bar  bool // it is in a Menubar
-	step int  // Left and Right want the menu before or after it there
+	hl    int   // the item picked with the keys, -1 for none
+	bar   bool  // it is in a Menubar
+	glide glide // from the menu that was open before it
+	step  int   // Left and Right want the menu before or after it there
 }
 
 // menuMark is the room for a row's icon or checkmark.
@@ -785,7 +786,7 @@ func (m *Menu) start(gtx layout.Context, th *Theme, at image.Point) {
 	if o := th.l.open; o != nil && o != m && o.loose {
 		o.Open, o.loose = false, false
 	}
-	th.l.open, m.since, m.typed = m, gtx.Now, ""
+	th.l.open, m.since, m.typed, m.glide = m, gtx.Now, "", glide{}
 	m.org, m.placed, m.hl, m.over = th.where(gtx, &m.button, at), true, -1, spot{level: -1}
 	m.closeSubs(0)
 }
@@ -830,11 +831,15 @@ func (th *Theme) menuPopup(gtx layout.Context, m *Menu, d layout.Dimensions, ite
 	}
 	g.Constraints.Max.X = th.menuWidth(g, items, least, m.long(items))
 	body := menuBody(items)
-	pd := Appear(g, m.since, func(gtx layout.Context) layout.Dimensions {
+	card := func(gtx layout.Context) layout.Dimensions {
 		return th.popup(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.menuKids(gtx, m, items, body)
 		})
-	})
+	}
+	pd := m.glide.draw(g, th, func(size image.Point) image.Point {
+		x, y := th.menuAt(gtx, m, d, layout.Dimensions{Size: size}, up)
+		return m.org.Add(image.Pt(x, y))
+	}, card, func(gtx layout.Context) layout.Dimensions { return Appear(gtx, m.since, card) })
 	panel := pm.Stop()
 	x, y := th.menuAt(gtx, m, d, pd, up)
 	if over >= 0 {
@@ -1126,10 +1131,16 @@ func (th *Theme) popup(gtx layout.Context, w layout.Widget) layout.Dimensions {
 func (th *Theme) Float(gtx layout.Context, tint color.NRGBA, in layout.Inset, w layout.Widget) layout.Dimensions {
 	bar := th.l.bar
 	th.l.bar = barIn{} // what opens from a Toolbar is not in it
+	glides := th.l.morph
+	th.l.morph = nil
 	m := op.Record(gtx.Ops)
 	d := in.Layout(gtx, w)
 	call := m.Stop()
 	th.l.bar = bar
+	if glides != nil {
+		glides.drawIn(gtx, th, d.Size, call)
+		return d
+	}
 	th.Frost(gtx, d.Size, RadiusL)
 	Fill(gtx, d.Size, RadiusL, tint)
 	call.Add(gtx.Ops)

@@ -14,6 +14,8 @@ type runFilters struct {
 	pop, help rime.Popover
 	look      rime.Popover
 	sides     [4]rime.Popover
+	arrows    [4]rime.Popover
+	through   rime.Popover
 	state     int
 	since     rime.DatePicker
 	mine      bool
@@ -21,7 +23,9 @@ type runFilters struct {
 
 func newFilters() runFilters {
 	f := runFilters{help: rime.Popover{Hover: true, Side: rime.PopoverRight, Align: layout.Middle, Width: 240}, look: rime.Popover{Preview: true}, since: rime.DatePicker{Title: "Since", Hint: "Any day"}}
+	f.through = rime.Popover{Through: true, Width: 240}
 	for i := range f.sides {
+		f.arrows[i] = rime.Popover{Side: rime.PopoverSide(i), Align: layout.Middle, Arrow: true, Hover: true}
 		f.sides[i] = rime.Popover{Side: rime.PopoverSide(i), Align: layout.Middle}
 	}
 	return f
@@ -51,14 +55,22 @@ func (g *gallery) popovers() []row {
 			return th.Button(gtx, &f.help.Button, rime.Subtle, "info", "What is a run?")
 		}, th.Text(rime.Body, th.Fg2, "One time that an agent works on a task, from your message to its answer.").Layout)
 	}
-	sides := make([]layout.Widget, len(f.sides))
-	for i, name := range []string{"Below", "Above", "Left", "Right"} {
-		sides[i] = func(gtx layout.Context) layout.Dimensions {
-			p := &f.sides[i]
-			return th.Popover(gtx, p, func(gtx layout.Context) layout.Dimensions {
-				return th.Button(gtx, &p.Button, rime.Standard, "", name)
-			}, th.Text(rime.Body, th.Fg2, "Here, if there is room").Layout)
+	four := func(ps *[4]rime.Popover, text string) []layout.Widget {
+		ws := make([]layout.Widget, len(ps))
+		for i, name := range []string{"Below", "Above", "Left", "Right"} {
+			ws[i] = func(gtx layout.Context) layout.Dimensions {
+				p := &ps[i]
+				return th.Popover(gtx, p, func(gtx layout.Context) layout.Dimensions {
+					return th.Button(gtx, &p.Button, rime.Standard, "", name)
+				}, th.Text(rime.Body, th.Fg2, text).Layout)
+			}
 		}
+		return ws
+	}
+	through := func(gtx layout.Context) layout.Dimensions {
+		return th.Popover(gtx, &f.through, func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &f.through.Button, rime.Standard, "", "Open it")
+		}, th.Text(rime.Body, th.Fg2, "Click any other button now. This closes, and that button is pressed too.").Layout)
 	}
 	tip := func(icon, title string) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
@@ -71,7 +83,10 @@ func (g *gallery) popovers() []row {
 	return []row{
 		{name: "Popover", states: []layout.Widget{first}},
 		{name: "Opens on hover", under: true, states: []layout.Widget{help}},
-		{name: "On any side", under: true, states: sides},
+		{name: "On any side", under: true, states: four(&f.sides, "Here, if there is room")},
+		{name: "With an arrow", under: true, states: four(&f.arrows, "The arrow points at the button")},
+		{name: "The click goes through", under: true, states: []layout.Widget{through}},
+		{name: "Cards glide", under: true, states: []layout.Widget{g.flip("glide"), th.Text(rime.Caption, th.Fg3, "From one button to the next, in all of the gallery").Layout}},
 		{name: "Preview", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			if f.look.Button.Clicked(gtx) {
 				g.toasts.Add(rime.Toast{Text: "Your app would open vuon9/rime now."})
