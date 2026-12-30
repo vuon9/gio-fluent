@@ -37,6 +37,7 @@ func TestDisabledLooks(t *testing.T) {
 		}{
 			{"button", func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, c, Standard, "", "Save") }},
 			{"checkbox on", func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, c, true, "Email me") }},
+			{"check all, some on", func(gtx layout.Context) layout.Dimensions { return th.CheckAll(gtx, c, 1, 2, "All") }},
 			{"checkbox off", func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, c, false, "Email me") }},
 			{"radio on", func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, c, true, "My team") }},
 			{"radio off", func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, c, false, "My team") }},

@@ -336,13 +336,7 @@ func (th *Theme) tableBox(gtx layout.Context, c *widget.Clickable, name string, 
 	th.press(gtx, c, semantic.CheckBox, name, RadiusM, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		gtx.Constraints = layout.Exact(image.Pt(gtx.Dp(boxWidth), gtx.Dp(h)))
-		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			icon := "checkmark"
-			if some {
-				icon = "subtract"
-			}
-			return th.mark(gtx, on || some, min(RadiusM, 6), func(gtx layout.Context) { Icon(gtx, icon, 14, th.OnBrand) })
-		})
+		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return th.check(gtx, on, some) })
 	})
 }
 

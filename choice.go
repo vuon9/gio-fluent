@@ -14,7 +14,17 @@ const markSize unit.Dp = 18
 
 // Check draws a checkbox's box, for a row that is itself what is clicked.
 func (th *Theme) Check(gtx layout.Context, on bool) layout.Dimensions {
-	return th.mark(gtx, on, min(RadiusM, 6), func(gtx layout.Context) { Icon(gtx, "checkmark", 14, th.OnBrand) })
+	return th.check(gtx, on, false)
+}
+
+// check is a checkbox's box, with a line in it when only some of what it is
+// for is on.
+func (th *Theme) check(gtx layout.Context, on, some bool) layout.Dimensions {
+	icon := "checkmark"
+	if some {
+		icon = "subtract"
+	}
+	return th.mark(gtx, on || some, min(RadiusM, 6), func(gtx layout.Context) { Icon(gtx, icon, 14, th.OnBrand) })
 }
 
 func (th *Theme) mark(gtx layout.Context, on bool, r unit.Dp, in func(gtx layout.Context)) layout.Dimensions {
@@ -33,6 +43,18 @@ func (th *Theme) mark(gtx layout.Context, on bool, r unit.Dp, in func(gtx layout
 // Checkbox is a choice of its own, on or off. In a disabled gtx it is dim.
 func (th *Theme) Checkbox(gtx layout.Context, c *widget.Clickable, on bool, label string) layout.Dimensions {
 	return th.choice(gtx, c, semantic.CheckBox, on, label, func(gtx layout.Context) layout.Dimensions { return th.Check(gtx, on) })
+}
+
+// CheckAll is the checkbox over a group of others: on when all of them are,
+// with a line in it when some are. on is how many are, of those that can be
+// changed. After a click on it, set each of them to on < of. Take the clicks on
+// the others before this one is drawn, so that it counts what is on now. For a
+// group in a group, count what is in both.
+func (th *Theme) CheckAll(gtx layout.Context, c *widget.Clickable, on, of int, label string) layout.Dimensions {
+	all := on > 0 && on == of
+	return th.choice(gtx, c, semantic.CheckBox, all, label, func(gtx layout.Context) layout.Dimensions {
+		return th.check(gtx, all, on > 0 && !all)
+	})
 }
 
 // Radio is one choice of a few, of which one is picked. Call Arrows before

@@ -102,6 +102,42 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// A box over a group follows the boxes in it, and sets them all.
+func TestCheckAll(t *testing.T) {
+	labels := []string{"Tell me about", "Builds", "Reviews", "Asked of me", "Answers to mine"}
+	s := newScreen("Choices")
+	on := func() string {
+		var out []string
+		for _, n := range s.r.AppendSemantics(nil) {
+			if !n.Desc.Selected {
+				continue
+			}
+			for _, k := range n.Children {
+				if slices.Contains(labels, k.Desc.Label) {
+					out = append(out, k.Desc.Label)
+				}
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	for _, tt := range []struct{ click, want string }{
+		{"", "Builds, Asked of me"},
+		{"Tell me about", "Tell me about, Builds, Reviews, Asked of me, Answers to mine"},
+		{"Asked of me", "Builds, Answers to mine"},
+		{"Reviews", "Tell me about, Builds, Reviews, Asked of me, Answers to mine"},
+		{"Reviews", "Builds"},
+		{"Tell me about", "Tell me about, Builds, Reviews, Asked of me, Answers to mine"},
+		{"Tell me about", ""},
+	} {
+		if tt.click != "" {
+			s.click(t, tt.click)
+		}
+		if got := on(); got != tt.want {
+			t.Fatalf("after a click on %q these are on: %q, want %q", tt.click, got, tt.want)
+		}
+	}
+}
+
 // A message gets a reply that stops at a question, and a yes goes on.
 func TestAgentChat(t *testing.T) {
 	s := newScreen("Agent chat")
