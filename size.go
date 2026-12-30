@@ -284,6 +284,8 @@ const (
 	suggestLeast unit.Dp = 160 // the suggestions go over the field with less room under it
 	suggestHigh  unit.Dp = 300
 	popoverWide  unit.Dp = 320
+	arrowWide    unit.Dp = 16 // of the arrow of a popover
+	arrowHigh    unit.Dp = 7
 	popoverMost  unit.Dp = 400
 	popoverHigh  unit.Dp = 480
 	dialogWide   unit.Dp = 400

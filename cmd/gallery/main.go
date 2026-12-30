@@ -326,6 +326,7 @@ func (g *gallery) layout(gtx layout.Context) layout.Dimensions {
 	rime.SetSmoothScroll(g.on["smooth"])
 
 	th := g.th
+	th.Glide = g.on["glide"]
 	th.Begin(gtx)
 	defer th.End(gtx)
 	th.Backdrop(gtx, false)

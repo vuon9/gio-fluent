@@ -134,7 +134,7 @@ func (m *Menu) hover(gtx layout.Context, th *Theme, items []MenuItem) {
 	if m.rested || over.level < 0 {
 		return
 	}
-	if at := m.overAt.Add(hoverDelay); gtx.Now.Before(at) {
+	if at := m.overAt.Add(th.Waits.menu()); gtx.Now.Before(at) {
 		gtx.Execute(op.InvalidateCmd{At: at})
 		return
 	}
@@ -177,9 +177,9 @@ func (th *Theme) menuHover(gtx layout.Context, m *Menu) {
 		m.restAt = time.Time{}
 	case !m.Open && m.restAt.IsZero():
 		m.restAt = gtx.Now
-		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(hoverDelay)})
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(th.Waits.menu())})
 	case !m.Open:
-		if at := m.restAt.Add(hoverDelay); gtx.Now.Before(at) {
+		if at := m.restAt.Add(th.Waits.menu()); gtx.Now.Before(at) {
 			gtx.Execute(op.InvalidateCmd{At: at})
 			return
 		}
@@ -205,9 +205,9 @@ func (th *Theme) menuHover(gtx layout.Context, m *Menu) {
 			m.leftAt = time.Time{}
 		case m.leftAt.IsZero():
 			m.leftAt = gtx.Now
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(hoverLeave)})
-		case gtx.Now.Before(m.leftAt.Add(hoverLeave)):
-			gtx.Execute(op.InvalidateCmd{At: m.leftAt.Add(hoverLeave)})
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(th.Waits.leave())})
+		case gtx.Now.Before(m.leftAt.Add(th.Waits.leave())):
+			gtx.Execute(op.InvalidateCmd{At: m.leftAt.Add(th.Waits.leave())})
 		default:
 			m.Open = false
 		}

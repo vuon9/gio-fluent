@@ -51,6 +51,8 @@ type layer struct {
 	lists            bool              // a field had its list open in the last frame
 	list             bool              // and in this one
 	dim              bool              // what is laid out is dim already
+	morph            *morph            // how the next Float is drawn, nil for as it is
+	tipGlide         glide             // of the title that shows
 	fixed            bool              // it is in a ReadOnly
 	still            bool              // it is a control there, which looks like one that only shows its value
 	bar              barIn             // the Toolbar that is laid out

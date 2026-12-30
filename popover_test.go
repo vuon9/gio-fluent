@@ -10,6 +10,7 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -412,9 +413,159 @@ func TestPopoverGoesOn(t *testing.T) {
 				next = a.box.Min.Add(image.Pt(30, 30))
 			}
 			to(next)
+			if from := a.box.Add(a.org); tt.second && b.glide.from != from {
+				t.Errorf("the second glides from %v, want %v", b.glide.from, from)
+			}
 			if a.Open != tt.first || b.Open != tt.second {
 				t.Errorf("the first is open %v and the second %v, want %v and %v", a.Open, b.Open, tt.first, tt.second)
 			}
 		})
+	}
+}
+
+// With Through a click beside it closes it and is for what is there too. The keys
+// go back, but for a field that was clicked.
+func TestPopoverThrough(t *testing.T) {
+	for _, tt := range []struct {
+		id      string
+		through bool
+		at      f32.Point
+		open    bool
+		clicks  int
+	}{
+		{"not asked for", false, f32.Pt(16, 516), false, 0},
+		{"on a button", true, f32.Pt(16, 516), false, 1},
+		{"on nothing", true, f32.Pt(700, 500), false, 0},
+		{"on its card", true, f32.Pt(312, 245), true, 0},
+		{"on its control", true, f32.Pt(310, 210), false, 0},
+	} {
+		pt := newPopTest(Popover{Through: tt.through})
+		pt.r.Source().Execute(key.FocusCmd{Tag: &pt.under})
+		pt.to(image.Pt(310, 210), 0)
+		pt.press(f32.Pt(310, 210))
+		pt.to(image.Pt(311, 210), time.Second)
+		if !pt.p.Open {
+			t.Fatal("it did not open")
+		}
+		pt.press(tt.at)
+		for range 3 {
+			pt.frame()
+		}
+		if pt.p.Open != tt.open || pt.clicks != tt.clicks {
+			t.Errorf("%s: open %v, with %d clicks, want %v and %d", tt.id, pt.p.Open, pt.clicks, tt.open, tt.clicks)
+		}
+		if !tt.open {
+			pt.has(t, tt.id, &pt.under)
+		}
+	}
+
+	pt := newPopTest(Popover{Through: true, Open: true})
+	pt.to(image.Pt(311, 210), time.Second)
+	pt.press(f32.Pt(50, 20)) // the field at the top
+	for range 3 {
+		pt.frame()
+	}
+	if pt.p.Open {
+		t.Error("a click in a field did not close it")
+	}
+	pt.has(t, "a field was clicked", &pt.other.Editor)
+
+	pt = newPopTest(Popover{Through: true, Open: true}) // a menu on its card opens over it
+	pt.to(image.Pt(311, 210), time.Second)
+	pt.click(t, "Size")
+	pt.frame()
+	pt.clickText(t, "Large")
+	pt.frame()
+	if !pt.p.Open || pt.picked != 1 {
+		t.Errorf("a pick in a menu on its card: open %v, picked %d", pt.p.Open, pt.picked)
+	}
+	pt.click(t, "Size")
+	pt.frame()
+	pt.press(f32.Pt(700, 500)) // closes the menu, and not what is under it
+	pt.frame()
+	pt.frame()
+	if !pt.p.Open || pt.size.Open {
+		t.Errorf("a click beside a menu on its card: open %v, and the menu %v", pt.p.Open, pt.size.Open)
+	}
+}
+
+// The arrow points at the middle of the control, from each side, and not from a
+// corner of the card.
+func TestPopoverPoints(t *testing.T) {
+	gtx := layout.Context{Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}
+	p := &Popover{size: image.Pt(40, 20)}
+	const high, keep = 7, 18 + 8
+	for _, tt := range []struct {
+		id       string
+		box      image.Rectangle
+		tip, out image.Point
+	}{
+		{"under", image.Rect(-80, 30, 120, 130), image.Pt(100, -high), image.Pt(0, -1)},
+		{"over", image.Rect(-80, -110, 120, -10), image.Pt(100, 100+high), image.Pt(0, 1)},
+		{"right", image.Rect(50, -40, 250, 60), image.Pt(-high, 50), image.Pt(-1, 0)},
+		{"left", image.Rect(-210, -40, -10, 60), image.Pt(200+high, 50), image.Pt(1, 0)},
+		{"lined up at the start", image.Rect(0, 30, 200, 130), image.Pt(keep, -high), image.Pt(0, -1)},
+		{"pushed in from the edge", image.Rect(-190, 30, 10, 130), image.Pt(200-keep, -high), image.Pt(0, -1)},
+		{"a small card", image.Rect(-10, 30, 30, 60), image.Pt(20, -high), image.Pt(0, -1)},
+	} {
+		if tip, out := p.points(gtx, tt.box); tip != tt.tip || out != tt.out {
+			t.Errorf("%s: %v to %v, want %v to %v", tt.id, tip, out, tt.tip, tt.out)
+		}
+	}
+}
+
+// The theme says how long the pointer rests.
+func TestWaits(t *testing.T) {
+	pt := newPopTest(Popover{Hover: true})
+	pt.th.Waits = Waits{Popover: 2 * time.Second, Leave: time.Second}
+	pt.to(image.Pt(310, 210), 1900*time.Millisecond)
+	if pt.p.Open {
+		t.Error("it opened too soon")
+	}
+	pt.to(image.Pt(311, 210), 200*time.Millisecond)
+	if !pt.p.Open {
+		t.Error("it did not open")
+	}
+	pt.to(image.Pt(700, 500), 900*time.Millisecond)
+	if !pt.p.Open {
+		t.Error("it closed too soon")
+	}
+	pt.to(image.Pt(701, 500), 200*time.Millisecond)
+	if pt.p.Open {
+		t.Error("it did not close")
+	}
+
+	tt := newTipTest()
+	tt.th.Waits.Tip = time.Nanosecond
+	tt.to(image.Pt(16, 16), time.Millisecond)
+	tt.is(t, "a title with no wait", "Bold")
+}
+
+// A pick from suggestions that reach past the card does not close it with Through.
+func TestPopoverThroughSuggestions(t *testing.T) {
+	th, p, a, taken := New(true, NewShaper(), Accent{}), &Popover{Through: true, Open: true}, &Autocomplete{OnClick: true}, -1
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		return th.Popover(gtx, p, func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, &p.Button, Standard, "", "Open") }, func(gtx layout.Context) layout.Dimensions {
+			d, i := th.Autocomplete(gtx, a, places)
+			if i >= 0 {
+				taken = i
+			}
+			return d
+		})
+	}}
+	s.frame()
+	s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(20, 10)})
+	s.frame()
+	s.r.Source().Execute(key.FocusCmd{Tag: &a.Editor})
+	s.frame()
+	s.frame()
+	s.keys(key.NameDownArrow)
+	s.frame()
+	s.clickText(t, "Oslo")
+	for range 3 {
+		s.frame()
+	}
+	if !p.Open || taken != 6 {
+		t.Errorf("open %v, and %d was taken; want it open, and 6", p.Open, taken)
 	}
 }
