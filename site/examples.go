@@ -34,6 +34,7 @@ var groups = []group{
 		{id: "buttons", title: "Buttons", names: "Theme.Button Kind", size: image.Pt(640, 120), draw: buttons},
 		{id: "small", names: "Theme.IconButton Theme.SmallButton Theme.SmallIconButton Theme.SmallIconToggle Theme.SmallIconOff Theme.Toggle", size: image.Pt(640, 120), draw: small},
 		{id: "fields", title: "Text fields", names: "Field NumberField Theme.NumberField", size: image.Pt(640, 382), draw: fields},
+		{id: "form", title: "Forms", names: "Form Form.Sent CheckTime", size: image.Pt(640, 254), draw: account},
 		{id: "choices", title: "Choices", names: "Theme.Checkbox Theme.CheckAll Theme.Radio Theme.Arrows Theme.Switch Theme.Check", size: image.Pt(640, 288), draw: choices},
 		{id: "views", title: "Tabs", names: "Tabs Tab Theme.TabRow Theme.Segmented Theme.SegmentedFill Theme.Chips", size: image.Pt(640, 250), draw: views},
 		{id: "values", title: "Sliders", names: "Theme.Slider StepSlider Theme.StepSlider RangeSlider Theme.RangeSlider Theme.Stepper", size: image.Pt(640, 252), draw: values},

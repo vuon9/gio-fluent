@@ -40,7 +40,7 @@ type parts struct {
 	off         rime.Field
 	many, mono  rime.Field
 	secret      rime.Field
-	shown       rime.Field
+	left, typed rime.Field
 	grow, small rime.Field
 	steps       int
 	radio       int
@@ -74,10 +74,12 @@ func newParts() parts {
 		field: rime.Field{Hint: "Write something"}, bad: rime.Field{Hint: "you@example.com", Err: "This is not an email address."},
 		many:   rime.Field{Hint: "A few lines", Lines: 2},
 		mono:   rime.Field{Lines: 3, Mono: true},
-		secret: rime.Field{Password: true}, shown: rime.Field{Password: true, Shown: true},
-		grow:  rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
-		small: rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
-		clock: rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
+		left:   rime.Field{Hint: "Your email", CheckAt: rime.CheckOnLeave, Check: wantAt},
+		typed:  rime.Field{Hint: "Your email", CheckAt: rime.CheckOnType, Check: wantAt},
+		secret: rime.Field{Password: true},
+		grow:   rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
+		small:  rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
+		clock:  rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
 		days: [2]rime.DatePicker{{Title: "Due date"},
 			{Title: "Reminder", WithTime: true, Value: time.Date(2027, 3, 12, 14, 0, 0, 0, time.Local)}},
 		ranges: [2]rime.DateRange{{Title: "Holiday", Hint: "Any time"},
@@ -98,7 +100,6 @@ func newParts() parts {
 	p.off = rime.Field{Label: "Address", Help: "It comes from your team's settings."}
 	p.off.Editor.SetText("https://example.com")
 	p.secret.Editor.SetText("open sesame")
-	p.shown.Editor.SetText("open sesame")
 	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
 	return p
 }
@@ -189,6 +190,14 @@ func (g *gallery) corners(gtx layout.Context) layout.Dimensions {
 	return g.th.CornerTiles(gtx, g.choice(gtx, "corner", &g.look.corner, rime.CornerNames), g.look.corner)
 }
 
+// wantAt is what is wrong with an email address.
+func wantAt(text string) string {
+	if !strings.Contains(text, "@") {
+		return "Write an address with an @."
+	}
+	return ""
+}
+
 func (g *gallery) fields() []row {
 	th, p := g.th, &g.parts
 	field := func(f *rime.Field) layout.Widget {
@@ -206,7 +215,9 @@ func (g *gallery) fields() []row {
 		{name: "More lines", under: true, states: []layout.Widget{field(&p.many)}},
 		{name: "Grows as you type", under: true, states: []layout.Widget{field(&p.grow)}},
 		{name: "For code", under: true, states: []layout.Widget{field(&p.mono)}},
-		{name: "For a password", under: true, states: []layout.Widget{wide(200, field(&p.secret)), wide(200, field(&p.shown))}},
+		{name: "For a password", under: true, states: []layout.Widget{field(&p.secret)}},
+		{name: "Checks as you type", under: true, states: []layout.Widget{field(&p.typed)}, line: layout.Baseline},
+		{name: "Checks on leaving", under: true, states: []layout.Widget{field(&p.left)}, line: layout.Baseline},
 		{name: "Disabled", under: true, states: []layout.Widget{off(field(&p.off))}},
 		{name: "NumberField", states: []layout.Widget{number(&p.number)}},
 		{name: "With units", under: true, states: []layout.Widget{number(&p.cost), number(&p.weight)}},

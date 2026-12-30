@@ -18,7 +18,6 @@ import (
 type form struct {
 	name, repo, about rime.Field
 	who, model, limit int
-	tried             bool // errors show from the first try on
 }
 
 var (
@@ -28,23 +27,17 @@ var (
 
 func newForm() form {
 	return form{
-		name:  rime.Field{Label: "Name", Hint: "webshop", Required: true},
-		repo:  rime.Field{Label: "Repository", Hint: "https://", Icon: "branch_fork", Help: "The agent works on a copy of it.", Required: true},
+		name: rime.Field{Label: "Name", Hint: "webshop", Required: true},
+		repo: rime.Field{Label: "Repository", Hint: "https://", Icon: "branch_fork", Help: "The agent works on a copy of it.", Required: true,
+			Check: func(text string) string {
+				if !strings.HasPrefix(text, "https://") {
+					return "Start with https://, as in https://example.com/webshop"
+				}
+				return ""
+			}},
 		about: rime.Field{Label: "What it is about", Hint: "A shop for board games, in Go and HTMX", Lines: 3},
 		limit: 5, model: 1,
 	}
-}
-
-// check sets the fields' errors and says whether there are none.
-func (f *form) check() bool {
-	f.name.Err, f.repo.Err = "", ""
-	if strings.TrimSpace(f.name.Text()) == "" {
-		f.name.Err = "Give the project a name."
-	}
-	if !strings.HasPrefix(f.repo.Text(), "https://") {
-		f.repo.Err = "Start with https://, as in https://example.com/webshop"
-	}
-	return f.name.Err == "" && f.repo.Err == ""
 }
 
 func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
@@ -56,18 +49,14 @@ func (g *gallery) formPage(gtx layout.Context) layout.Dimensions {
 		g.askWith(rime.Dialog{Title: "Start from a template", Text: "It fills in the form. You can change everything after.", Width: 640}, g.templateCards, nil, nil)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	if g.btn("create").Clicked(gtx) {
-		f.tried = true
-		if f.check() {
-			name := strings.TrimSpace(f.name.Text())
-			g.agent.all, g.agent.open = append([]*session{newSession("Start on " + name)}, g.agent.all...), 0
-			g.toasts.Add(rime.Toast{Tone: rime.Success, Text: name + " is ready.", Action: "Open its first session", For: 8 * time.Second, Do: func() { g.open("Agent chat") }})
-			g.form = newForm()
-		}
+	if sent, wrong := (rime.Form{&f.name, &f.repo}).Sent(gtx, g.btn("create")); wrong >= 0 {
+		g.list("form").ScrollTo(wrong)
+	} else if sent {
+		name := strings.TrimSpace(f.name.Text())
+		g.agent.all, g.agent.open = append([]*session{newSession("Start on " + name)}, g.agent.all...), 0
+		g.toasts.Add(rime.Toast{Tone: rime.Success, Text: name + " is ready.", Action: "Open its first session", For: 8 * time.Second, Do: func() { g.open("Agent chat") }})
+		g.form = newForm()
 		gtx.Execute(op.InvalidateCmd{})
-	}
-	if f.tried {
-		f.check()
 	}
 	rows := g.formRows()
 	return g.pane(gtx, "New project", func(gtx layout.Context) layout.Dimensions {

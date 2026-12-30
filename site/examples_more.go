@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"strings"
 	"time"
 
 	"gioui.org/layout"
@@ -470,6 +471,32 @@ func tree(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		// show the file folders.Picked
 	}
 	return d
+}
+
+//doc:end
+
+//doc:form
+var email = rime.Field{Label: "Email", CheckAt: rime.CheckOnLeave, Check: func(text string) string {
+	if !strings.Contains(text, "@") {
+		return "Write an address with an @."
+	}
+	return ""
+}}
+var password = rime.Field{Label: "Password", Password: true, Required: true}
+var enter widget.Clickable
+
+func account(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	form := rime.Form{&email, &password}
+	if sent, _ := form.Sent(gtx, &enter); sent { // nothing is wrong with it
+		email.Err = "There is no account for this address." // what your server said
+		form.GoToWrong()
+	}
+	return column(gtx, 16,
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &email) },
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &password) },
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &enter, rime.Primary, "", "Sign in")
+		})
 }
 
 //doc:end

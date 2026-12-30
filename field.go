@@ -31,11 +31,16 @@ type Field struct {
 	Mono             bool   // what is typed is in the theme's font for code: JSON, a key, a path
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
 	Password         bool   // dots in place of the text, which can not be copied, and an eye button to show it
-	Shown            bool   // the text of a Password is shown. Make it false again when the form is sent
+	Shown            bool   // the text of a Password is shown. A Form that is sent hides it again
 
-	eye  widget.Clickable
-	drag *gesture.Drag                                        // takes a drag of the label
-	end  func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
+	Check   func(text string) string // what is wrong with the text, or "". It is for Err, at CheckAt
+	CheckAt CheckTime                // CheckOnSend, by the Form it is in, unless set
+
+	was                                string // the text at the last frame
+	known, focused, typed, tried, take bool   // take is whether to take the keys
+	eye                                widget.Clickable
+	drag                               *gesture.Drag                                        // takes a drag of the label
+	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
 }
 
 // Text is what is typed in it.
@@ -47,6 +52,7 @@ func (f *Field) Text() string { return f.Editor.Text() }
 func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	defer th.dim(gtx)()
 	f.Editor.SingleLine, f.Editor.Submit = f.Lines == 0, f.Submit
+	f.checked(gtx)
 	if f.Password {
 		if f.eye.Clicked(gtx) {
 			f.Shown = !f.Shown

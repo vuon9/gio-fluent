@@ -166,7 +166,7 @@ func TestForm(t *testing.T) {
 	s := newScreen("Form")
 	before := len(s.g.agent.all)
 	s.click(t, "Create project")
-	if _, ok := s.find("Give the project a name."); !ok || len(s.g.agent.all) != before {
+	if _, ok := s.find("Fill this in."); !ok || len(s.g.agent.all) != before {
 		t.Fatal("an empty form went through")
 	}
 	s.click(t, "webshop") // the hint in the name field
