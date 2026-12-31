@@ -27,7 +27,7 @@ func main() {
 	flag.Parse()
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("rime gallery"), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(420, 400))
+		w.Option(app.Title(title), app.Size(unit.Dp(*wide), unit.Dp(*high)), app.MinSize(420, 400))
 		show := run
 		if *fast {
 			show = speed
