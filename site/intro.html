@@ -16,67 +16,20 @@
 	<p class="say">Frosted glass for Go desktop apps.</p>
 	<p class="ways"><a class="button main" data-track="get_started" href="/docs/">{{icon "document_text"}}Get started</a><a class="button" data-track="open_gallery" href="/gallery/">{{icon "flash"}}Try it in the browser</a>{{template "star"}}</p>
 	{{with index .Releases 0}}<p class="news"><a data-track="open_changelog" href="/changelog/"><b>New in {{.Version}}</b> {{.Title}}</a></p>{{end}}
-	<p class="tabs"><a href="#video" aria-current="true">Video</a>{{range .Slides}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</p>
-	<div class="slides" tabindex="0" role="region" aria-label="A video, and pictures of the gallery">
-		<a class="video" id="video" data-track="play_video" href="https://www.youtube.com/watch?v=srIl6v8Ubss" aria-label="Play the video, 48 seconds, with music">
-			<img src="/pictures/video.webp" width="1600" height="900" alt="">
-			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>
-		</a>
-{{range .Slides}}		<picture id="{{.ID}}"><source media="(prefers-color-scheme: light)" srcset="/pictures/page-{{.ID}}-light.webp"><img src="/pictures/page-{{.ID}}-dark.webp" width="2400" height="1350" loading="lazy" alt="{{.Alt}}"></picture>
-{{end}}	</div>
+	<a class="video" data-track="play_video" href="https://www.youtube.com/watch?v=srIl6v8Ubss" aria-label="Play the video, 48 seconds, with music">
+		<img src="/pictures/video.webp" width="1600" height="900" alt="">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>
+	</a>
 	<p class="small">The gallery downloads about 4.5 MB. rime is new, and tested on macOS only.</p>
 </main>
 {{template "foot"}}
 <script>
-	const slides = document.querySelector(".slides"), tabs = [...document.querySelectorAll(".tabs a")];
-	const slide = (tab) => document.getElementById(tab.hash.slice(1));
-	const show = (tab) => slides.scrollTo({ left: slide(tab).offsetLeft - slides.offsetLeft - (slides.clientWidth - slide(tab).clientWidth) / 2 });
-	for (const tab of tabs) tab.onclick = (e) => {
-		e.preventDefault(); // the page itself stays where it is
-		show(tab);
-	};
-	const seen = new IntersectionObserver((entries) => {
-		for (const { target, isIntersecting } of entries) if (isIntersecting) for (const tab of tabs) tab.ariaCurrent = slide(tab) === target ? "true" : null;
-	}, { root: slides, threshold: .6 });
-	const watch = () => tabs.forEach((tab) => seen.observe(slide(tab)));
-	watch();
-
-	// A mouse can drag the slides. Fingers and trackpads scroll them already.
-	let drag = null, dragged = false;
-	slides.ondragstart = (e) => e.preventDefault(); // not the picture or the link
-	slides.onpointerdown = (e) => {
-		dragged = false;
-		if (e.pointerType === "mouse" && e.button === 0) drag = { x: e.clientX, left: slides.scrollLeft, at: tabs.findIndex((tab) => tab.ariaCurrent) };
-	};
-	slides.onpointermove = (e) => {
-		if (!drag || !dragged && Math.abs(e.clientX - drag.x) < 6) return;
-		if (!dragged) slides.setPointerCapture(e.pointerId);
-		dragged = true;
-		slides.style.scrollSnapType = "none";
-		slides.scrollTo({ left: drag.left - (e.clientX - drag.x), behavior: "instant" });
-	};
-	slides.onpointerup = slides.onpointercancel = (e) => {
-		if (drag && dragged) {
-			const by = e.clientX - drag.x, to = drag.at + (by < -60 ? 1 : by > 60 ? -1 : 0);
-			show(tabs[Math.max(0, Math.min(to, tabs.length - 1))]);
-		}
-		drag = null;
-	};
-	slides.addEventListener("scrollend", () => { if (!drag) slides.style.scrollSnapType = ""; });
-	slides.addEventListener("click", (e) => { // the end of a drag does not play the video
-		if (dragged) { e.preventDefault(); e.stopPropagation(); }
-	}, true);
-
 	// YouTube loads only once the video is played.
-	document.getElementById("video").onclick = (e) => {
+	document.querySelector(".video").onclick = (e) => {
 		if (e.metaKey || e.ctrlKey) return; // in a new tab, as any link
 		e.preventDefault();
-		const player = Object.assign(document.createElement("iframe"), {
-			src: "https://www.youtube-nocookie.com/embed/srIl6v8Ubss?autoplay=1&rel=0", allow: "autoplay; fullscreen; picture-in-picture", title: "rime in 48 seconds" });
-		const box = Object.assign(document.createElement("div"), { className: "video", id: "video" });
-		box.append(player);
-		e.currentTarget.replaceWith(box);
-		watch();
+		e.currentTarget.replaceWith(Object.assign(document.createElement("iframe"), {
+			className: "video", src: "https://www.youtube-nocookie.com/embed/srIl6v8Ubss?autoplay=1&rel=0", allow: "autoplay; fullscreen; picture-in-picture", title: "rime in 48 seconds" }));
 	};
 </script>
 </body>

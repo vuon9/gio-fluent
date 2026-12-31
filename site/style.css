@@ -22,17 +22,7 @@ img { display: block; max-width: 100%; height: auto; }
 .intro h1 { display: flex; gap: 14px; justify-content: center; align-items: center; font-size: 44px; }
 .intro .say { margin: 14px auto 0; font-size: 24px; text-wrap: balance; }
 .intro .ways { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 28px 0 32px; }
-/* The slides are a row that scrolls and stops at each one; the next one shows at the edge. */
-.slides { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; margin: 0 calc(50% - 50vw); padding: 0 max(24px, calc(50vw - 496px)); }
-.slides { cursor: grab; user-select: none; }
-.slides:active { cursor: grabbing; }
-.slides > * { flex: none; position: relative; width: min(992px, 100vw - 48px); aspect-ratio: 16 / 9; border-radius: 24px; overflow: hidden; scroll-snap-align: center; }
-.slides :is(img, iframe) { width: 100%; height: 100%; border: 0; }
-.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 16px; }
-.tabs a { padding: 6px 14px; border-radius: 99px; font-size: 14px; color: var(--fg); text-decoration: none; }
-.tabs a:hover { background: var(--well); }
-.tabs a[aria-current] { background: light-dark(#ffffffb0, #ffffff2e); }
-@media (prefers-reduced-motion: reduce) { .slides { scroll-behavior: auto; } }
+.video { display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 24px; overflow: hidden; }
 .video svg { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; padding: 20px; border-radius: 99px; fill: #fff; background: #1c1f2ea0; backdrop-filter: blur(14px); box-shadow: 0 0 0 3px #fff; transition: background .15s; }
 .video:hover svg { background: var(--brand); }
 .news { margin: -14px 0 26px; }
