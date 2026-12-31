@@ -99,6 +99,12 @@ rime and `gio/` are two modules, so a version is two tags on one commit: `v0.3.0
 gh workflow run release.yml -f version=v0.3.0
 ```
 
+Without a version, it makes no release and only publishes rimeui.dev from `main`. Run that only when asked too:
+
+```bash
+gh workflow run release.yml
+```
+
 Each version has its own notes, which are its part of https://rimeui.dev/changelog/ and of the release on GitHub. The workflow stops without them, so write and merge them first:
 
 ```bash
