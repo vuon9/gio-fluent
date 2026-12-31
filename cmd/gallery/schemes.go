@@ -3,36 +3,19 @@ package main
 import (
 	"image"
 	"image/color"
+	"time"
 
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 
 	"github.com/vuon9/rime"
 )
 
-// The color schemes: a small app in the colors of each. One that is picked
-// colors the whole gallery, to see it on every page.
-
-// sample is the app that the schemes of a kind are shown on.
-type sample struct {
-	name, icon   string
-	pages, icons [3]string
-	title, badge string
-	says, act    string
-	bars         []float64
-}
-
-var samples = map[string]sample{
-	rime.SchemeMood: {"Journal", "notebook", [3]string{"Today", "Calendar", "Letters"}, [3]string{"compose", "calendar_ltr", "chat"},
-		"How you slept", "7 days", "A long walk today", "Write", []float64{.55, .7, .5, .8, .65, .95, .85}},
-	rime.SchemeCulture: {"Trips", "folder", [3]string{"Plans", "Pictures", "People"}, [3]string{"calendar_ltr", "image", "chat"},
-		"Steps each day", "Day 5", "Market at six?", "Add a stop", []float64{.4, .75, .9, .6, .85, .5, .7}},
-	rime.SchemeFamous: {"Builds", "window_console", [3]string{"Runs", "Branches", "Settings"}, [3]string{"play", "branch_fork", "settings"},
-		"Runs this week", "Passed", "All tests pass", "Run again", []float64{.6, .8, .7, .95, .5, .3, .25}},
-	rime.SchemePop: {"Arcade", "flash", [3]string{"Play", "Scores", "Friends"}, [3]string{"play", "data_bar_vertical", "chat"},
-		"Best scores", "Level 9", "One more round?", "Play", []float64{.25, .4, .35, .55, .7, .8, .98}},
-}
+// The color schemes: a scene for each, which turns into a window in its colors
+// under the pointer. One that is picked colors the whole gallery, to see it on
+// every page.
 
 // schemeNames are the choices of a scheme, first the gallery's own colors.
 func schemeNames() []string {
@@ -60,20 +43,29 @@ func (g *gallery) ofScheme(names []string) []string {
 	return append(names[:len(names):len(names)], "From the scheme")
 }
 
-// schemeTheme is the theme a small app is drawn with, made when it is first seen.
-func (g *gallery) schemeTheme(s rime.Scheme) *rime.Theme {
-	key := schemeKey{s.Name, g.th.Dark}
-	if g.schemes[key] == nil {
-		th := rime.New(key.dark, g.shaper, rime.Accent{})
-		th.SetScheme(s)
-		g.schemes[key] = th
-	}
-	return g.schemes[key]
+// schemeLook is what a tile is drawn with, made when it is first seen.
+type schemeLook struct {
+	th    *rime.Theme
+	scene *scene
 }
 
 type schemeKey struct {
 	name string
 	dark bool
+}
+
+func (g *gallery) schemeLook(s rime.Scheme) schemeLook {
+	key := schemeKey{s.Name, g.th.Dark}
+	look, ok := g.schemes[key]
+	if !ok {
+		look = schemeLook{rime.New(key.dark, g.shaper, rime.Accent{}), newScene(s, key.dark)}
+		look.th.SetScheme(s)
+		g.schemes[key] = look
+	}
+	if g.near[s.Name] == nil {
+		g.near[s.Name] = new(rime.Ease)
+	}
+	return look
 }
 
 func (g *gallery) schemePage(gtx layout.Context) layout.Dimensions {
@@ -93,7 +85,7 @@ func (g *gallery) schemePage(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(rime.SpaceM)}.Layout(gtx,
 					layout.Rigid(th.Strong(rime.Subtitle, th.Fg1, rime.SchemeKinds[i]).Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						gap := gtx.Dp(rime.SpaceM)
+						gap := gtx.Dp(rime.SpaceL)
 						across := max(1, (gtx.Constraints.Max.X+gap)/(gtx.Dp(tileLeast)+gap))
 						wide := (gtx.Constraints.Max.X - (across-1)*gap) / across
 						for i, tile := range tiles {
@@ -102,7 +94,7 @@ func (g *gallery) schemePage(gtx layout.Context) layout.Dimensions {
 								return tile(gtx)
 							}
 						}
-						return wrap(gtx, rime.SpaceM, layout.Start, tiles...)
+						return wrap(gtx, rime.SpaceL, layout.Start, tiles...)
 					}))
 			})
 		})
@@ -115,109 +107,71 @@ func (g *gallery) schemePage(gtx layout.Context) layout.Dimensions {
 }
 
 const (
-	tileLeast unit.Dp = 250 // how narrow a tile gets before there is one less in a line
-	appWide   unit.Dp = 440 // the small app, before it is drawn smaller
-	appHigh   unit.Dp = 270
-	appSide   unit.Dp = 124
-	appBars   unit.Dp = 64
+	tileLeast unit.Dp = 230 // how narrow a tile gets before there is one less in a line
+	closeWide unit.Dp = 200 // the close-up, before it is drawn larger
 )
 
-// schemeTile is a small app in the colors of s, which is number at.
+// schemeTile is s, which is number at: its scene, and under the pointer or with
+// the keys on it a window in its colors, close up.
 func (g *gallery) schemeTile(gtx layout.Context, at int, s rime.Scheme) layout.Dimensions {
-	th, c := g.th, g.btn("scheme "+s.Name)
+	th, c, look := g.th, g.btn("scheme "+s.Name), g.schemeLook(s)
 	if c.Clicked(gtx) {
 		g.setScheme(at)
 		gtx.Execute(op.InvalidateCmd{})
 	}
-	return th.CardButton(gtx, c, s.Name, g.look.scheme == at, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return g.smallApp(gtx, s) }),
-			layout.Rigid(layout.Spacer{Height: rime.SpaceM}.Layout),
-			layout.Rigid(th.Strong(rime.Body, th.Fg1, s.Name).Layout),
-			layout.Rigid(th.Line(rime.Caption, th.Fg3, s.About).Layout))
-	})
+	var to float32
+	if c.Hovered() || gtx.Focused(c) {
+		to = 1
+	}
+	near := g.near[s.Name].Step(gtx, to, 90*time.Millisecond)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.PictureButton(gtx, c, s.Name, g.look.scheme == at, func(gtx layout.Context) layout.Dimensions {
+				wide := gtx.Constraints.Max.X
+				gtx.Constraints = layout.Exact(image.Pt(wide, wide*sceneHigh/sceneWide))
+				if near > 0 {
+					closeUp(gtx, look.th)
+				}
+				if near < 1 {
+					defer paint.PushOpacity(gtx.Ops, 1-near).Pop()
+					look.scene.layout(gtx)
+				}
+				return layout.Dimensions{Size: gtx.Constraints.Max}
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: rime.SpaceS}.Layout),
+		layout.Rigid(th.Strong(rime.Body, th.Fg1, s.Name).Layout),
+		layout.Rigid(th.Line(rime.Caption, th.Fg3, s.About).Layout))
 }
 
-// smallApp is a window as wide as there is room, with everything in it smaller.
-func (g *gallery) smallApp(gtx layout.Context, s rime.Scheme) layout.Dimensions {
-	th, app := g.schemeTheme(s), samples[s.Kind]
-	by := float32(gtx.Constraints.Max.X) / float32(gtx.Dp(appWide))
+// closeUp is the corner of a window, with everything in it larger.
+func closeUp(gtx layout.Context, th *rime.Theme) {
+	by := float32(gtx.Constraints.Max.X) / float32(gtx.Dp(closeWide))
 	gtx.Metric.PxPerDp *= by
 	gtx.Metric.PxPerSp *= by
-	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(appHigh))
-	gtx.Constraints = layout.Exact(size)
-	defer rime.Shape(gtx, size, rime.RadiusL).Push(gtx.Ops).Pop()
 	th.Backdrop(gtx, false)
-	layout.UniformInset(rime.SpaceM).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Gap: gtx.Dp(rime.SpaceM)}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Max.X = gtx.Dp(appSide)
-				return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-					return layout.UniformInset(rime.SpaceS).Layout(gtx, func(gtx layout.Context) layout.Dimensions { return appNav(gtx, th, app) })
-				})
-			}),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
-					return layout.UniformInset(rime.SpaceL).Layout(gtx, func(gtx layout.Context) layout.Dimensions { return appPage(gtx, th, app) })
-				})
-			}))
-	})
-	return layout.Dimensions{Size: size}
-}
-
-// appNav is the side of the small app: its name, and its pages with the first one open.
-func appNav(gtx layout.Context, th *rime.Theme, app sample) layout.Dimensions {
-	line := func(icon, name string, fill, tone, fg color.NRGBA) layout.FlexChild {
+	defer op.Offset(image.Pt(gtx.Dp(rime.SpaceXL), gtx.Dp(rime.SpaceL))).Push(gtx.Ops).Pop()
+	size := gtx.Constraints.Max // it goes on past the edge of the picture
+	th.Shadow(gtx, size, rime.RadiusL, rime.SpaceM)
+	rime.Fill(gtx, size, rime.RadiusL, th.Page)
+	th.Rim(gtx, size, rime.RadiusL)
+	gtx.Constraints.Min = image.Point{}
+	bar := func(wide unit.Dp, c color.NRGBA) layout.FlexChild {
 		return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			return rime.Panel(gtx, fill, color.NRGBA{}, rime.RadiusM, layout.UniformInset(rime.SpaceS), func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Alignment: layout.Middle, Gap: gtx.Dp(rime.SpaceS)}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return rime.Icon(gtx, icon, 18, tone) }),
-					layout.Rigid(th.Label(rime.List, fg, name).Layout))
-			})
+			size := image.Pt(gtx.Dp(wide), gtx.Dp(rime.SpaceSNudge))
+			rime.Fill(gtx, size, rime.RadiusC, c)
+			return layout.Dimensions{Size: size}
 		})
 	}
-	none := color.NRGBA{}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		line(app.icon, app.name, none, th.BrandFg, th.Fg1),
-		layout.Rigid(layout.Spacer{Height: rime.SpaceS}.Layout),
-		line(app.icons[0], app.pages[0], th.Picked, th.Fg1, th.Fg1),
-		line(app.icons[1], app.pages[1], none, th.Fg2, th.Fg2),
-		line(app.icons[2], app.pages[2], none, th.Fg2, th.Fg2))
-}
-
-// appPage is the page that is open in it: bars, a message, and the main button.
-func appPage(gtx layout.Context, th *rime.Theme, app sample) layout.Dimensions {
-	return layout.Flex{Axis: layout.Vertical, Spacing: layout.SpaceBetween}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, th.Strong(rime.Subtitle, th.Fg1, app.title).Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.Badge(gtx, app.badge, th.BrandBg, th.BrandFg)
-				}))
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			size, n := image.Pt(gtx.Constraints.Max.X, gtx.Dp(appBars)), len(app.bars)
-			step := (size.X + gtx.Dp(rime.SpaceS)) / n
-			for i, v := range app.bars {
-				high := int(v * float64(size.Y))
-				bar := op.Offset(image.Pt(i*step, size.Y-high)).Push(gtx.Ops)
-				rime.Fill(gtx, image.Pt(step-gtx.Dp(rime.SpaceS), high), rime.SpaceXS, th.Brand)
-				bar.Pop()
-			}
-			return layout.Dimensions{Size: size}
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Message(gtx, th.Label(rime.List, th.Fg1, app.says).Layout)
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			button := func(name string, fill, fg color.NRGBA) layout.FlexChild {
-				return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return rime.Panel(gtx, fill, color.NRGBA{}, rime.RadiusC, layout.Inset{Top: rime.SpaceS, Bottom: rime.SpaceS, Left: rime.SpaceL, Right: rime.SpaceL}, th.Label(rime.List, fg, name).Layout)
-				})
-			}
-			return layout.Flex{Gap: gtx.Dp(rime.SpaceS)}.Layout(gtx, button(app.act, th.Brand, th.OnBrand), button("Later", th.Control, th.Fg1))
-		}))
+	layout.UniformInset(rime.SpaceL).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(rime.SpaceSNudge)}.Layout(gtx,
+			layout.Rigid(th.Strong(rime.Title, th.Fg1, "Hello").Layout),
+			bar(96, th.Stroke1), bar(68, th.Control),
+			layout.Rigid(layout.Spacer{Height: rime.SpaceXXS}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return rime.Panel(gtx, th.Brand, color.NRGBA{}, rime.RadiusC, layout.Inset{Top: rime.SpaceXS, Bottom: rime.SpaceXS, Left: rime.SpaceM, Right: rime.SpaceM}, th.Label(rime.Caption, th.OnBrand, "Start").Layout)
+			}))
+	})
 }
 
 // schemePicker is a menu of them all.

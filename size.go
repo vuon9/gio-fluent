@@ -191,6 +191,7 @@ const (
 	smallDot unit.Dp = 6 // for what changed
 
 	markSize   unit.Dp = 18 // a checkbox and a radio button
+	markLarge  unit.Dp = 24 // the tick on a picture that is picked
 	markIn     unit.Dp = 2  // from its edge to what is in it
 	switchWide unit.Dp = 44
 	switchHigh unit.Dp = 24

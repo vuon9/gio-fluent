@@ -126,7 +126,8 @@ type gallery struct {
 	menubar    menubar
 	drawers    drawers
 	column     rime.SideColumn
-	schemes    map[schemeKey]*rime.Theme
+	schemes    map[schemeKey]schemeLook
+	near       map[string]*rime.Ease // from the scene of a scheme to its close-up
 	codes      codes
 	people     people
 	bars       bars
@@ -153,7 +154,8 @@ func newGallery() *gallery {
 		on:         map[string]bool{"smooth": true, "switch on": true, "no switch on": true, "backup": true, "no backup": true, "toggle on": true, "check on": true, "in Letters": true, "builds": true, "asked": true, "Bold": true, "column Owner": true, "day Monday": true, "day Tuesday": true, "day Wednesday": true, "day Friday": true, "column Status": true, "no check on": true, "notify": true, "thinking": true},
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
-		schemes:    map[schemeKey]*rime.Theme{},
+		schemes:    map[schemeKey]schemeLook{},
+		near:       map[string]*rime.Ease{},
 		parts:      newParts(),
 		pops:       newFilters(),
 		lookup:     newLookup(),

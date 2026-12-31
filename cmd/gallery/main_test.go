@@ -381,6 +381,37 @@ func TestSchemes(t *testing.T) {
 	}
 }
 
+// The scene of a color scheme turns into a close-up of a window under the
+// pointer, and with the keys on it.
+func TestSchemeCloseUp(t *testing.T) {
+	s := newScreen("Color schemes")
+	closeUp := func() bool { _, ok := s.find("Hello"); return ok }
+	settle := func() {
+		for range 60 {
+			s.frame()
+		}
+	}
+	b, _ := s.find("Kyoto")
+	for _, tt := range []struct {
+		name string
+		do   func()
+		want bool
+	}{
+		{"at first", func() {}, false},
+		{"pointer on it", func() {
+			s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(float32(b.Min.X+20), float32(b.Min.Y+20))})
+		}, true},
+		{"pointer off it", func() { s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(1, 1)}) }, false},
+		{"keys on it", func() { s.r.Source().Execute(key.FocusCmd{Tag: s.g.btn("scheme Kyoto")}) }, true},
+	} {
+		tt.do()
+		settle()
+		if closeUp() != tt.want {
+			t.Fatalf("%s: a close-up is %v, want %v", tt.name, closeUp(), tt.want)
+		}
+	}
+}
+
 // Picking a tab moves no other tab.
 func TestTabsStay(t *testing.T) {
 	s := newScreen("Tabs")
