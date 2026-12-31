@@ -55,7 +55,7 @@ func write(out string) error {
 	if err != nil {
 		return err
 	}
-	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
+	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "stylesheet": stylesheet, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
 	for _, p := range pages {
 		var b strings.Builder
 		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "About": p.about, "Moved": moved,
@@ -258,6 +258,13 @@ func icon(name string) (template.HTML, error) {
 	}
 	path, _, _ = strings.Cut(path, "\n")
 	return template.HTML(`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="` + path + `"/></svg>`), nil
+}
+
+// stylesheet is the address of style.css. It is a new one when the file changes,
+// because a browser keeps the file for hours, longer than a page.
+func stylesheet() (string, error) {
+	b, err := fs.ReadFile(root, "site/style.css")
+	return fmt.Sprintf("/style.css?v=%.4x", sha256.Sum256(b)), err
 }
 
 // Source is the code of an example.
