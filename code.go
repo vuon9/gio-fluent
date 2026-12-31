@@ -74,6 +74,8 @@ const (
 	CodeTag
 	CodeAdded // of a diff
 	CodeRemoved
+	CodeVariable
+	CodeBuiltin // a type of the language itself, such as string
 	codeKinds
 )
 

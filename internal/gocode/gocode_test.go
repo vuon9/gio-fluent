@@ -25,7 +25,7 @@ func TestColors(t *testing.T) {
 		}
 	}
 	for text, kind := range map[string]rime.CodeKind{"package": rime.CodeKeyword, "// é": rime.CodeComment, "T": rime.CodeType, "`one": rime.CodeString,
-		"two`": rime.CodeString, "1": rime.CodeConstant, "f": rime.CodeFunction, "bool": rime.CodeType, "s": rime.CodePlain} {
+		"two`": rime.CodeString, "1": rime.CodeConstant, "f": rime.CodeFunction, "bool": rime.CodeBuiltin, "s": rime.CodeVariable, "(": rime.CodePlain} {
 		if k, ok := got[text]; !ok || k != kind {
 			t.Errorf("%q is %d, not %d", text, k, kind)
 		}

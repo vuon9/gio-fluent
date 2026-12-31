@@ -8,8 +8,8 @@ import (
 )
 
 func TestSetCodeTheme(t *testing.T) {
-	navy, mint, gray := rgb(0x0a3069), rgb(0x9fefc0), rgb(0x505050)
-	both := CodeTheme{Day: CodeColors{CodePlain: navy, CodeString: navy}, Night: CodeColors{CodePlain: mint, CodeString: mint}}
+	navy, mint, gray, white, black := rgb(0x0a3069), rgb(0x9fefc0), rgb(0x505050), rgb(0xf0f0f0), rgb(0x101010)
+	both := CodeTheme{Day: CodeColors{CodePlain: black, CodeString: navy}, Night: CodeColors{CodePlain: white, CodeString: mint}}
 	day, night := New(false, nil, Accent{}).Fg1, New(true, nil, Accent{}).Fg1
 	for _, tt := range []struct {
 		name          string
@@ -17,10 +17,11 @@ func TestSetCodeTheme(t *testing.T) {
 		theme         CodeTheme
 		plain, quoted color.NRGBA
 	}{
-		{"by night", true, both, mint, mint},
-		{"by day", false, both, navy, navy},
+		{"by night", true, both, white, mint},
+		{"by day", false, both, black, navy},
 		{"by day, with only a night", false, CodeTheme{Night: both.Night}, day, rgb(0x13723a)},
 		{"by night, with only a day", true, CodeTheme{Day: both.Day}, night, rgb(0x6fa3f1)},
+		{"by day, with only a night of colored text", false, CodeTheme{Night: CodeColors{CodePlain: mint}}, rgb(0x13723a), day},
 		{"hard to read", true, CodeTheme{Night: CodeColors{CodeString: gray}}, night, rgb(0xa2a2a2)},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

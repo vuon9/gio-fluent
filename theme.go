@@ -137,7 +137,7 @@ func New(dark bool, shaper *text.Shaper, accent Accent) *Theme {
 		th.Edge = tint(white, 26)
 		th.Lit = rgb(0x665212)
 		th.CodeColors = CodeColors{CodeComment: rgb(0x9ba4b0), CodeKeyword: rgb(0xff8f87), CodeString: rgb(0xa5d6ff), CodeConstant: rgb(0x86c6ff), CodeFunction: rgb(0xd6b0ff),
-			CodeType: rgb(0xffb273), CodeTag: rgb(0x85e294), CodeAdded: rgb(0x85e294), CodeRemoved: rgb(0xffa7a0)}
+			CodeType: rgb(0xffb273), CodeTag: rgb(0x85e294), CodeAdded: rgb(0x85e294), CodeRemoved: rgb(0xffa7a0), CodeBuiltin: rgb(0xffb273)}
 	} else {
 		th.Bg1, th.Bg2, th.Bg3, th.Bg4 = alpha(white, 160), tint(black, 1.5), tint(black, 3), tint(black, 6)
 		th.Nav = rgb(0xf1f1f5)
@@ -151,7 +151,7 @@ func New(dark bool, shaper *text.Shaper, accent Accent) *Theme {
 		th.Edge = alpha(white, 230)
 		th.Lit = rgb(0xffdf6b)
 		th.CodeColors = CodeColors{CodeComment: rgb(0x57606a), CodeKeyword: rgb(0xb31d28), CodeString: rgb(0x0a3069), CodeConstant: rgb(0x0550ae), CodeFunction: rgb(0x6f42c1),
-			CodeType: rgb(0x8a3e00), CodeTag: rgb(0x116329), CodeAdded: rgb(0x116329), CodeRemoved: rgb(0x9a1c26)}
+			CodeType: rgb(0x8a3e00), CodeTag: rgb(0x116329), CodeAdded: rgb(0x116329), CodeRemoved: rgb(0x9a1c26), CodeBuiltin: rgb(0x8a3e00)}
 	}
 	th.tints = [4]uint8{th.Haze.A, th.Pane.A, th.Frosted.A, th.Page.A}
 	th.mat = material.NewTheme()
