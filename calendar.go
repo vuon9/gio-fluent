@@ -111,12 +111,16 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 		if th.l.fill {
 			wide = max(gtx.Constraints.Min.X-2*gtx.Dp(SpaceL), 0)
 		}
-		return th.shell(gtx, bg, func(bg color.NRGBA) layout.Dimensions {
+		d := th.shell(gtx, bg, func(bg color.NRGBA) layout.Dimensions {
 			return box(gtx, ControlHeight, SpaceL, RadiusC, bg, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = wide
 				return th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon)(gtx)
 			})
 		})
+		if th.l.wrong {
+			Border(gtx, d.Size, RadiusC, th.Danger)
+		}
+		return d
 	})
 	last := &c.nav[3]
 	if c.withTime {

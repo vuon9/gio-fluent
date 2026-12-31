@@ -127,10 +127,10 @@ func (th *Theme) FieldOf(gtx layout.Context, f *Field, value string, control lay
 	f.face = func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 		m := op.Record(gtx.Ops)
-		was := th.l.fill
-		th.l.fill = true
+		fill, wrong := th.l.fill, th.l.wrong
+		th.l.fill, th.l.wrong = true, f.Err != ""
 		d := control(gtx)
-		th.l.fill = was
+		th.l.fill, th.l.wrong = fill, wrong
 		call := m.Stop()
 		ring := gtx.Dp(ringOut)
 		defer clip.Rect(image.Rectangle{Max: d.Size}.Inset(-ring)).Push(gtx.Ops).Pop()

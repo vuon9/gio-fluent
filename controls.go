@@ -641,7 +641,8 @@ func (th *Theme) RingIn(gtx layout.Context, size unit.Dp, frac float32, c color.
 }
 
 // RingOf is a RingIn around something, such as the time that is left: w is in the
-// middle of it. thick is how wide its line is.
+// middle of it. It has room for a number and a word. A longer text, such as a name,
+// goes under the ring. thick is how wide its line is.
 func (th *Theme) RingOf(gtx layout.Context, size, thick unit.Dp, frac float32, c color.NRGBA, w layout.Widget) layout.Dimensions {
 	d := th.ring(gtx, size, thick, frac, c)
 	in := max(d.Size.X-2*gtx.Dp(thick), 0)

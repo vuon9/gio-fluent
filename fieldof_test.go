@@ -288,3 +288,45 @@ func TestFieldOfWide(t *testing.T) {
 		})
 	})
 }
+
+// A select and a date picker get the red edge that a text field has, when their
+// field has an error.
+func TestFieldOfWrong(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	m, p := &Menu{Field: true}, new(DatePicker)
+	for name, control := range map[string]layout.Widget{
+		"a select": func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.Menu(gtx, m, "", "One", nil, false)
+			return d
+		},
+		"a date": func(gtx layout.Context) layout.Dimensions {
+			d, _ := th.DatePicker(gtx, p)
+			return d
+		},
+	} {
+		for _, err := range []string{"", "This is needed."} {
+			size := image.Pt(200, 90)
+			w, e := headless.NewWindow(size.X, size.Y)
+			if e != nil {
+				t.Skip(e)
+			}
+			ops := new(op.Ops)
+			gtx := layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(size)}
+			paint.Fill(ops, black)
+			th.Begin(gtx)
+			th.FieldOf(gtx, &Field{Err: err}, "", control)
+			th.End(gtx)
+			img := image.NewRGBA(image.Rectangle{Max: size})
+			if e := w.Frame(ops); e != nil {
+				t.Fatal(e)
+			}
+			if e := w.Screenshot(img); e != nil {
+				t.Fatal(e)
+			}
+			w.Release()
+			if c := img.RGBAAt(size.X/2, 0); (c.R > c.B+50) != (err != "") {
+				t.Errorf("%s with the error %q has the edge %v", name, err, c)
+			}
+		}
+	}
+}

@@ -192,6 +192,8 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 		edge := transparent
 		if th.l.still {
 			bg, edge = transparent, th.Stroke1
+		} else if m.Field && th.l.wrong {
+			edge = th.Danger
 		}
 		return Panel(gtx, bg, edge, RadiusC, layout.Inset{}, tall(h, in, func(gtx layout.Context) layout.Dimensions {
 			end := func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "chevron_down", icon16, th.Fg3) }
