@@ -33,12 +33,12 @@ PICTURES=. go test .</code></pre>
 	<h3>A last check</h3>
 	<p>Look at both pictures. Then draw the other states too: a dialog, a notification, an empty list, and the smallest window. Ask of each picture:</p>
 	<ul>
-		<li><b>Is anything covered?</b> A notification stays for seconds. Give <code>Toasts</code> the <code>Corner</code> where no button, total or field is.</li>
+		<li><b>Is anything covered?</b> A notification lies over the window for seconds. Give <code>Toasts</code> the <code>Corner</code> with nothing in it, such as under a short pane at the side. A small window has no such corner. There, say it in the window itself, in the text that tells how things are or with <a href="/docs/components/#alerts"><code>th.Alert</code></a>. What a person sees happen, such as a new row, needs no notification.</li>
 		<li><b>Is anything cut off?</b> Dates, names and sums need all of their width. A <code>Column</code> with <code>Fit</code> has it.</li>
 		<li><b>Does it line up?</b> What belongs in the middle is there, and the room at the edges is the same.</li>
 		<li><b>Does one thing stand out?</b> The number or the name that matters most is the largest, and it is there once.</li>
 		<li><b>Does it read well in dark and in light?</b></li>
-		<li><b>Is every text true?</b> A question that says "This cannot be undone" has no Undo after it.</li>
+		<li><b>Is every text true?</b> A question that says "This cannot be undone" has no Undo after it. A search that finds nothing does not say "Nothing yet".</li>
 	</ul>
 
 	<h2 id="narrow">The side column, and a narrow window</h2>
@@ -50,6 +50,7 @@ PICTURES=. go test .</code></pre>
 	<p>The controls work with the keyboard by themselves: Tab goes from one to the next, and Enter or Space presses one. These are for your app to add:</p>
 	<ul>
 		<li><b>A shortcut</b> is a <code>key.Filter</code> of Gio, as for the command palette in <code>update</code>. <code>key.ModShortcut</code> is Cmd on macOS and Ctrl elsewhere.</li>
+		<li><b>Enter</b> in a field that stands alone does what the button beside it does. <a href="/docs/components/#enter">Make a <code>Form</code> of that field</a>.</li>
 		<li><b><code>th.Arrows</code></b> makes a few buttons one stop for Tab, with the arrow keys between them. Call it before radio buttons and the rows of a side column. A toolbar, tabs and a segmented switch do it themselves.</li>
 		<li><b><code>th.NoLoop</code></b> makes the arrow keys stop at the first and the last one. Else they go around.</li>
 		<li><b><code>Focus</code></b> of a dialog, a drawer or a popover says what has the keys when it opens, such as the first field in it.</li>
