@@ -114,11 +114,12 @@ func TestToastLine(t *testing.T) {
 		name   string
 		toast  Toast
 		beside bool
+		short  bool // it takes no more room than it needs
 	}{
-		{"a text", Toast{Text: "Deleted 2 files"}, true},
-		{"a title", Toast{Title: "Deleted 2 files"}, true},
-		{"both", Toast{Title: "Deleted", Text: "2 files"}, false},
-		{"a text that needs the room", Toast{Text: "Deleted 2 files from the shared folder of the team"}, false},
+		{"a text", Toast{Text: "Deleted 2 files"}, true, true},
+		{"a title", Toast{Title: "Deleted 2 files"}, true, true},
+		{"both", Toast{Title: "Deleted", Text: "2 files"}, false, true},
+		{"a text that needs the room", Toast{Text: "Deleted 2 files from the shared folder of the team"}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tt := newToastTest()
@@ -128,6 +129,9 @@ func TestToastLine(t *testing.T) {
 			text, undo := tt.where(cmp.Or(tc.toast.Text, tc.toast.Title)), tt.where("Undo")
 			if beside := undo.Y-text.Y < 6; beside != tc.beside {
 				t.Errorf("the text is at %v and the button at %v", text, undo)
+			}
+			if short := text.X > 800-300; short != tc.short {
+				t.Errorf("the text is at %v, in a window 800 wide", text)
 			}
 		})
 	}
