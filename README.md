@@ -8,7 +8,7 @@
 
 **[Get started](https://rimeui.dev/docs/)** · **[Try it in your browser](https://rimeui.dev/gallery/)** · **[Components](https://rimeui.dev/docs/components/)** · **[Examples](https://rimeui.dev/docs/examples/)**
 
-<a href="https://www.youtube.com/watch?v=XQQz9Mxgqe4"><img src="images/video.webp" alt="Play the video, half a minute, with music"></a>
+<a href="https://www.youtube.com/watch?v=srIl6v8Ubss"><img src="images/video.webp" alt="Play the video, 48 seconds, with music"></a>
 
 </div>
 

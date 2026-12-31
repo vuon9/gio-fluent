@@ -33,7 +33,7 @@ img { display: block; max-width: 100%; height: auto; }
 .tabs a:hover { background: var(--well); }
 .tabs a[aria-current] { background: light-dark(#ffffffb0, #ffffff2e); }
 @media (prefers-reduced-motion: reduce) { .slides { scroll-behavior: auto; } }
-.video svg { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; padding: 20px; border-radius: 99px; fill: #fff; background: #1c1f2ea0; backdrop-filter: blur(14px); transition: background .15s; }
+.video svg { position: absolute; inset: 0; margin: auto; width: 76px; height: 76px; padding: 20px; border-radius: 99px; fill: #fff; background: #1c1f2ea0; backdrop-filter: blur(14px); box-shadow: 0 0 0 3px #fff; transition: background .15s; }
 .video:hover svg { background: var(--brand); }
 .news { margin: -14px 0 26px; }
 .news a { display: inline-block; padding: 5px 16px; border-radius: 99px; background: light-dark(#ffffff80, #ffffff1c); color: var(--fg); font-size: 14px; text-decoration: none; }
@@ -82,6 +82,7 @@ footer button { margin-left: 14px; padding: 0; border: 0; background: none; colo
 .changelog details ul { columns: 2; gap: 32px; font-size: 14px; }
 .changelog details li { break-inside: avoid; }
 @media (max-width: 760px) {
+	.video svg { width: 52px; height: 52px; padding: 13px; }
 	.changelog :is(article, article:nth-of-type(even), .two) { grid-template-columns: minmax(0, 1fr); }
 	.changelog article:nth-of-type(even) > :first-child { order: 0; }
 	.changelog details ul { columns: 1; }

@@ -18,7 +18,7 @@
 	{{with index .Releases 0}}<p class="news"><a data-track="open_changelog" href="/changelog/"><b>New in {{.Version}}</b> {{.Title}}</a></p>{{end}}
 	<p class="tabs"><a href="#video" aria-current="true">Video</a>{{range .Slides}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}</p>
 	<div class="slides" tabindex="0" role="region" aria-label="A video, and pictures of the gallery">
-		<a class="video" id="video" data-track="play_video" href="https://www.youtube.com/watch?v=XQQz9Mxgqe4" aria-label="Play the video, half a minute, with music">
+		<a class="video" id="video" data-track="play_video" href="https://www.youtube.com/watch?v=srIl6v8Ubss" aria-label="Play the video, 48 seconds, with music">
 			<img src="/pictures/video.webp" width="1600" height="900" alt="">
 			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>
 		</a>
@@ -72,7 +72,7 @@
 		if (e.metaKey || e.ctrlKey) return; // in a new tab, as any link
 		e.preventDefault();
 		const player = Object.assign(document.createElement("iframe"), {
-			src: "https://www.youtube-nocookie.com/embed/XQQz9Mxgqe4?autoplay=1&rel=0", allow: "autoplay; fullscreen; picture-in-picture", title: "rime in half a minute" });
+			src: "https://www.youtube-nocookie.com/embed/srIl6v8Ubss?autoplay=1&rel=0", allow: "autoplay; fullscreen; picture-in-picture", title: "rime in 48 seconds" });
 		const box = Object.assign(document.createElement("div"), { className: "video", id: "video" });
 		box.append(player);
 		e.currentTarget.replaceWith(box);
