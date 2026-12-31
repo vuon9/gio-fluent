@@ -381,6 +381,18 @@ func TestSchemes(t *testing.T) {
 	}
 }
 
+// A color scheme picked in the settings is that of the row under it too.
+func TestSchemeInSettings(t *testing.T) {
+	s := newScreen("Settings")
+	s.click(t, "rime") // the lower of the two, which is the code colors
+	s.click(t, "Dracula")
+	s.click(t, "rime")
+	s.click(t, "Kyoto")
+	if s.g.th.Brand != rime.SchemeKyoto.Night.Accent {
+		t.Fatalf("the accent is %s", rime.Hex(s.g.th.Brand))
+	}
+}
+
 // Code colors change all code of the gallery, and stay with another color scheme.
 func TestCodeThemes(t *testing.T) {
 	s := newScreen("Code colors")

@@ -27,7 +27,9 @@ func (g *gallery) settingsPage(gtx layout.Context) layout.Dimensions {
 			return th.Group(gtx, "Look",
 				th.Setting("Theme", "", g.pick("set theme", &g.look.dark, themes)),
 				th.Setting("Color scheme", "The accent, the glass and what is behind it", g.schemePicker),
-				th.Setting("Accent", "The main button, and what is on", g.pick("set accent", &g.look.hue, g.ofScheme(names))),
+				th.Setting("Accent", "The main button, and what is on", func(gtx layout.Context) layout.Dimensions {
+					return g.pick("set accent", &g.look.hue, g.ofScheme(names))(gtx) // after a pick of the row above
+				}),
 				th.Setting("Code colors", "Of all code, in any color scheme", g.pick("set code", &g.look.code, codeThemeNames())),
 				th.Setting("Corners", "Of the panes and all controls", func(gtx layout.Context) layout.Dimensions {
 					return layout.Inset{Top: rime.SpaceM, Bottom: rime.SpaceMNudge}.Layout(gtx, g.corners)
