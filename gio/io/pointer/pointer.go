@@ -40,7 +40,7 @@ type Event struct {
 	Scroll f32.Point
 	// Steps says that Scroll is of a wheel that turns in steps, and
 	// not of a trackpad, which moves smoothly by itself. Only macOS
-	// sets it.
+	// and browsers set it.
 	Steps bool
 	// Modifiers is the set of active modifiers when
 	// the mouse button was pressed.

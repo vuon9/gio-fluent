@@ -727,6 +727,13 @@ func (w *window) pointerEvent(kind pointer.Kind, dx, dy float32, e js.Value) {
 		X: dx * scale,
 		Y: dy * scale,
 	}
+	// A browser does not say what turned the wheel. A step of a mouse wheel is
+	// 120 in these old units, and a trackpad moves by any amount.
+	steps := false
+	if kind == pointer.Scroll {
+		wx, wy := e.Get("wheelDeltaX").Int(), e.Get("wheelDeltaY").Int()
+		steps = e.Get("deltaMode").Int() != 0 || wx%120 == 0 && wy%120 == 0
+	}
 	t := time.Duration(e.Get("timeStamp").Int()) * time.Millisecond
 	jbtns := e.Get("buttons").Int()
 	var btns pointer.Buttons
@@ -745,6 +752,7 @@ func (w *window) pointerEvent(kind pointer.Kind, dx, dy float32, e js.Value) {
 		Buttons:   btns,
 		Position:  pos,
 		Scroll:    scroll,
+		Steps:     steps,
 		Time:      t,
 		Modifiers: modifiersFor(e),
 	})
