@@ -19,7 +19,7 @@ const noteFor = 1600 * time.Millisecond
 type Note struct {
 	text string
 	at   time.Time   // when it was said, or zero until the next frame
-	org  image.Point // the pointer's place on the control
+	org  image.Point // the control's place in the window
 }
 
 // Say shows text, in place of what it said before.
@@ -27,7 +27,7 @@ func (n *Note) Say(text string) { n.text, n.at = text, time.Time{} }
 
 // NoteFor shows n over c, which has the size d. Call it after c each frame.
 func (th *Theme) NoteFor(gtx layout.Context, n *Note, c *widget.Clickable, d layout.Dimensions) {
-	track(gtx, &n.org, d.Size)
+	locate(gtx, &n.org, d.Size)
 	if n.text == "" {
 		return
 	}
@@ -56,7 +56,7 @@ func (th *Theme) NoteFor(gtx layout.Context, n *Note, c *widget.Clickable, d lay
 	})
 	call := rec.Stop()
 	gap := gtx.Dp(SpaceXS)
-	x, y := th.place(gtx, th.where(gtx, c, n.org), (d.Size.X-card.Size.X)/2, -card.Size.Y-gap, d.Size.Y+gap, card.Size)
+	x, y := th.place(gtx, n.org, (d.Size.X-card.Size.X)/2, -card.Size.Y-gap, d.Size.Y+gap, card.Size)
 	off := op.Offset(image.Pt(x, y)).Push(gtx.Ops)
 	area := clip.Rect{Max: card.Size}.Push(gtx.Ops)
 	semantic.LabelOp(n.text).Add(gtx.Ops)

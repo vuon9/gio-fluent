@@ -97,6 +97,32 @@ func (th *Theme) CardButton(gtx layout.Context, c *widget.Clickable, name string
 	})
 }
 
+// PictureButton is a picture to press, one of a few to choose from: w with soft
+// corners, and an edge and a tick in the accent when it is picked. name is what
+// a screen reader calls it.
+func (th *Theme) PictureButton(gtx layout.Context, c *widget.Clickable, name string, picked bool, w layout.Widget) layout.Dimensions {
+	defer th.dim(gtx)()
+	return th.press(gtx, c, semantic.Button, name, RadiusL, func(gtx layout.Context) layout.Dimensions {
+		semantic.SelectedOp(picked).Add(gtx.Ops)
+		m := op.Record(gtx.Ops)
+		d := w(gtx)
+		draw := m.Stop()
+		in := Shape(gtx, d.Size, RadiusL).Push(gtx.Ops)
+		draw.Add(gtx.Ops)
+		in.Pop()
+		if picked {
+			paint.FillShape(gtx.Ops, th.Brand, ring(gtx, d.Size, RadiusL, ringWide))
+			mark, in := gtx.Dp(markLarge), gtx.Dp(SpaceM)
+			defer op.Offset(image.Pt(d.Size.X-mark-in, in)).Push(gtx.Ops).Pop()
+			gtx.Constraints = layout.Exact(image.Pt(mark, mark))
+			th.Shadow(gtx, gtx.Constraints.Max, markLarge/2, SpaceXS)
+			Fill(gtx, gtx.Constraints.Max, markLarge/2, th.Brand)
+			layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "checkmark", icon16, th.OnBrand) })
+		}
+		return d
+	})
+}
+
 // Kind is a button's look.
 type Kind int
 
@@ -441,7 +467,7 @@ func (th *Theme) tip(gtx layout.Context, c *widget.Clickable, keys bool, d layou
 	l.tipAtPtr = !keys
 	switch {
 	case keys:
-		l.tipOrg = th.where(gtx, c, *at)
+		l.tipOrg = gtx.Source.FocusBounds().Min
 	case c == nil || c.Hovered(): // and not on the title
 		l.tipOrg = l.ptr.Sub(*at)
 	}

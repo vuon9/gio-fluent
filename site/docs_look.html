@@ -22,6 +22,20 @@
 	<p><code>rime.NewAccent</code> makes all shades of the accent from one color. White text has to be easy to read on it. The accent is for the main button and for what is on. The panes stay neutral.</p>
 	<p>For what you draw yourself, take the colors from the theme: <code>th.Fg1</code> to <code>th.Fg3</code> for text, from the strongest to the quietest, and <code>th.Success</code>, <code>th.Warning</code> and <code>th.Danger</code> for how something is. For kinds of things, such as categories, <a href="/docs/components/#badges"><code>th.Hue</code></a> has 8 colors.</p>
 
+	<h2 id="schemes">Color schemes</h2>
+	<p>A <code>Scheme</code> is the colors of a whole app: the accent, the glass, the text, and what is behind the glass, in dark and in light. <code>rime.Schemes</code> has 18 that are ready: moods such as <code>rime.SchemeCalm</code>, places such as <code>rime.SchemeHoiAn</code>, famous themes such as <code>rime.SchemeNord</code>, and pop culture such as <code>rime.SchemeSynthwave</code>. The Color schemes page of the <a target="_blank" href="/gallery/">gallery</a> has a drawing for each, and a window in its colors under the pointer. Click one, and the whole gallery wears it.</p>
+	<pre><code>th := rime.New(dark, shaper, rime.Accent{})
+th.SetScheme(rime.SchemeHoiAn)</code></pre>
+	<p>Or fill in a <code>rime.Scheme</code> of your own. You pick the hues, and <code>SetScheme</code> makes the quieter text, and text in the accent, strong enough to read on your glass. Call <code>th.SetRoom</code> or <code>th.SetOpacity</code> after it to change these on their own.</p>
+
+	<h2 id="code">Code colors</h2>
+	<p>Code has colors of its own, which go with any color scheme. <code>rime.CodeThemes</code> has 20 that are ready, from the most installed open source themes of VS Code, such as <code>rime.CodeThemeGitHub</code>, <code>rime.CodeThemeDracula</code> and <code>rime.CodeThemeCatppuccin</code>. The Code colors page of the <a target="_blank" href="/gallery/">gallery</a> shows them all.</p>
+	<pre><code>th.SetScheme(rime.SchemeHoiAn)
+th.SetCodeTheme(rime.CodeThemeDracula)</code></pre>
+	<p>Call <code>SetCodeTheme</code> after <code>SetScheme</code>: it makes a color stronger where it is hard to read on your glass. Ten of the 20 are only for the dark, and in the light it makes theirs darker in the same hue. An app can fill in a <code>rime.CodeTheme</code> of its own, or set <code>th.CodeColors</code>, which stay just as they are:</p>
+	<pre><code>th.CodeColors[rime.CodeKeyword] = brand</code></pre>
+	<p>An app that ships rime ships the notices in <code>LICENSE-code-themes</code> with it.</p>
+
 	<h2 id="room">What is behind the glass</h2>
 	<p><code>th.SetRoom</code> picks the light behind the panes: <code>RoomSky</code>, <code>RoomDusk</code>, <code>RoomAurora</code>, or <code>RoomPlain</code> for none. <code>th.SetOpacity</code> sets how solid the panes are, from 20 to 100 percent. <code>RoomDesktop</code> shows the desktop, blurred. It works on macOS only, and needs a window that is see-through.</p>
 

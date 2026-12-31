@@ -86,6 +86,9 @@ func TestDisabledLooks(t *testing.T) {
 			{"card button", func(gtx layout.Context) layout.Dimensions {
 				return th.CardButton(gtx, c, "x", true, th.Text(Body, th.Fg1, "Card").Layout)
 			}},
+			{"picture button", func(gtx layout.Context) layout.Dimensions {
+				return th.PictureButton(gtx, c, "x", true, th.Text(Body, th.Fg1, "Picture").Layout)
+			}},
 			{"tabs", func(gtx layout.Context) layout.Dimensions {
 				return th.TabRow(gtx, new(Tabs), []Tab{{Label: "a.go"}, {Label: "b.go"}}, 0)
 			}},

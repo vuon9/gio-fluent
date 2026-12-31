@@ -30,6 +30,8 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 ## Where things are
 
 - **`theme.go`**: colors, fonts, and the accent. Start here.
+- **`scheme.go`**: the color schemes, which set all of these at once.
+- **`codetheme.go`**: the colors of code, apart from the schemes. A theme that is added needs its notice in `LICENSE-code-themes`, and a license that lets a closed app ship it.
 - **`size.go`**: every size: heights, the room in and between parts, the gap between panes, text sizes, and radii, for each of the sizes an app can pick.
 - **`corners.go`, `shape.go`, `glass.go`**: the choice of corners, the smooth corner curve, the panes, the blur, and the shadows.
 - **`controls.go`, `choice.go`, `field.go`, `autocomplete.go`, `combobox.go`, `codefield.go`, `listbox.go`, `match.go`, `form.go`, `readonly.go`, `number.go`, `menu.go`, `submenu.go`, `menubar.go`, `slider.go`, `toolbar.go`, `search.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
@@ -52,7 +54,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 ## How it looks
 
 - **Dark and light are equal.** Check both for every change.
-- **Glass is neutral.** The app's accent is only for the main button, what is on, and small touches.
+- **Glass is neutral.** The app's accent is only for the main button, what is on, and small touches. Only a `Scheme` that an app picks gives the glass a hue, and `TestSchemesAreReadable` checks all text on it.
 - **Two corner rules.** What is small and pressed is a pill. Rows and surfaces are soft, and what sits in a surface takes its radius less the gap between them. Use `RadiusC`, `RadiusM`, `RadiusL`, and `RadiusX`, never a number.
 - **Every size has a name in `size.go`.** Heights are `ControlHeight`, `RowHeight`, and such. The room in and between parts is one of the steps from `SpaceXXS` to `SpaceXL`. What belongs to one drawing, such as the knob of a switch, has a name there too. `TestSizesHaveNames` fails for a number anywhere else.
 - **Check a change in every size.** It is roomy at first, and an app can pick compact or dense, where the panes touch and are square. `SIZE=dense` before the command for the pictures draws them in that size.

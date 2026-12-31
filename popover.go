@@ -34,7 +34,7 @@ func (p *popover) update(gtx layout.Context, th *Theme) bool {
 			p.close(gtx, th)
 		} else {
 			m.Open, opened = true, true
-			th.opened(gtx, m, m.at, nil)
+			th.opened(gtx, m, nil)
 		}
 	}
 	if m.scrim.Clicked(gtx) {
@@ -61,7 +61,7 @@ func (p *popover) close(gtx layout.Context, th *Theme) {
 // is open. last is the last stop for Tab in w.
 func (th *Theme) popover(gtx layout.Context, p *popover, d layout.Dimensions, last event.Tag, w layout.Widget) {
 	m := &p.menu
-	track(gtx, &m.at, d.Size)
+	m.placed = locate(gtx, &m.org, d.Size)
 	if !m.Open {
 		return
 	}
@@ -125,9 +125,8 @@ type Popover struct {
 	since          time.Time
 	restAt, leftAt time.Time
 	onAt           time.Time       // since when the pointer or the keys are on the control
-	at, size       image.Point     // the pointer on the control, and how big that is
-	org            image.Point     // where it is in the window, once the pointer was on it
-	placed         bool            // it was
+	org, size      image.Point     // where the control is in the window, and how big
+	placed         bool            // org is known
 	box            image.Rectangle // the card, from the control
 	glide          glide           // from the one that was open before it
 	late           bool            // the keys may have to go back, once the click beside it is taken
@@ -153,11 +152,7 @@ func (th *Theme) Popover(gtx layout.Context, p *Popover, control, card layout.Wi
 	p.update(gtx, th)
 	d := control(gtx)
 	p.size = d.Size
-	was := p.at
-	track(gtx, &p.at, d.Size)
-	if p.Button.Hovered() || p.at != was {
-		p.org, p.placed = th.l.ptr.Sub(p.at), true
-	}
+	p.placed = locate(gtx, &p.org, d.Size)
 	if !p.Open {
 		return d
 	}
@@ -268,9 +263,6 @@ func (p *Popover) update(gtx layout.Context, th *Theme) {
 	switch {
 	case p.Open && !p.shown:
 		p.shown, p.since = true, gtx.Now
-		if gtx.Source.Focus() == event.Tag(&p.Button) {
-			p.org, p.placed = th.where(gtx, &p.Button, p.at), true
-		}
 		if !p.loose {
 			p.take(gtx, th)
 		}

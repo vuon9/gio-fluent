@@ -188,7 +188,7 @@ func (th *Theme) menuHover(gtx layout.Context, m *Menu) {
 			th.closed(gtx, o)
 		}
 		m.Open, m.loose, m.leftAt = true, true, time.Time{}
-		m.start(gtx, th, m.at)
+		m.start(gtx, th)
 	default:
 		for {
 			ev, ok := gtx.Event(key.Filter{Name: key.NameEscape})

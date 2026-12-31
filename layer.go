@@ -190,16 +190,15 @@ func track(gtx layout.Context, at *image.Point, size image.Point) {
 	event.Op(gtx.Ops, at)
 }
 
-// where is the place in the window of a control that opens a popup, from what
-// has the keys when that is the control, and else from the pointer at the place
-// at on it.
-func (th *Theme) where(gtx layout.Context, control event.Tag, at image.Point) image.Point {
-	if f := gtx.Source.Focus(); f == control || f == event.Tag(fixedStop{control}) {
-		if b := gtx.Source.FocusBounds(); !b.Empty() {
-			return b.Min
-		}
-	}
-	return th.l.ptr.Sub(at)
+// locate makes *org the place in the window of an area of size, wherever the
+// pointer and the keys are. It says whether that is known, which takes a frame.
+func locate(gtx layout.Context, org *image.Point, size image.Point) bool {
+	b := gtx.Source.Bounds(org)
+	*org = b.Min
+	defer pointer.PassOp{}.Push(gtx.Ops).Pop()
+	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
+	event.Op(gtx.Ops, org)
+	return !b.Empty()
 }
 
 // across says whether what starts at x in the window and is wide has room there.

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -348,6 +349,88 @@ func TestSettings(t *testing.T) {
 	s.click(t, "Rose")
 	if s.g.th.Brand != hues[3].c {
 		t.Fatal(s.g.th.Brand)
+	}
+}
+
+// A color scheme colors the whole gallery, in dark and light, until its own
+// colors are back. A background picked after it stays, with the scheme's accent.
+func TestSchemes(t *testing.T) {
+	s := newScreen("Color schemes")
+	own := s.g.th.Brand
+	for _, tt := range []struct {
+		click string
+		want  color.NRGBA
+	}{
+		{"Nord", rime.SchemeNord.Night.Accent},
+		{"Light", rime.SchemeNord.Day.Accent},
+		{"Hoi An", rime.SchemeHoiAn.Day.Accent},
+		{"Back to rime's own", own},
+	} {
+		s.click(t, tt.click)
+		if s.g.th.Brand != tt.want {
+			t.Fatalf("after %s the accent is %s, want %s", tt.click, rime.Hex(s.g.th.Brand), rime.Hex(tt.want))
+		}
+	}
+	s.click(t, "Dreamy")
+	s.g.open("Settings")
+	s.frame()
+	s.click(t, "From the scheme") // the lower of the two, which is the background
+	s.click(t, "Dusk")
+	if s.g.th.Room != rime.RoomDusk || s.g.th.Brand != rime.SchemeDreamy.Day.Accent {
+		t.Fatalf("Dusk behind Dreamy: %+v", s.g.look)
+	}
+}
+
+// Code colors change all code of the gallery, and stay with another color scheme.
+func TestCodeThemes(t *testing.T) {
+	s := newScreen("Code colors")
+	own := s.g.th.CodeColors
+	s.click(t, "Dracula")
+	if want := rime.CodeThemeDracula.Night[rime.CodeString]; s.g.th.CodeColors[rime.CodeString] != want {
+		t.Fatalf("a string is %s, want %s", rime.Hex(s.g.th.CodeColors[rime.CodeString]), rime.Hex(want))
+	}
+	s.g.open("Color schemes")
+	s.frame()
+	s.click(t, "Kyoto")
+	if s.g.th.Brand != rime.SchemeKyoto.Night.Accent || s.g.th.CodeColors[rime.CodeString] != rime.CodeThemeDracula.Night[rime.CodeString] {
+		t.Fatalf("Dracula in Kyoto: %+v", s.g.look)
+	}
+	s.g.open("Code colors")
+	s.frame()
+	s.click(t, "rime")
+	if s.g.th.CodeColors != own {
+		t.Fatal("rime's own colors are not back")
+	}
+}
+
+// The scene of a color scheme turns into a close-up of a window under the
+// pointer, and with the keys on it.
+func TestSchemeCloseUp(t *testing.T) {
+	s := newScreen("Color schemes")
+	closeUp := func() bool { _, ok := s.find("Hello"); return ok }
+	settle := func() {
+		for range 60 {
+			s.frame()
+		}
+	}
+	b, _ := s.find("Kyoto")
+	for _, tt := range []struct {
+		name string
+		do   func()
+		want bool
+	}{
+		{"at first", func() {}, false},
+		{"pointer on it", func() {
+			s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(float32(b.Min.X+20), float32(b.Min.Y+20))})
+		}, true},
+		{"pointer off it", func() { s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(1, 1)}) }, false},
+		{"keys on it", func() { s.r.Source().Execute(key.FocusCmd{Tag: s.g.btn("scheme Kyoto")}) }, true},
+	} {
+		tt.do()
+		settle()
+		if closeUp() != tt.want {
+			t.Fatalf("%s: a close-up is %v, want %v", tt.name, closeUp(), tt.want)
+		}
 	}
 }
 
