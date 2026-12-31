@@ -204,6 +204,7 @@ func TestSearchFiles(t *testing.T) {
 	}
 	for file, want := range map[string]string{
 		"robots.txt": `User-agent: *
+Content-Signal: ai-train=yes, search=yes, ai-input=yes
 Allow: /
 
 Sitemap: https://rimeui.dev/sitemap.xml
