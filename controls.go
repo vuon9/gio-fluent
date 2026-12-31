@@ -50,9 +50,13 @@ func (th *Theme) Line(size unit.Sp, c color.NRGBA, s string) material.LabelStyle
 // Editor is a text box's text in the theme.
 func (th *Theme) Editor(ed *widget.Editor, hint string) material.EditorStyle {
 	e := material.Editor(th.mat, ed, hint)
-	e.Font, e.TextSize, e.Color, e.HintColor, e.SelectionColor = th.Face, Body, th.Fg1, th.Fg3, th.Select
+	e.Font, e.TextSize, e.Color, e.HintColor, e.SelectionColor = th.Face, Body, th.Fg1, th.hint(), th.Select
 	return e
 }
+
+// hint is the color of a text that says what to type or to pick. It can be read,
+// and nobody takes it for one that was typed.
+func (th *Theme) hint() color.NRGBA { return mix(th.Fg3, th.Disabled, 110) }
 
 // Panel draws w inset on a rounded fill, with a border unless it is clear
 // or the fill's own color.

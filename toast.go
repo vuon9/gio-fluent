@@ -459,9 +459,25 @@ func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 			if t.Busy {
 				lead = func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, icon20) }
 			}
-			return th.news(gtx, lead, t.Title, t.Text, nil, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
+			a, action := ts.btn(fmt.Sprint("a", t.ID)), t.Action
+			end := func(gtx layout.Context) layout.Dimensions {
 				return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
-			})
+			}
+			if action != "" && (t.Title == "" || t.Text == "") { // one line, when it fits
+				line, x := th.Strong(Body, th.Fg1, t.Title), end
+				if t.Title == "" {
+					line = th.Text(Body, th.Fg1, t.Text)
+				}
+				both := func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Gap: gtx.Dp(SpaceXS)}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, a, Standard, t.Action) }),
+						layout.Rigid(x))
+				}
+				if gtx.Dp(icon20+SpaceMNudge+SpaceS)+widthOf(wideOf(gtx), line.Layout)+widthOf(wideOf(gtx), both) <= gtx.Constraints.Max.X {
+					action, end = "", both
+				}
+			}
+			return th.news(gtx, lead, t.Title, t.Text, nil, action, a, end)
 		})
 	}
 }

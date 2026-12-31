@@ -191,13 +191,13 @@ func TestHue(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th, seen := New(dark, NewShaper(), Accent{}), map[color.NRGBA]bool{}
 		for n := range 8 {
-			c, bg, fg := th.Hue(n)
-			seen[c] = true
-			if got := ratio(bg, fg); got < 4.5 || bg.A != 255 {
-				t.Errorf("dark %v, color %d: %v on %v has a contrast of %.1f", dark, n, fg, bg, got)
+			h := th.Hue(n)
+			seen[h.Fill] = true
+			if got := ratio(h.Bg, h.Fg); got < 4.5 || h.Bg.A != 255 {
+				t.Errorf("dark %v, color %d: %v has a contrast of %.1f", dark, n, h, got)
 			}
 			for _, same := range []int{n + 8, n - 8} { // -1 is what slices.Index gives for none
-				if again, _, _ := th.Hue(same); again != c {
+				if th.Hue(same) != h {
 					t.Errorf("dark %v: color %d is not color %d", dark, same, n)
 				}
 			}

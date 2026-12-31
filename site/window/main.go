@@ -243,8 +243,8 @@ func (u *ui) list(gtx layout.Context, runs []run) layout.Dimensions {
 		case col == 0:
 			return th.Line(rime.Body, th.Fg1, r.task).Layout(gtx)
 		case col == 1:
-			_, bg, fg := th.Hue(r.kind)
-			return th.Badge(gtx, kinds[r.kind], bg, fg)
+			h := th.Hue(r.kind)
+			return th.Badge(gtx, kinds[r.kind], h.Bg, h.Fg)
 		case col == 2 && r.failed:
 			return th.Status(rime.Error, "Failed")(gtx)
 		case col == 2:

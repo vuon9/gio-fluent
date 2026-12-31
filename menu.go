@@ -182,7 +182,7 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 				}
 			}
 			if several == nil && m.Hint != "" {
-				label, fg = m.Hint, th.Fg3
+				label, fg = m.Hint, th.hint()
 			}
 		}
 		h, in := SmallHeight, layout.Inset{Left: SpaceMNudge, Right: SpaceSNudge}
@@ -209,7 +209,7 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 	})
 	track(gtx, &m.at, d.Size)
 	th.menuPopup(gtx, m, d, items, up, icon != "")
-	if !m.Open {
+	if !m.Open && !th.l.fill { // in a FieldOf the label over it says it
 		th.TipFor(gtx, &m.button, d, title, m.Right)
 	}
 	return d, picked

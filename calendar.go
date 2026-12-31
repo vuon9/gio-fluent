@@ -104,7 +104,7 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 		if says == "" {
 			says = hint
 			if !th.off(gtx) {
-				fg = th.Fg3
+				fg = th.hint()
 			}
 		}
 		wide := 0
@@ -127,7 +127,7 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 		last = &clock.parts[clock.last(th.AmPm)]
 	}
 	th.popover(gtx, &c.popover, d, last, func(gtx layout.Context) layout.Dimensions { return th.calendarCard(gtx, c) })
-	if !c.menu.Open {
+	if !c.menu.Open && !th.l.fill { // in a FieldOf the label over it says it
 		th.TipFor(gtx, b, d, title, false)
 	}
 	return d, changed

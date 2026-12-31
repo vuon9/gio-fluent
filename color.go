@@ -109,7 +109,7 @@ func (th *Theme) ColorButton(gtx layout.Context, p *ColorPicker) layout.Dimensio
 		}))
 	})
 	th.popover(gtx, &p.pop, d, p.lastStop(), func(gtx layout.Context) layout.Dimensions { return th.colorPanel(gtx, p) })
-	if !m.Open {
+	if !m.Open && !th.l.fill {
 		th.TipFor(gtx, &m.button, d, p.Title, p.Right)
 	}
 	return d

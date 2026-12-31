@@ -86,7 +86,7 @@ var groups = []group{
 	}},
 	{"feedback", "Feedback", []example{
 		{id: "alerts", title: "Alerts", names: "Alert Theme.Alert Tone", size: image.Pt(640, 198), draw: alerts},
-		{id: "toasts", title: "Notifications", names: "Toasts Toast ToastCorner Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
+		{id: "toasts", title: "Notifications", about: "They lie over the window, so put them in the corner with nothing in it. In a small window, say it in the window itself, such as with <code>th.Alert</code>.", names: "Toasts Toast ToastCorner Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
 		{id: "note", names: "Note Theme.NoteFor", size: image.Pt(640, 136), draw: noted, hover: image.Pt(90, 60), click: true},
 		{id: "dialog", title: "Dialogs", names: "Dialog Theme.Dialog Answer", size: image.Pt(640, 240), draw: dialog, window: true},
 		{id: "dialog-form", about: "With <code>Form</code> the dialog stays open while a field in it is wrong. It is <code>Agreed</code> only when all is right.",

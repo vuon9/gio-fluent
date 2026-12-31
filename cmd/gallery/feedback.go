@@ -151,8 +151,8 @@ func (g *gallery) status() []row {
 	}
 	var kinds []layout.Widget
 	for i, name := range []string{"Design", "Sales", "Support", "Finance", "Legal", "Travel", "Events", "Repairs"} {
-		_, bg, fg := th.Hue(i)
-		kinds = append(kinds, badge(name, bg, fg))
+		h := th.Hue(i)
+		kinds = append(kinds, badge(name, h.Bg, h.Fg))
 	}
 	rows := []row{
 		{name: "Badge for each kind", states: kinds},

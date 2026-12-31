@@ -220,14 +220,13 @@ func badges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		func(gtx layout.Context) layout.Dimensions { // a color for each kind, the same one everywhere
 			kinds := make([]layout.Widget, len(teams))
 			for i, name := range teams {
-				_, bg, fg := th.Hue(i)
-				kinds[i] = func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, name, bg, fg) }
+				h := th.Hue(i)
+				kinds[i] = func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, name, h.Bg, h.Fg) }
 			}
 			return row(gtx, 10, kinds...)
 		},
 		func(gtx layout.Context) layout.Dimensions {
-			c, _, _ := th.Hue(1) // that of Sales
-			return th.MeterIn(gtx, .4, c)
+			return th.MeterIn(gtx, .4, th.Hue(1).Fill) // that of Sales
 		})
 }
 
@@ -240,9 +239,12 @@ func titleBar(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
 			// TabRow can take the place of the title.
-			return th.TitleBar(gtx, th.PaneTitle("Sessions"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.SmallButton(gtx, &share, rime.Standard, "Share")
-			}))
+			return th.TitleBar(gtx, th.PaneTitle("Sessions"),
+				layout.Rigid(th.Text(rime.Caption, th.Fg3, "12 today").Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout), // some room between two
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.SmallButton(gtx, &share, rime.Standard, "Share")
+				}))
 		})
 	})
 }
@@ -1030,10 +1032,9 @@ func newTheme(dark bool, shaper *text.Shaper) *rime.Theme {
 	th.FirstDay = time.Sunday // of a week in a calendar
 	th.Glide = true           // a card goes from one button to the next
 
-	// These are for all windows of the app.
-	rime.SetSize("compact")
-	rime.SetGap("slim")
-	rime.SetCorners("subtle")
+	// These are for all windows of the app. It starts with these two, which fit most apps.
+	rime.SetSize("roomy")      // or "compact", "dense"
+	rime.SetCorners("rounded") // or "square", "subtle", "round"
 	rime.SetSmoothScroll(true)
 	return th
 }

@@ -163,22 +163,26 @@ func (th *Theme) seriesColor(c *Chart, s int) color.NRGBA {
 	if len(c.Series) == 1 {
 		return th.Brand
 	}
-	col, _, _ := th.Hue(s)
-	return col
+	return th.Hue(s).Fill
 }
 
-// Hue is the nth of the 8 colors that a chart has for its series, for things of
-// one kind, such as a category: c for a dot or a MeterIn, and bg and fg for a
-// Badge. Give each kind its own n, such as its place in your list, and it has the
-// same color everywhere. After the 8th they start again.
-func (th *Theme) Hue(n int) (c, bg, fg color.NRGBA) {
+// Hue is a color for things of one kind, such as a category.
+type Hue struct {
+	Fill   color.NRGBA // a dot, a MeterIn, a bar of a chart
+	Bg, Fg color.NRGBA // a Badge
+}
+
+// Hue is the nth of the 8 that a chart has for its series. Give each kind its own
+// n, such as its place in your list, and it has the same color everywhere. After
+// the 8th they start again.
+func (th *Theme) Hue(n int) Hue {
 	n = (n%8 + 8) % 8
 	if th.Dark {
-		c = seriesColors[1][n]
-		return c, mix(c, black, 160), mix(c, white, 150)
+		c := seriesColors[1][n]
+		return Hue{c, mix(c, black, 160), mix(c, white, 150)}
 	}
-	c = seriesColors[0][n]
-	return c, mix(c, white, 215), mix(c, black, 125)
+	c := seriesColors[0][n]
+	return Hue{c, mix(c, white, 215), mix(c, black, 125)}
 }
 
 // plot is where the values of a chart go. Each of the n has a slot, and is in
