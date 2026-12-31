@@ -379,6 +379,9 @@ type window struct {
 	// cmdKeys is for storing the current key event while
 	// waiting for a doCommandBySelector.
 	cmdKeys cmdKeys
+	// stale is whether a command key was handled since the last frame, so that
+	// the EditorState is from before what it did.
+	stale bool
 }
 
 type cmdKeys struct {
@@ -605,6 +608,10 @@ func gio_onKeys(h C.uintptr_t, event C.CFTypeRef, cstr C.CFTypeRef, ti C.double,
 		ks = key.Press
 		w.cmdKeys.eventStr = str
 		w.cmdKeys.eventMods = kmods
+		if w.stale && !isCommand(str, kmods) {
+			// Text goes to the caret of the EditorState.
+			w.draw()
+		}
 		C.interpretKeyEvents(w.view, event)
 	}
 	for _, k := range str {
@@ -652,7 +659,16 @@ func gio_onCommandBySelector(h C.uintptr_t) C.bool {
 		}
 		handled = w.processEvent(ke) || handled
 	}
+	w.stale = w.stale || handled
 	return C.bool(handled)
+}
+
+// isCommand reports whether a key is for doCommandBySelector, and types no text.
+func isCommand(str string, mods key.Modifiers) bool {
+	return mods.Contain(key.ModCommand) || strings.ContainsFunc(str, func(r rune) bool {
+		_, ok := convertCommandKey(r)
+		return ok
+	})
 }
 
 //export gio_onFlagsChanged
@@ -936,6 +952,7 @@ func gio_firstRectForCharacterRange(h C.uintptr_t, crng C.NSRange, actual C.NSRa
 }
 
 func (w *window) draw() {
+	w.stale = false
 	cnf := w.config
 	w.updateWindowMode()
 	if w.config != cnf {
