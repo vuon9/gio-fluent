@@ -25,7 +25,7 @@ func newFiles() []*rime.Code {
 			panic(err)
 		}
 		files[i] = gocode.Of(string(b))
-		files[i].Numbers = true
+		files[i].Numbers, files[i].Pane = true, true
 	}
 	return files
 }

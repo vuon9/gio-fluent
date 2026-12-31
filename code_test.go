@@ -319,3 +319,59 @@ func BenchmarkCodeLongLine(b *testing.B) {
 		c.frame()
 	}
 }
+
+// The focus ring runs along the corner of what a CodeView fills: all of it is
+// inside, and nothing of the corner is left outside of it.
+func TestCodeRingFits(t *testing.T) {
+	defer SetGap(picked.gap)
+	for _, tc := range []struct {
+		name string
+		pane bool
+		gap  PaneGap
+		r    func() unit.Dp
+	}{
+		{"card", false, "wide", func() unit.Dp { return RadiusL }},
+		{"pane", true, "wide", func() unit.Dp { return RadiusX }},
+		{"pane with no gap around", true, "none", func() unit.Dp { return 0 }},
+	} {
+		SetGap(tc.gap)
+		size := image.Pt(400, 200)
+		w, err := headless.NewWindow(size.X, size.Y)
+		if err != nil {
+			t.Skip(err)
+		}
+		b := newCodeBench("")
+		b.c.Numbers, b.c.Pane = false, tc.pane
+		draw := func(body func(gtx layout.Context)) *image.RGBA {
+			ops := new(op.Ops)
+			paint.Fill(ops, black)
+			body(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 2, PxPerSp: 2}, Constraints: layout.Exact(size)})
+			b.r.Frame(ops)
+			img := image.NewRGBA(image.Rectangle{Max: size})
+			if err := w.Frame(ops); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.Screenshot(img); err != nil {
+				t.Fatal(err)
+			}
+			return img
+		}
+		box := draw(func(gtx layout.Context) { Fill(gtx, size, tc.r(), white) })
+		draw(func(gtx layout.Context) { gtx.Execute(key.FocusCmd{Tag: b.c}); b.th.CodeView(gtx, b.c) })
+		ring := draw(func(gtx layout.Context) { b.th.CodeView(gtx, b.c) })
+		in := false
+		for i := range 60 { // from the corner inward
+			filled, ringed := box.RGBAAt(i, i).R, ring.RGBAAt(i, i) != color.RGBA{A: 255}
+			if filled == 0 && ringed {
+				t.Errorf("%s: the ring is outside, %d px from the corner", tc.name, i)
+			}
+			if filled == 255 && !in {
+				in = true
+				if !ringed {
+					t.Errorf("%s: no ring at the edge, %d px from the corner", tc.name, i)
+				}
+			}
+		}
+		w.Release()
+	}
+}
