@@ -91,7 +91,7 @@ var groups = []group{
 		{id: "stacked", names: "Theme.Behind", size: image.Pt(640, 300), draw: stacked, window: true},
 		{id: "confirm", names: "Theme.Confirm Theme.ConfirmChoices", size: image.Pt(640, 200), draw: confirm},
 		{id: "tips", title: "Tooltips", names: "Theme.TipFor Theme.Tips TipPlace Theme.Tip Theme.TipAbove Theme.Popup", size: image.Pt(640, 190), draw: tips, hover: image.Pt(270, 60)},
-		{id: "progress", title: "Progress", names: "Progress Theme.Progress Theme.Meter Theme.MeterIn Theme.Ring Theme.RingIn Theme.Spinner", size: image.Pt(640, 264), draw: progress},
+		{id: "progress", title: "Progress", names: "Progress Theme.Progress Theme.Meter Theme.MeterIn Theme.Ring Theme.RingIn Theme.RingOf Theme.Spinner", size: image.Pt(640, 264), draw: progress},
 		{id: "avatars", title: "Avatars", names: "Avatar Theme.Avatar Theme.AvatarStack", size: image.Pt(640, 124), draw: avatars},
 		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Status", size: image.Pt(640, 146), draw: badges},
 	}},
