@@ -56,7 +56,10 @@ func (th *Theme) Editor(ed *widget.Editor, hint string) material.EditorStyle {
 
 // hint is the color of a text that says what to type or to pick. It can be read,
 // and nobody takes it for one that was typed.
-func (th *Theme) hint() color.NRGBA { return mix(th.Fg3, th.Disabled, 110) }
+func (th *Theme) hint() color.NRGBA {
+	c := readable(mix(th.Fg3, th.Disabled, 110), th.Fg3, alpha(th.Pane, 255))
+	return readable(c, th.Fg3, alpha(th.Frosted, 255)) // in a dialog too
+}
 
 // Panel draws w inset on a rounded fill, with a border unless it is clear
 // or the fill's own color.
