@@ -35,6 +35,11 @@ func TestPages(t *testing.T) {
 	if err := write(out); err != nil {
 		t.Fatal(err)
 	}
+	css, err := os.ReadFile(filepath.Join(out, "style.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	style := fmt.Sprintf(`<link rel="stylesheet" href="/style.css?v=%.4x">`, sha256.Sum256(css))
 	for _, p := range pages {
 		page := p.path + "index.html"
 		b, err := os.ReadFile(filepath.Join(out, page))
@@ -43,6 +48,9 @@ func TestPages(t *testing.T) {
 		}
 		if m := regexp.MustCompile(`<a href="(?:https://|/gallery/)[^"]*"`).FindString(string(b)); m != "" {
 			t.Errorf("%s: %s does not say that it opens another page, with target=_blank", page, m)
+		}
+		if !strings.Contains(string(b), style) {
+			t.Errorf("%s: a browser may use an old style.css with it, without %s", page, style)
 		}
 		ids := map[string]bool{}
 		for _, m := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(string(b), -1) {
@@ -61,6 +69,7 @@ func TestPages(t *testing.T) {
 				}
 			default:
 				file, id, _ := strings.Cut(to, "#")
+				file, _, _ = strings.Cut(file, "?")
 				path := filepath.Join(out, file)
 				if strings.HasSuffix(file, "/") {
 					path = filepath.Join(path, "index.html")
