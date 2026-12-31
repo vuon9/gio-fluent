@@ -3,6 +3,7 @@ package rime
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -189,5 +190,33 @@ func TestFieldOwnErr(t *testing.T) {
 	s.frame()
 	if f.Err != "Mine" || f.Text() != "a" {
 		t.Errorf("%q, %q", f.Err, f.Text())
+	}
+}
+
+// A typed letter asks for one more frame, for what was drawn before the field, and
+// so does the first frame of a window. After it the window is at rest.
+func TestFieldAgain(t *testing.T) {
+	th, f, seen := New(true, NewShaper(), Accent{}), new(Field), ""
+	s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+		seen = f.Text() // a list that is over the field
+		return th.Field(gtx, f)
+	}}
+	soon := func() bool {
+		s.frame()
+		at, ok := s.r.WakeupTime()
+		return ok && !at.After(s.now)
+	}
+	if !soon() || soon() {
+		t.Error("the first frame asks for no other one, or the second one does too")
+	}
+	s.r.Source().Execute(key.FocusCmd{Tag: &f.Editor})
+	s.frame()
+	s.frame()
+	s.r.Queue(key.EditEvent{Text: "a"})
+	if !soon() {
+		t.Error("a typed letter asks for no other frame")
+	}
+	if soon() || seen != "a" {
+		t.Errorf("the next frame shows %q, or asks for one more", seen)
 	}
 }

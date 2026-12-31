@@ -140,11 +140,6 @@ func (f *Field) checked(gtx layout.Context) {
 	if !f.tried && f.CheckAt == CheckOnSend {
 		return
 	}
-	for {
-		if _, ok := f.Editor.Update(gtx); !ok {
-			break
-		}
-	}
 	text, focused := f.said(), gtx.Focused(&f.Editor)
 	if f.other {
 		focused = slices.Contains(gtx.Source.StopsIn(f).In, gtx.Source.Focus())

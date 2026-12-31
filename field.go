@@ -69,6 +69,15 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 		f.Editor.ReadOnly = true
 	}
 	f.Editor.SingleLine, f.Editor.Submit = f.Lines == 0, f.Submit
+	for {
+		ev, ok := f.Editor.Update(gtx)
+		if !ok {
+			break
+		}
+		if _, is := ev.(widget.ChangeEvent); is {
+			gtx.Execute(op.InvalidateCmd{}) // what the text changes may be drawn already, such as the list it searches
+		}
+	}
 	f.checked(gtx)
 	if f.Password {
 		if f.eye.Clicked(gtx) {

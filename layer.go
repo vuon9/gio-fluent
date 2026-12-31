@@ -95,7 +95,9 @@ const (
 func (th *Theme) Begin(gtx layout.Context) {
 	l := &th.l
 	l.win, l.press = gtx.Constraints.Max, false
-	l.frame++
+	if l.frame++; l.frame == 1 {
+		gtx.Execute(op.InvalidateCmd{}) // a sum beside a list may be drawn before the list is worked out
+	}
 	l.lists, l.list = l.list, false
 	if gtx.Source.Focus() != l.tabTo {
 		l.tabTo = nil
