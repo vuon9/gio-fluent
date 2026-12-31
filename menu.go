@@ -95,8 +95,7 @@ type Menu struct {
 	leftAt  time.Time          // since when it is on neither
 	segs    []widget.Clickable // the choices of the item with a Seg
 	search  widget.Editor      // a long menu's filter, at its top
-	at      image.Point        // the pointer on the button, in its coordinates
-	org     image.Point        // the button's place in the window when it opened
+	org     image.Point        // the button's place in the window
 	placed  bool               // org is known
 	ctx     bool               // a context menu: it opens at the pointer
 	since   time.Time          // when it opened
@@ -207,7 +206,7 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 			return th.menuButton(gtx, m, icon, label, several, fg, end)
 		}))
 	})
-	track(gtx, &m.at, d.Size)
+	m.placed = locate(gtx, &m.org, d.Size)
 	th.menuPopup(gtx, m, d, items, up, icon != "")
 	if !m.Open {
 		th.TipFor(gtx, &m.button, d, title, m.Right)
@@ -357,7 +356,7 @@ func (th *Theme) IconMenu(gtx layout.Context, m *Menu, icon string, on bool, ite
 		}
 		return box(gtx, SmallHeight, 0, RadiusC, bg, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon16, fg) })
 	})
-	track(gtx, &m.at, d.Size)
+	m.placed = locate(gtx, &m.org, d.Size)
 	th.menuPopup(gtx, m, d, items, false, false)
 	if !m.Open {
 		th.TipFor(gtx, &m.button, d, m.Title, m.Right)
@@ -373,7 +372,7 @@ func (th *Theme) BarMenu(gtx layout.Context, m *Menu, items []MenuItem, w layout
 	d := th.press(gtx, &m.button, semantic.Button, m.Title, RadiusC, func(gtx layout.Context) layout.Dimensions {
 		return th.BarItem(gtx, m.button.Hovered() || m.Open, w)
 	})
-	track(gtx, &m.at, d.Size)
+	m.placed = locate(gtx, &m.org, d.Size)
 	th.menuPopup(gtx, m, d, items, true, false)
 	if !m.Open {
 		th.tipFor(gtx, &m.button, d, m.Title, m.Right, true)
@@ -416,7 +415,7 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 		case m.Open && m.loose: // it is there already, and stays now
 			since := m.since
 			m.loose = false
-			th.opened(gtx, m, m.at, items)
+			th.opened(gtx, m, items)
 			m.since = since
 		case m.Open:
 			m.Open = false
@@ -426,7 +425,7 @@ func (m *Menu) update(gtx layout.Context, th *Theme, items []MenuItem) int {
 			m.search.SingleLine = true
 			m.search.SetText("")
 			keys := gtx.Focused(&m.button)
-			th.opened(gtx, m, m.at, items)
+			th.opened(gtx, m, items)
 			m.showChecked(items)
 			switch {
 			case keys && m.Field:
@@ -500,7 +499,7 @@ func (m *Menu) closedKeys(gtx layout.Context, th *Theme, items []MenuItem) int {
 		if e.Name == key.NameUpArrow || e.Name == key.NameDownArrow {
 			m.Open = true
 			m.search.SetText("")
-			th.opened(gtx, m, m.at, items)
+			th.opened(gtx, m, items)
 			m.showChecked(items)
 			m.toChecked(items, e.Name == key.NameUpArrow)
 			return picked
@@ -792,26 +791,25 @@ func (m *Menu) keepHL(items []MenuItem) {
 	m.list.Position = layout.Position{First: max(0, i-1)}
 }
 
-// opened makes m the one open menu, at a button whose origin is where
-// the pointer at is on it, and gives it the keys.
-func (th *Theme) opened(gtx layout.Context, m *Menu, at image.Point, items []MenuItem) {
+// opened makes m the one open menu, and gives it the keys.
+func (th *Theme) opened(gtx layout.Context, m *Menu, items []MenuItem) {
 	if o := th.l.open; o != nil && o != m && o.Open && !o.loose {
 		o.Open, m.back = false, o.back
 		o.closeSubs(0)
 	} else {
 		m.back = th.had(gtx)
 	}
-	m.start(gtx, th, at)
+	m.start(gtx, th)
 	gtx.Execute(key.FocusCmd{Tag: m.keyTag(items)})
 }
 
 // start is what m has when it opens.
-func (m *Menu) start(gtx layout.Context, th *Theme, at image.Point) {
+func (m *Menu) start(gtx layout.Context, th *Theme) {
 	if o := th.l.open; o != nil && o != m && o.loose {
 		o.Open, o.loose = false, false
 	}
 	th.l.open, m.since, m.typed, m.glide = m, gtx.Now, "", glide{}
-	m.org, m.placed, m.hl, m.over = th.where(gtx, &m.button, at), true, -1, spot{level: -1}
+	m.hl, m.over = -1, spot{level: -1}
 	m.closeSubs(0)
 }
 
@@ -1117,7 +1115,8 @@ func (th *Theme) Context(gtx layout.Context, m *ContextMenu, key string, items f
 		}
 		if e := ev.(pointer.Event); e.Buttons.Contain(pointer.ButtonSecondary) {
 			m.Key, m.click, m.Open, m.ctx = key, e.Position.Round(), true, true
-			th.opened(gtx, &m.Menu, image.Pt(0, m.click.Y), items())
+			m.org, m.placed = th.l.ptr.Sub(image.Pt(0, m.click.Y)), true
+			th.opened(gtx, &m.Menu, items())
 		}
 	}
 	rec := op.Record(gtx.Ops)

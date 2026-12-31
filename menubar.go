@@ -120,9 +120,8 @@ func (b *Menubar) goOn(gtx layout.Context, th *Theme, all []MenubarMenu) {
 		return
 	}
 	m, items := &b.menus[to], all[to].Items
-	th.opened(gtx, m, image.Point{}, items)
+	th.opened(gtx, m, items)
 	m.Open, m.step = true, 0
-	m.org = at.Add(b.start(gtx, to))
 	m.since = gtx.Now.Add(-appearFor) // the bar is open already
 	m.glide = glide{was.box.Add(was.org), gtx.Now}
 	if m.back == event.Tag(&was.button) {
@@ -193,7 +192,7 @@ func (m *Menu) barKeys(gtx layout.Context, th *Theme, items []MenuItem) {
 		}
 		if e, ok := ev.(key.Event); ok && e.State == key.Press {
 			m.Open = true
-			th.opened(gtx, m, m.at, items)
+			th.opened(gtx, m, items)
 			m.toEnd(items, e.Name == key.NameUpArrow)
 			return
 		}
