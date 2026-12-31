@@ -1212,10 +1212,13 @@ func countdown(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(left%time.Second + time.Millisecond)}) // when the next second begins
 	}
 	s := int(left.Seconds())
-	return th.RingOf(gtx, 160, 10, float32(left)/float32(whole), th.BrandFg, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Strong(32, th.Fg1, fmt.Sprintf("%02d:%02d", s/60, s%60)).Layout),
-			layout.Rigid(th.Text(rime.Caption, th.Fg3, "for this code").Layout))
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X // Center needs all of the width to find its middle
+	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.RingOf(gtx, 160, 10, float32(left)/float32(whole), th.BrandFg, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(th.Strong(32, th.Fg1, fmt.Sprintf("%02d:%02d", s/60, s%60)).Layout),
+				layout.Rigid(th.Text(rime.Caption, th.Fg3, "for this code").Layout))
+		})
 	})
 }
 
