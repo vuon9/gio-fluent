@@ -35,11 +35,12 @@ PICTURES=. go test .</code></pre>
 	<p>Look at both pictures. Then draw the other states too: a dialog, a notification, an empty list, and the smallest window. Ask of each picture:</p>
 	<ul>
 		<li><b>Is anything covered?</b> A notification lies over the window for seconds. Give <code>Toasts</code> the <code>Corner</code> with nothing in it, such as under a short pane at the side. A small window has no such corner. There, say it in the window itself, in the text that tells how things are or with <a href="/docs/components/#alerts"><code>th.Alert</code></a>. What a person sees happen, such as a new row, needs no notification.</li>
+		<li><b>Does anything jump?</b> Put the pictures of two states side by side, such as with and without a search. What is in both stands in the same place. A button that has something to do only sometimes, such as Delete, keeps its place: draw it in <code>gtx.Disabled()</code> until then.</li>
 		<li><b>Is anything cut off?</b> Dates, names and sums need all of their width. A <code>Column</code> with <code>Fit</code> has it. In the smallest window too: make <code>app.MinSize</code> larger until the names are whole, or let a column go with <code>Goes</code>.</li>
 		<li><b>Does it line up?</b> What stands under each other shares its left and its right edge, or its middle: a field, the choices under it, a list. <a href="/docs/components/#views"><code>th.SegmentedFill</code></a> makes choices as wide as the field. The room at the edges is the same everywhere.</li>
 		<li><b>Does one thing stand out?</b> The number or the name that matters most is the largest, and it is there once. So is each other number, such as how many there are.</li>
 		<li><b>Does it read well in dark and in light?</b></li>
-		<li><b>Is every text true?</b> A question that says "This cannot be undone" has no Undo after it. A search that finds nothing does not say "Nothing yet".</li>
+		<li><b>Is every text true?</b> A question that says "This cannot be undone" has no Undo after it. A search that finds nothing does not say "Nothing yet", and shows how to clear it: <a href="/docs/components/#toolbar"><code>th.Search</code></a> has an X, and picked filters need a button.</li>
 	</ul>
 
 	<h2 id="narrow">The side column, and a narrow window</h2>
