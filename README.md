@@ -65,7 +65,7 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 - **Panes and lists:** glass panes, title bars, a side column that drags wider, closes with a button, and folds away in a narrow window, its rows, trees that open, lists to pick one or several from, list rows with an icon and a status, lists that scroll with a bar to drag, areas that scroll both ways with soft ends, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick, with columns to drag wider.
 - **Sizes:** roomy, compact, or dense, for every part at once, and the gap between the panes on its own.
 - **Charts:** bars and lines, with the values under the pointer. They can move when a filter changes them.
-- **Feedback:** alerts, notifications that can follow a task from start to end, a note beside a button, dialogs with one to three buttons or anything else in them, drawers that slide in from a side, badges, avatars, progress bars, also for work with no known end, meters, rings, and spinners.
+- **Feedback:** alerts, notifications that can follow a task from start to end, a note beside a button, dialogs with one to three buttons or anything else in them, such as a form that has to be right, drawers that slide in from a side, badges, avatars, progress bars, also for work with no known end, meters, rings, also around a text, and spinners.
 - **Chat:** messages, steps, and the box to write in.
 - **Text:** what people read can be selected with the mouse and copied, such as a reply or the text of a dialog. Cmd-F, or Ctrl-F, finds in it and in code, also in the rows of a long list that are not in view.
 - **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.

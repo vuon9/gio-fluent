@@ -225,3 +225,66 @@ func TestFieldOfDim(t *testing.T) {
 		}
 	}
 }
+
+// A select and a date picker in a field are as wide as a text field. What has a
+// size of its own, or is beside something, keeps it.
+func TestFieldOfWide(t *testing.T) {
+	th, menu, day, box, on := New(true, NewShaper(), Accent{}), &Menu{Field: true}, new(DatePicker), new(widget.Clickable), new(widget.Clickable)
+	clock, hue := new(TimePicker), new(ColorPicker)
+	pick := func(gtx layout.Context) layout.Dimensions {
+		d, _ := th.Menu(gtx, menu, "", "Team", []MenuItem{{Label: "Team"}}, false)
+		return d
+	}
+	date := func(gtx layout.Context) layout.Dimensions { d, _ := th.DatePicker(gtx, day); return d }
+	for _, tt := range []struct {
+		id   string
+		w    layout.Widget
+		wide bool
+	}{
+		{"select", pick, true},
+		{"date picker", date, true},
+		{"two under each other", func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, layout.Rigid(pick), layout.Rigid(date))
+		}, true},
+		{"checkbox", func(gtx layout.Context) layout.Dimensions { return th.Checkbox(gtx, box, true, "I agree") }, false},
+		{"radio button", func(gtx layout.Context) layout.Dimensions { return th.Radio(gtx, box, true, "Me") }, false},
+		{"switch", func(gtx layout.Context) layout.Dimensions { return th.Switch(gtx, on, true) }, false},
+		{"button", func(gtx layout.Context) layout.Dimensions { return th.Button(gtx, on, Standard, "", "Pick") }, false},
+		{"segments", func(gtx layout.Context) layout.Dimensions {
+			return th.Segmented(gtx, []*widget.Clickable{box, on}, []string{"Day", "Week"}, nil, 0)
+		}, false},
+		{"time picker", func(gtx layout.Context) layout.Dimensions { d, _ := th.TimePicker(gtx, clock); return d }, false},
+		{"color button", func(gtx layout.Context) layout.Dimensions { return th.ColorButton(gtx, hue) }, false},
+	} {
+		t.Run(tt.id, func(t *testing.T) {
+			const width = 400
+			gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(width, 300)}}
+			own, in := tt.w(gtx).Size, image.Point{}
+			th.FieldOf(gtx, new(Field), "", func(gtx layout.Context) layout.Dimensions {
+				d := tt.w(gtx)
+				in = d.Size
+				return d
+			})
+			want := own
+			if tt.wide {
+				want.X = width
+			}
+			if in != want {
+				t.Errorf("it is %v in a field, want %v", in, want)
+			}
+		})
+	}
+	t.Run("two side by side", func(t *testing.T) {
+		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(400, 300)}}
+		want := pick(gtx).Size
+		th.FieldOf(gtx, new(Field), "", func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{}.Layout(gtx, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				d := pick(gtx)
+				if d.Size != want {
+					t.Errorf("the first is %v, want %v", d.Size, want)
+				}
+				return d
+			}), layout.Rigid(date))
+		})
+	})
+}

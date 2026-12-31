@@ -128,7 +128,7 @@ func (g *gallery) dialogRows() []row {
 		open("Three ways", rime.Dialog{Title: "Save your changes?", Text: "server.go was changed since you opened it.", Action: "Save", Other: "Don't save"}),
 		open("Message", rime.Dialog{Title: "You are signed out", Text: "You signed in on another computer.", Action: "OK", Message: true}),
 	}}, {name: "Stays open", under: true, states: []layout.Widget{
-		openWith("With a form", rime.Dialog{Title: "Invite someone", Text: "A click beside this does not close it.", Action: "Invite", Stay: true, Focus: &g.invite.Editor}, field(&g.invite)),
+		openWith("With a form", rime.Dialog{Title: "Invite someone", Text: "It stays open while the address is wrong.", Action: "Invite", Focus: &g.invite.Editor, Form: rime.Form{&g.invite}}, field(&g.invite)),
 	}}, {name: "Beside the window", under: true, states: []layout.Widget{
 		openWith("Find", rime.Dialog{Title: "Find on this page", Text: "The window behind this works too.", Beside: true, Focus: &g.find.Editor}, field(&g.find)),
 	}}}
@@ -162,6 +162,9 @@ func (g *gallery) status() []row {
 			func(gtx layout.Context) layout.Dimensions { return th.Ring(gtx, 20, .9) },
 			func(gtx layout.Context) layout.Dimensions { return th.RingIn(gtx, 20, .9, th.BrandFg) },
 			func(gtx layout.Context) layout.Dimensions { return th.RingIn(gtx, 96, .9, th.BrandFg) },
+			func(gtx layout.Context) layout.Dimensions {
+				return th.RingOf(gtx, 96, 6, .7, th.BrandFg, th.Strong(rime.Title, th.Fg1, "17:30").Layout)
+			},
 		}},
 		{name: "Spinner", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, 20) }}},
 	}...)

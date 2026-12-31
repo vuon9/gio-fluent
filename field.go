@@ -120,13 +120,17 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 
 // FieldOf is a Field around another control, such as a select, radio buttons or a
 // checkbox, for its Label, Help, Err, Required and Check. value is what is picked
-// in it, or "" for nothing. In a Form, f is checked as the others are.
+// in it, or "" for nothing. In a Form, f is checked as the others are. A select and
+// a date picker are as wide as a Field is.
 func (th *Theme) FieldOf(gtx layout.Context, f *Field, value string, control layout.Widget) layout.Dimensions {
 	f.other, f.value = true, func() string { return value }
 	f.face = func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Min = image.Point{}
+		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 		m := op.Record(gtx.Ops)
+		was := th.l.fill
+		th.l.fill = true
 		d := control(gtx)
+		th.l.fill = was
 		call := m.Stop()
 		ring := gtx.Dp(ringOut)
 		defer clip.Rect(image.Rectangle{Max: d.Size}.Inset(-ring)).Push(gtx.Ops).Pop()
