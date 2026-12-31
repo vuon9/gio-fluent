@@ -100,7 +100,7 @@ func write(out string) error {
 	if err := put(out, "rime.svg", logo); err != nil {
 		return err
 	}
-	if err := put(out, "robots.txt", []byte("User-agent: *\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nAllow: /\n\nSitemap: "+address+"sitemap.xml\n")); err != nil {
+	if err := put(out, "robots.txt", []byte("User-agent: *\nContent-Signal: ai-train=no, search=yes, ai-input=yes\nAllow: /\n\nSitemap: "+address+"sitemap.xml\n")); err != nil {
 		return err
 	}
 	if err := put(out, "sitemap.xml", []byte(sitemap())); err != nil {
