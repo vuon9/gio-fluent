@@ -60,7 +60,7 @@ type CodeToken struct {
 	Kind CodeKind
 }
 
-// CodeKind is what a token is. The theme has a color for each.
+// CodeKind is what a token is. CodeColors of the theme has a color for each.
 type CodeKind uint8
 
 const (
@@ -77,17 +77,11 @@ const (
 	codeKinds
 )
 
-var codeDark = [codeKinds]uint32{0, 0x9ba4b0, 0xff8f87, 0xa5d6ff, 0x86c6ff, 0xd6b0ff, 0xffb273, 0x85e294, 0x85e294, 0xffa7a0}
-var codeLight = [codeKinds]uint32{0, 0x57606a, 0xb31d28, 0x0a3069, 0x0550ae, 0x6f42c1, 0x8a3e00, 0x116329, 0x116329, 0x9a1c26}
-
 func (th *Theme) codeColor(k CodeKind) color.NRGBA {
-	switch {
-	case k == CodePlain || k >= codeKinds:
-		return th.Fg1
-	case th.Dark:
-		return rgb(codeDark[k])
+	if k < codeKinds && th.CodeColors[k].A > 0 {
+		return th.CodeColors[k]
 	}
-	return rgb(codeLight[k])
+	return th.Fg1
 }
 
 // SetText shows other text, plain and with nothing selected. The same text
@@ -273,18 +267,17 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i, y, high int) {
 }
 
 // codeInk is the color at each byte of a line, asked for from its start on: that of
-// the token there, and else that of the text.
+// the token there, and else that of plain code.
 func (th *Theme) codeInk(tokens []CodeToken) func(from int) color.NRGBA {
-	next, col := 0, th.Fg1 // the token col is of ends at next
+	plain := th.codeColor(CodePlain)
+	next, col := 0, plain // the token col is of ends at next
 	return func(from int) color.NRGBA {
 		for next <= from {
 			if len(tokens) == 0 {
-				return th.Fg1
+				return plain
 			}
 			next += tokens[0].Len
-			if col = th.Fg1; tokens[0].Kind != CodePlain {
-				col = th.codeColor(tokens[0].Kind)
-			}
+			col = th.codeColor(tokens[0].Kind)
 			tokens = tokens[1:]
 		}
 		return col

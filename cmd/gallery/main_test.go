@@ -381,6 +381,28 @@ func TestSchemes(t *testing.T) {
 	}
 }
 
+// Code colors change all code of the gallery, and stay with another color scheme.
+func TestCodeThemes(t *testing.T) {
+	s := newScreen("Code colors")
+	own := s.g.th.CodeColors
+	s.click(t, "Dracula")
+	if want := rime.CodeThemeDracula.Night[rime.CodeString]; s.g.th.CodeColors[rime.CodeString] != want {
+		t.Fatalf("a string is %s, want %s", rime.Hex(s.g.th.CodeColors[rime.CodeString]), rime.Hex(want))
+	}
+	s.g.open("Color schemes")
+	s.frame()
+	s.click(t, "Kyoto")
+	if s.g.th.Brand != rime.SchemeKyoto.Night.Accent || s.g.th.CodeColors[rime.CodeString] != rime.CodeThemeDracula.Night[rime.CodeString] {
+		t.Fatalf("Dracula in Kyoto: %+v", s.g.look)
+	}
+	s.g.open("Code colors")
+	s.frame()
+	s.click(t, "rime")
+	if s.g.th.CodeColors != own {
+		t.Fatal("rime's own colors are not back")
+	}
+}
+
 // The scene of a color scheme turns into a close-up of a window under the
 // pointer, and with the keys on it.
 func TestSchemeCloseUp(t *testing.T) {

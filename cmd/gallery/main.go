@@ -65,6 +65,7 @@ type look struct {
 	size, gap               int
 	opacity                 int
 	scheme                  int // 0 for the gallery's own colors, then those of rime.Schemes
+	code                    int // 0 for rime's own code colors, then those of rime.CodeThemes
 }
 
 var (
@@ -128,6 +129,7 @@ type gallery struct {
 	column     rime.SideColumn
 	schemes    map[schemeKey]schemeLook
 	near       map[string]*rime.Ease // from the scene of a scheme to its close-up
+	codeColors []rime.CodeColors     // each choice of look.code
 	codes      codes
 	people     people
 	bars       bars
@@ -199,6 +201,7 @@ func (g *gallery) retheme() {
 		g.th.SetRoom(rooms[g.look.room])
 	}
 	g.th.SetOpacity(g.look.opacity)
+	g.codeRetheme()
 	rime.SetCorners(rime.AllCorners[g.look.corner])
 	rime.SetSize(rime.AllSizes[g.look.size])
 	rime.SetGap(rime.AllGaps[g.look.gap])
@@ -317,6 +320,7 @@ func (g *gallery) pages() []page {
 		page{name: "Agent chat", icon: "chat", draw: g.agentPage}, page{name: "Form", icon: "document_edit", draw: g.formPage},
 		page{name: "Table", icon: "task_list_ltr", draw: g.runsPage}, page{name: "Code", icon: "document_text", draw: g.codePage},
 		page{name: "Command palette", icon: "search", draw: g.palettePage}, page{name: "Color schemes", icon: "image", draw: g.schemePage},
+		page{name: "Code colors", icon: "document_text", draw: g.codeThemePage},
 		page{name: "Settings", icon: "settings", draw: g.settingsPage})
 	return all
 }
