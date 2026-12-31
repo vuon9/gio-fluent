@@ -20,7 +20,7 @@
 {{else if eq .Page "window"}}	<h2>On this page</h2>
 	<div class="links"><a href="#frame">A frame</a><a href="#order">What lies over what</a><a href="#see">See your own window</a><a href="#narrow">The side column</a><a href="#keys">The keyboard</a></div>
 {{else if eq .Page "look"}}	<h2>On this page</h2>
-	<div class="links"><a href="#size">Size</a><a href="#gap">The gap between panes</a><a href="#colors">Dark, light, and the accent</a><a href="#room">Behind the glass</a><a href="#corners">Corners</a><a href="#motion">Motion</a><a href="#icons">Icons and fonts</a><a href="#theme">All of Theme</a></div>
+	<div class="links"><a href="#size">Size</a><a href="#gap">The gap between panes</a><a href="#colors">Dark, light, and the accent</a><a href="#schemes">Color schemes</a><a href="#room">Behind the glass</a><a href="#corners">Corners</a><a href="#motion">Motion</a><a href="#icons">Icons and fonts</a><a href="#theme">All of Theme</a></div>
 {{else if eq .Page "components"}}	<div class="links"><a href="#find">Find it by another name</a></div>
 {{range .Groups}}	<h2>{{.Title}}</h2>
 	<div class="links">{{range .Examples}}{{if .Title}}<a href="#{{.ID}}">{{.Title}}</a>{{end}}{{end}}</div>

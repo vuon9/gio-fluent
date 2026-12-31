@@ -29,6 +29,8 @@ const (
 	RoomDusk    Room = "dusk"   // violet and rose
 	RoomSky     Room = "sky"    // clear blue, violet and teal, as bright by night
 	RoomPlain   Room = "plain"  // the page color
+
+	roomScheme Room = "scheme" // the one of the Scheme that is set
 )
 
 // light is one soft light of a room: where it is and how far it reaches, as
@@ -61,25 +63,41 @@ var rooms = map[Room]struct {
 	}},
 }
 
-// roomImage paints a room's lights small; the GPU enlarges it smoothly.
+// glow is where a light of a room is and how far it reaches.
+type glow struct{ x, y, r float64 }
+
+// schemeLights are where those of a Scheme are.
+var schemeLights = [4]glow{{0.05, 0.05, .55}, {0.95, 0.10, .50}, {0.75, 0.95, .55}, {0.20, 0.98, .45}}
+
+// roomImage is the picture of one of rooms.
 func roomImage(r Room, dark bool) paint.ImageOp {
+	room := rooms[r]
+	pick := func(day, night uint32) color.NRGBA {
+		if dark {
+			return rgb(night)
+		}
+		return rgb(day)
+	}
+	var lights []color.NRGBA
+	var at []glow
+	for _, l := range room.lights {
+		lights, at = append(lights, pick(l.day, l.night)), append(at, glow{l.x, l.y, l.r})
+	}
+	return paintRoom(pick(room.day, room.night), lights, at)
+}
+
+// paintRoom paints a room and its lights small; the GPU enlarges it smoothly.
+func paintRoom(room color.NRGBA, lights []color.NRGBA, at []glow) paint.ImageOp {
 	const w, h = 240, 150
 	noise := rand.New(rand.NewPCG(1, 2)) // between two shades, so no steps show
-	room := rooms[r]
-	pick := func(day, night uint32) [3]float64 {
-		v := day
-		if dark {
-			v = night
-		}
-		return [3]float64{float64(v >> 16), float64(v >> 8 & 255), float64(v & 255)}
-	}
+	parts := func(c color.NRGBA) [3]float64 { return [3]float64{float64(c.R), float64(c.G), float64(c.B)} }
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {
-			c := pick(room.day, room.night)
-			for _, l := range room.lights {
+			c := parts(room)
+			for i, l := range at {
 				dx, dy := (float64(x)+.5)/w-l.x, ((float64(y)+.5)/h-l.y)*.7
-				a, to := math.Exp(-(dx*dx+dy*dy)/(l.r*l.r)*2.4), pick(l.day, l.night)
+				a, to := math.Exp(-(dx*dx+dy*dy)/(l.r*l.r)*2.4), parts(lights[i])
 				for i := range c {
 					c[i] += (to[i] - c[i]) * a
 				}
