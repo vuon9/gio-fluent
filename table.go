@@ -18,11 +18,12 @@ import (
 	"gioui.org/widget"
 )
 
-// Column is a column of a Table. One with no Width shares what the others
-// leave.
+// Column is a column of a Table. One with no Width and no Fit shares what the
+// others leave.
 type Column struct {
 	Title string
 	Width unit.Dp
+	Fit   bool // as wide as its text, for dates, sums and states: the widest in the first 100 rows, and no more than half of the table
 	End   bool // its cells line up at the right, as numbers do
 	Sort  bool // a click on its title sorts by it
 	Goes  int  // with too little room for all columns, those with a number are not shown, the lowest one first; 0 stays
@@ -49,6 +50,9 @@ type Table struct {
 	all   widget.Clickable
 	last  int // the row whose box was clicked last, from 1, for a range; 0 for none
 	n     int
+
+	fits  []unit.Dp // of the columns with Fit, the widest so far
+	fitAs unit.Sp   // the size of the text then
 
 	at    int  // the row clicked last while the arrows start there, from 1; 0 for none
 	atBox bool // the click was on its box
@@ -147,6 +151,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 		bar = gtx.Dp(barLane)
 	}
 	room.Constraints.Max.X -= bar
+	cols = th.fitted(room, t, cols, n, cell)
 	in := t.fit(room, cols)
 	ws := t.widths(room, cols, in)
 	cols = pick(cols, in)
@@ -185,7 +190,11 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 					size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(rowHeight))
 					switch {
 					case on:
-						pickedRow(gtx, size, th.BrandBg, row > 0 && picked(row-1), row < n-1 && picked(row+1))
+						fill := th.BrandBg
+						if t.Boxes { // the ticks say it, and there may be many
+							fill = th.Bg4
+						}
+						pickedRow(gtx, size, fill, row > 0 && picked(row-1), row < n-1 && picked(row+1))
 					case r.click.Hovered() || r.box.Hovered():
 						Fill(gtx, size, RadiusM, th.Hover)
 					}
@@ -458,6 +467,34 @@ func (th *Theme) tableHead(gtx layout.Context, t *Table, col Column, i int) layo
 				return layout.Inset{Left: SpaceXS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return Icon(gtx, icon, icon10, fg) })
 			}))
 	})
+}
+
+// fitted is cols, where those with Fit have the Width of their text. It looks at
+// the same rows in every frame, and no column gets narrower again, so that none
+// moves while the rows scroll, or while a search leaves fewer of them.
+func (th *Theme) fitted(gtx layout.Context, t *Table, cols []Column, n int, cell func(gtx layout.Context, row, col int) layout.Dimensions) []Column {
+	const rows = 100
+	defer func(was bool) { th.l.still = was }(th.l.still)
+	th.l.still = true // the controls in the cells are only looked at
+	if len(t.fits) != len(cols) || t.fitAs != Body {
+		t.fits, t.fitAs = make([]unit.Dp, len(cols)), Body
+	}
+	cols, look, most := slices.Clone(cols), wideOf(gtx.Disabled()), gtx.Metric.PxToDp(gtx.Constraints.Max.X/2)
+	for i, c := range cols {
+		if !c.Fit {
+			continue
+		}
+		wide := widthOf(look, th.Label(Caption, th.Fg3, c.Title).Layout)
+		if c.Sort {
+			wide += gtx.Dp(SpaceXS) + gtx.Dp(icon10)
+		}
+		for row := range min(n, rows) {
+			wide = max(wide, widthOf(look, func(gtx layout.Context) layout.Dimensions { return cell(gtx, row, i) }))
+		}
+		t.fits[i] = max(t.fits[i], gtx.Metric.PxToDp(wide+2*gtx.Dp(SpaceM)+1)) // 1: the way back to pixels rounds
+		cols[i].Width = min(t.fits[i], most)
+	}
+	return cols
 }
 
 // squeeze makes ws narrower by lacks in all, each by its share of what it has over

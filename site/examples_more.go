@@ -203,6 +203,8 @@ func progress(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:badges
+var teams = []string{"Design", "Sales", "Support", "Finance", "Legal"}
+
 func badges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 14,
 		func(gtx layout.Context) layout.Dimensions {
@@ -214,6 +216,17 @@ func badges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return row(gtx, 20, th.Status(rime.Success, "Connected"), th.Status(rime.Warning, "Slow"), th.Status(rime.Error, "Signed out"))
+		},
+		func(gtx layout.Context) layout.Dimensions { // a color for each kind, the same one everywhere
+			kinds := make([]layout.Widget, len(teams))
+			for i, name := range teams {
+				h := th.Hue(i)
+				kinds[i] = func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, name, h.Bg, h.Fg) }
+			}
+			return row(gtx, 10, kinds...)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return th.MeterIn(gtx, .4, th.Hue(1).Fill) // that of Sales
 		})
 }
 
@@ -226,9 +239,12 @@ func titleBar(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return layout.UniformInset(th.Gap()).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
 			// TabRow can take the place of the title.
-			return th.TitleBar(gtx, th.PaneTitle("Sessions"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.SmallButton(gtx, &share, rime.Standard, "Share")
-			}))
+			return th.TitleBar(gtx, th.PaneTitle("Sessions"),
+				layout.Rigid(th.Text(rime.Caption, th.Fg3, "12 today").Layout),
+				layout.Rigid(layout.Spacer{Width: rime.SpaceM}.Layout), // some room between two
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.SmallButton(gtx, &share, rime.Standard, "Share")
+				}))
 		})
 	})
 }
@@ -1016,10 +1032,9 @@ func newTheme(dark bool, shaper *text.Shaper) *rime.Theme {
 	th.FirstDay = time.Sunday // of a week in a calendar
 	th.Glide = true           // a card goes from one button to the next
 
-	// These are for all windows of the app.
-	rime.SetSize("compact")
-	rime.SetGap("slim")
-	rime.SetCorners("subtle")
+	// These are for all windows of the app. It starts with these two, which fit most apps.
+	rime.SetSize("roomy")      // or "compact", "dense"
+	rime.SetCorners("rounded") // or "square", "subtle", "round"
 	rime.SetSmoothScroll(true)
 	return th
 }
@@ -1197,10 +1212,13 @@ func countdown(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(left%time.Second + time.Millisecond)}) // when the next second begins
 	}
 	s := int(left.Seconds())
-	return th.RingOf(gtx, 160, 10, float32(left)/float32(whole), th.BrandFg, func(gtx layout.Context) layout.Dimensions {
-		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-			layout.Rigid(th.Strong(32, th.Fg1, fmt.Sprintf("%02d:%02d", s/60, s%60)).Layout),
-			layout.Rigid(th.Text(rime.Caption, th.Fg3, "for this code").Layout))
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X // Center needs all of the width to find its middle
+	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return th.RingOf(gtx, 160, 10, float32(left)/float32(whole), th.BrandFg, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(th.Strong(32, th.Fg1, fmt.Sprintf("%02d:%02d", s/60, s%60)).Layout),
+				layout.Rigid(th.Text(rime.Caption, th.Fg3, "for this code").Layout))
+		})
 	})
 }
 

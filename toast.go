@@ -251,13 +251,24 @@ func (th *Theme) ToastStack(gtx layout.Context, ts *Toasts) layout.Dimensions {
 	ts.expire(gtx)
 	ts.held = !ts.Off && len(ts.List) > 0 && (ts.over || ts.keyed(gtx) != "" || ts.dragging())
 	if len(ts.List) == 0 || ts.Off {
+		ts.wide = 0
 		return layout.Dimensions{}
 	}
 	room := gtx.Constraints.Max
 	gtx.Constraints.Min = image.Point{}
-	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-gtx.Dp(2*toastsSide()), gtx.Dp(toastWide))
-	ts.wide = gtx.Constraints.Max.X
+	side := gtx.Dp(toastsSide())
+	gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-2*side, gtx.Dp(toastWide)) - side
 	shown := ts.List[max(0, len(ts.List)-cmp.Or(ts.Most, toastsShown)):]
+	// As wide as the widest one needs, and no narrower again while there are any.
+	for _, t := range shown {
+		needs, _ := th.toastNeeds(gtx, t)
+		ts.wide = max(ts.wide, needs)
+	}
+	if len(ts.List) > 1 {
+		ts.wide = max(ts.wide, gtx.Dp(toastHeadWide))
+	}
+	ts.wide = min(ts.wide, gtx.Constraints.Max.X)
+	gtx.Constraints.Max.X = ts.wide + side
 	var kids []layout.FlexChild
 	if len(ts.List) > 1 {
 		kids = append(kids, layout.Rigid(th.toastHead(ts, shown)))
@@ -447,8 +458,27 @@ func (th *Theme) toastHead(ts *Toasts, shown []Toast) layout.Widget {
 	}
 }
 
+// toastNeeds is how wide t is with each text on one line, and whether its button
+// is on that line too: there is one text, and room for both.
+func (th *Theme) toastNeeds(gtx layout.Context, t Toast) (wide int, line bool) {
+	free := wideOf(gtx)
+	text := max(widthOf(free, th.Strong(Body, th.Fg1, t.Title).Layout), widthOf(free, th.Text(Body, th.Fg1, t.Text).Layout))
+	around := gtx.Dp(SpaceL+icon20+SpaceMNudge) + gtx.Dp(SpaceS+SmallHeight+SpaceM) + gtx.Dp(1) // 1: for what is rounded
+	if t.Action == "" {
+		return around + text, false
+	}
+	button := widthOf(free, func(gtx layout.Context) layout.Dimensions {
+		return th.SmallButton(gtx, new(widget.Clickable), Standard, t.Action)
+	})
+	if wide = around + text + gtx.Dp(SpaceXS) + button; (t.Title == "" || t.Text == "") && wide <= gtx.Constraints.Max.X {
+		return wide, true
+	}
+	return around + max(text, button), false
+}
+
 func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
+		outer := gtx
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		if t.Err {
 			t.Tone = Error
@@ -459,9 +489,19 @@ func (th *Theme) toastCard(ts *Toasts, t Toast) layout.Widget {
 			if t.Busy {
 				lead = func(gtx layout.Context) layout.Dimensions { return th.Spinner(gtx, icon20) }
 			}
-			return th.news(gtx, lead, t.Title, t.Text, nil, t.Action, ts.btn(fmt.Sprint("a", t.ID)), func(gtx layout.Context) layout.Dimensions {
+			a, action := ts.btn(fmt.Sprint("a", t.ID)), t.Action
+			end := func(gtx layout.Context) layout.Dimensions {
 				return th.SmallIconButton(gtx, ts.btn(fmt.Sprint("x", t.ID)), "dismiss", "Dismiss", true)
-			})
+			}
+			if _, line := th.toastNeeds(outer, t); line {
+				x := end
+				action, end = "", func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Gap: gtx.Dp(SpaceXS)}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SmallButton(gtx, a, Standard, t.Action) }),
+						layout.Rigid(x))
+				}
+			}
+			return th.news(gtx, lead, t.Title, t.Text, nil, action, a, end)
 		})
 	}
 }

@@ -26,9 +26,8 @@ func TestInitials(t *testing.T) {
 	}
 }
 
-// The initials are easy to read on each of the colors, in dark and in light, and
-// a name keeps its color.
-func TestNameColors(t *testing.T) {
+// ratio is the contrast of two colors by WCAG, from 1 to 21. Small text needs 4.5.
+func ratio(a, b color.NRGBA) float64 {
 	light := func(c color.NRGBA) float64 {
 		f := func(v uint8) float64 {
 			if s := float64(v) / 255; s > .04045 {
@@ -39,14 +38,20 @@ func TestNameColors(t *testing.T) {
 		}
 		return .2126*f(c.R) + .7152*f(c.G) + .0722*f(c.B)
 	}
+	x, y := light(a), light(b)
+	return (max(x, y) + .05) / (min(x, y) + .05)
+}
+
+// The initials are easy to read on each of the colors, in dark and in light, and
+// a name keeps its color.
+func TestNameColors(t *testing.T) {
 	for _, dark := range []bool{true, false} {
 		th, seen := New(dark, NewShaper(), Accent{}), map[color.NRGBA]bool{}
 		for i := range 200 {
 			name := fmt.Sprint("Person ", i)
 			bg, fg := th.nameColors(name)
 			seen[bg] = true
-			a, b := light(bg), light(fg)
-			if c := (max(a, b) + .05) / (min(a, b) + .05); c < 4.5 {
+			if c := ratio(bg, fg); c < 4.5 {
 				t.Errorf("dark %v, %s: %v on %v has a contrast of %.1f", dark, name, fg, bg, c)
 			}
 			if again, _ := th.nameColors(name); again != bg {

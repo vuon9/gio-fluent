@@ -50,8 +50,15 @@ func (th *Theme) Line(size unit.Sp, c color.NRGBA, s string) material.LabelStyle
 // Editor is a text box's text in the theme.
 func (th *Theme) Editor(ed *widget.Editor, hint string) material.EditorStyle {
 	e := material.Editor(th.mat, ed, hint)
-	e.Font, e.TextSize, e.Color, e.HintColor, e.SelectionColor = th.Face, Body, th.Fg1, th.Fg3, th.Select
+	e.Font, e.TextSize, e.Color, e.HintColor, e.SelectionColor = th.Face, Body, th.Fg1, th.hint(), th.Select
 	return e
+}
+
+// hint is the color of a text that says what to type or to pick. It can be read,
+// and nobody takes it for one that was typed.
+func (th *Theme) hint() color.NRGBA {
+	c := readable(mix(th.Fg3, th.Disabled, 110), th.Fg3, alpha(th.Pane, 255))
+	return readable(c, th.Fg3, alpha(th.Frosted, 255)) // in a dialog too
 }
 
 // Panel draws w inset on a rounded fill, with a border unless it is clear
@@ -663,7 +670,8 @@ func (th *Theme) RingIn(gtx layout.Context, size unit.Dp, frac float32, c color.
 }
 
 // RingOf is a RingIn around something, such as the time that is left: w is in the
-// middle of it. thick is how wide its line is.
+// middle of it. It has room for a number and a word. A longer text, such as a name,
+// goes under the ring. thick is how wide its line is.
 func (th *Theme) RingOf(gtx layout.Context, size, thick unit.Dp, frac float32, c color.NRGBA, w layout.Widget) layout.Dimensions {
 	d := th.ring(gtx, size, thick, frac, c)
 	in := max(d.Size.X-2*gtx.Dp(thick), 0)

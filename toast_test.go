@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"strings"
@@ -95,6 +96,7 @@ func TestToastChange(t *testing.T) {
 	tt.is(t, "it failed", "Failed, Another")
 	tt.clickText(t, "Try again")
 	tt.is(t, "Try again", "Uploading again, Another")
+	tt.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: f32.Pt(100, 500)}) // off the stack, or its time stands still
 	tt.ts.Change(id, Toast{Tone: Success, Text: "Uploaded", For: 4 * time.Second})
 	tt.wait(3 * time.Second)
 	tt.is(t, "it is done", "Uploaded, Another")
@@ -104,6 +106,35 @@ func TestToastChange(t *testing.T) {
 		t.Error("one that was closed has its ID again")
 	}
 	tt.is(t, "after it was closed", "Another, Late news")
+}
+
+// A short text has its button beside it, and a long one or two of them over it.
+func TestToastLine(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		toast  Toast
+		beside bool
+		short  bool // it takes no more room than it needs
+	}{
+		{"a text", Toast{Text: "Deleted 2 files"}, true, true},
+		{"a title", Toast{Title: "Deleted 2 files"}, true, true},
+		{"both", Toast{Title: "Deleted", Text: "2 files"}, false, true},
+		{"a text that needs the room", Toast{Text: "Deleted 2 files from the shared folder of the team"}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tt := newToastTest()
+			tc.toast.Action, tc.toast.Do = "Undo", func() {}
+			tt.ts.Add(tc.toast)
+			tt.wait(time.Second)
+			text, undo := tt.where(cmp.Or(tc.toast.Text, tc.toast.Title)), tt.where("Undo")
+			if beside := undo.Y-text.Y < 6; beside != tc.beside {
+				t.Errorf("the text is at %v and the button at %v", text, undo)
+			}
+			if short := text.X > 800-300; short != tc.short {
+				t.Errorf("the text is at %v, in a window 800 wide", text)
+			}
+		})
+	}
 }
 
 // The time stands still while the pointer or the keys are on the stack.

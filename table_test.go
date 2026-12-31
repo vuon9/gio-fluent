@@ -11,9 +11,11 @@ import (
 	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
+	"gioui.org/widget"
 )
 
 // tableBench is a table of n rows with boxes, 400 wide, with room for 10 rows, and
@@ -372,4 +374,83 @@ func BenchmarkTable(b *testing.B) {
 	for b.Loop() {
 		t.frame()
 	}
+}
+
+// A column with Fit is as wide as its text, and stays so.
+func TestTableFit(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	long := func(s string) int { // with the room at both sides
+		gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(1e6, 50)}}
+		return th.Line(Body, th.Fg1, s).Layout(gtx).Size.X + 2*gtx.Dp(SpaceM)
+	}
+	row := func(texts ...string) func(int) string {
+		return func(i int) string { return texts[i%len(texts)] }
+	}
+	for _, tc := range []struct {
+		name string
+		n    int
+		text func(row int) string
+		cols []Column
+		had  []unit.Dp // dragged
+		want int       // the second column, 0 for half of the 600
+	}{
+		{"the widest text", 3, row("Dec 1, 2026", "September 30, 2026", "May 1"), []Column{{Title: "What"}, {Title: "Date", Fit: true}}, nil, long("September 30, 2026")},
+		{"it instead of a Width", 3, row("September 30, 2026"), []Column{{Title: "What"}, {Title: "Date", Fit: true, Width: 40}}, nil, long("September 30, 2026")},
+		{"half of the table at the most", 3, row(strings.Repeat("a long name ", 40)), []Column{{Title: "What"}, {Title: "Name", Fit: true}}, nil, 0},
+		{"what was dragged wins", 3, row("September 30, 2026"), []Column{{Title: "What"}, {Title: "Date", Fit: true}}, []unit.Dp{500, 100}, 100},
+		{"far more rows than it looks at", 5000, func(i int) string {
+			if i >= 100 {
+				return "a text that is much longer than the others"
+			}
+			return "short text here"
+		}, []Column{{Title: "What"}, {Title: "Name", Fit: true}}, nil, long("short text here")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tb, got := Table{Widths: tc.had}, 0
+			var press widget.Clickable
+			s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints = layout.Exact(image.Pt(600, 400))
+				return th.Table(gtx, &tb, tc.cols, tc.n, func(int) bool { return false }, func(gtx layout.Context, row, col int) layout.Dimensions {
+					if col == 1 && gtx.Enabled() {
+						got = gtx.Constraints.Max.X + 2*gtx.Dp(SpaceM)
+					}
+					return th.press(gtx, &press, semantic.Button, "", 0, th.Line(Body, th.Fg1, tc.text(row)).Layout)
+				})
+			}}
+			want := tc.want
+			if want == 0 {
+				want = 300
+			}
+			for _, at := range []int{0, 40, 3000} { // it does not move while the rows scroll
+				tb.list.Position = layout.Position{First: min(at, tc.n-1), BeforeEnd: true}
+				if s.frame(); got < want || got > want+2 {
+					t.Errorf("from row %d it is %d wide, want %d", at, got, want)
+				}
+			}
+		})
+	}
+	// A search that leaves only short ones does not move it.
+	last, cut, texts := 0, 3, []string{"May 1", "May 2", "September 30, 2026"}
+	found := Table{}
+	fs := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints = layout.Exact(image.Pt(600, 400))
+		return th.Table(gtx, &found, []Column{{Title: "What"}, {Title: "Date", Fit: true}}, cut, func(int) bool { return false }, func(gtx layout.Context, row, col int) layout.Dimensions {
+			if col == 1 && gtx.Enabled() {
+				last = gtx.Constraints.Max.X
+			}
+			return th.Line(Body, th.Fg1, texts[row]).Layout(gtx)
+		})
+	}}
+	fs.frame()
+	was := last
+	cut = 1
+	if fs.frame(); last != was {
+		t.Errorf("with fewer rows it is %d wide, was %d", last, was)
+	}
+	// With no rows, its title has the room.
+	tb := Table{}
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		return th.Table(gtx, &tb, []Column{{Title: "What"}, {Title: "When it was", Fit: true, Sort: true}}, 0, nil, nil)
+	}}
+	s.frame()
 }

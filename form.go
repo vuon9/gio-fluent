@@ -59,12 +59,13 @@ func (f Form) entered(gtx layout.Context) (yes bool) {
 	return yes
 }
 
-// send is Check, and hides the passwords when nothing is wrong.
+// send is Check. When nothing is wrong it hides the passwords, and the form is
+// new again, so that a field the app clears for the next one is not wrong yet.
 func (f Form) send() (wrong int) {
 	wrong = f.Check()
 	if wrong < 0 {
 		for _, x := range f {
-			x.Shown = false
+			x.Shown, x.tried, x.typed = false, false, false
 		}
 	}
 	return wrong
@@ -113,10 +114,7 @@ func (f *Field) problem() string {
 	}
 	n := len(strings.TrimSpace(f.said()))
 	if f.Required && n == 0 {
-		if f.other {
-			return "This is needed."
-		}
-		return "Fill this in."
+		return "This is needed."
 	}
 	if n > 0 && n < f.whole {
 		return fmt.Sprintf("Enter all %d characters.", f.whole)
@@ -138,11 +136,6 @@ func (f *Field) checked(gtx layout.Context) {
 	}
 	if !f.tried && f.CheckAt == CheckOnSend {
 		return
-	}
-	for {
-		if _, ok := f.Editor.Update(gtx); !ok {
-			break
-		}
 	}
 	text, focused := f.said(), gtx.Focused(&f.Editor)
 	if f.other {

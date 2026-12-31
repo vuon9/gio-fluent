@@ -69,6 +69,15 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 		f.Editor.ReadOnly = true
 	}
 	f.Editor.SingleLine, f.Editor.Submit = f.Lines == 0, f.Submit
+	for {
+		ev, ok := f.Editor.Update(gtx)
+		if !ok {
+			break
+		}
+		if _, is := ev.(widget.ChangeEvent); is {
+			gtx.Execute(op.InvalidateCmd{}) // what the text changes may be drawn already, such as the list it searches
+		}
+	}
 	f.checked(gtx)
 	if f.Password {
 		if f.eye.Clicked(gtx) {
@@ -127,10 +136,10 @@ func (th *Theme) FieldOf(gtx layout.Context, f *Field, value string, control lay
 	f.face = func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 		m := op.Record(gtx.Ops)
-		was := th.l.fill
-		th.l.fill = true
+		fill, wrong := th.l.fill, th.l.wrong
+		th.l.fill, th.l.wrong = true, f.Err != ""
 		d := control(gtx)
-		th.l.fill = was
+		th.l.fill, th.l.wrong = fill, wrong
 		call := m.Stop()
 		ring := gtx.Dp(ringOut)
 		defer clip.Rect(image.Rectangle{Max: d.Size}.Inset(-ring)).Push(gtx.Ops).Pop()

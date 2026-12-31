@@ -104,19 +104,23 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 		if says == "" {
 			says = hint
 			if !th.off(gtx) {
-				fg = th.Fg3
+				fg = th.hint()
 			}
 		}
 		wide := 0
 		if th.l.fill {
 			wide = max(gtx.Constraints.Min.X-2*gtx.Dp(SpaceL), 0)
 		}
-		return th.shell(gtx, bg, func(bg color.NRGBA) layout.Dimensions {
+		d := th.shell(gtx, bg, func(bg color.NRGBA) layout.Dimensions {
 			return box(gtx, ControlHeight, SpaceL, RadiusC, bg, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = wide
 				return th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon)(gtx)
 			})
 		})
+		if th.l.wrong {
+			Border(gtx, d.Size, RadiusC, th.Danger)
+		}
+		return d
 	})
 	last := &c.nav[3]
 	if c.withTime {
@@ -127,7 +131,7 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 		last = &clock.parts[clock.last(th.AmPm)]
 	}
 	th.popover(gtx, &c.popover, d, last, func(gtx layout.Context) layout.Dimensions { return th.calendarCard(gtx, c) })
-	if !c.menu.Open {
+	if !c.menu.Open && !th.l.fill { // in a FieldOf the label over it says it
 		th.TipFor(gtx, b, d, title, false)
 	}
 	return d, changed

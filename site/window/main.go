@@ -2,6 +2,7 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 	"log"
 	"os"
@@ -23,7 +24,7 @@ import (
 func main() {
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("Runs"), app.Size(1100, 700), app.MinSize(420, 400))
+		w.Option(app.Title("Runs"), app.Size(1100, 700), app.MinSize(480, 400))
 		u, ops := newUI(rime.NewShaper(), systemDark()), new(op.Ops)
 		for {
 			switch e := w.Event().(type) {
@@ -50,8 +51,17 @@ func systemDark() bool {
 }
 
 type run struct {
-	task, took string
-	failed     bool
+	task   string
+	kind   int // its place in kinds
+	took   time.Duration
+	failed bool
+}
+
+var kinds = []string{"Test", "Docs", "Design", "Upkeep"}
+
+// clock writes d as minutes and seconds.
+func clock(d time.Duration) string {
+	return fmt.Sprintf("%d:%02d", int(d.Minutes()), int(d.Seconds())%60)
 }
 
 // ui is all that the window keeps from one frame to the next.
@@ -73,16 +83,19 @@ type ui struct {
 	palette rime.Palette
 }
 
-var columns = []rime.Column{{Title: "Task"}, {Title: "State", Width: 120}, {Title: "Time", Width: 90, End: true}}
+// With Fit a column is as wide as its text. The task takes the rest, and the kind
+// goes when there is little room.
+var columns = []rime.Column{{Title: "Task"}, {Title: "Kind", Fit: true, Goes: 1}, {Title: "State", Fit: true}, {Title: "Time", Fit: true, End: true}}
 
 func newUI(shaper *text.Shaper, dark bool) *ui {
 	th := rime.New(dark, shaper, rime.NewAccent(color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, dark))
 	th.SetRoom(rime.RoomSky)
 	return &ui{
 		th:      th,
-		runs:    []run{{"Fix the sign-in test", "4:12", false}, {"Write release notes", "1:35", false}, {"Check the links", "0:48", true}, {"Sort the list", "2:22", false}, {"Draw the icons again", "6:03", false}, {"Update the packages", "3:10", true}},
+		runs:    []run{{"Fix the sign-in test", 0, 252 * time.Second, false}, {"Write release notes", 1, 95 * time.Second, false}, {"Check the links", 1, 48 * time.Second, true}, {"Sort the list", 0, 142 * time.Second, false}, {"Draw the icons again", 2, 363 * time.Second, false}, {"Update the packages", 3, 190 * time.Second, true}},
 		column:  rime.SideColumn{Title: "Views"},
 		details: rime.Drawer{Title: "Details", Beside: true, Size: 280},
+		toasts:  rime.Toasts{Corner: rime.ToastBottomRight}, // the search and the total are at the top
 		palette: rime.Palette{Hint: "What do you want to do?"},
 	}
 }
@@ -179,13 +192,18 @@ func (u *ui) side(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// page is the pane beside the column.
+// page is the pane beside the column. Its title says which runs these are, as the
+// window's own title has the name of the app.
 func (u *ui) page(gtx layout.Context) layout.Dimensions {
 	th, runs := u.th, u.shown()
+	title := "All runs"
+	if u.place == 1 {
+		title = "Failed runs"
+	}
 	return th.Glass(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { // the button of the side column is in here
-				return th.TitleBar(gtx, th.PaneTitle("Runs"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.TitleBar(gtx, th.PaneTitle(title), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Search(gtx, &u.search)
 				}))
 			}),
@@ -193,20 +211,47 @@ func (u *ui) page(gtx layout.Context) layout.Dimensions {
 				if len(runs) == 0 {
 					return th.Empty(gtx, "search", "Nothing found", "Try another word.")
 				}
-				picked := func(row int) bool { return u.details.Open && runs[row].task == u.open }
-				return th.Table(gtx, &u.table, columns, len(runs), picked, func(gtx layout.Context, row, col int) layout.Dimensions {
-					switch r := runs[row]; {
-					case col == 0:
-						return th.Line(rime.Body, th.Fg1, r.task).Layout(gtx)
-					case col == 1 && r.failed:
-						return th.Status(rime.Error, "Failed")(gtx)
-					case col == 1:
-						return th.Status(rime.Success, "Done")(gtx)
-					default:
-						return th.Line(rime.Body, th.Fg2, r.took).Layout(gtx)
-					}
+				return layout.Inset{Left: rime.SpaceM, Right: rime.SpaceM, Bottom: rime.SpaceM}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.total(gtx, runs) }),
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return u.list(gtx, runs) }))
 				})
 			}))
+	})
+}
+
+// total is the one number that matters most here, large, over what it counts.
+func (u *ui) total(gtx layout.Context, runs []run) layout.Dimensions {
+	th, sum := u.th, time.Duration(0)
+	for _, r := range runs {
+		sum += r.took
+	}
+	return layout.Inset{Top: rime.SpaceXL, Bottom: rime.SpaceXL, Left: rime.SpaceM}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(th.Strong(rime.Title*8/5, th.Fg1, clock(sum)).Layout),
+			layout.Rigid(th.Text(rime.Body, th.Fg3, fmt.Sprintf("minutes in %d runs", len(runs))).Layout))
+	})
+}
+
+// list is the table. The task and the time stand out, the time lines up at the
+// right, and each kind has its own color.
+func (u *ui) list(gtx layout.Context, runs []run) layout.Dimensions {
+	th := u.th
+	picked := func(row int) bool { return u.details.Open && runs[row].task == u.open }
+	return th.Table(gtx, &u.table, columns, len(runs), picked, func(gtx layout.Context, row, col int) layout.Dimensions {
+		switch r := runs[row]; {
+		case col == 0:
+			return th.Line(rime.Body, th.Fg1, r.task).Layout(gtx)
+		case col == 1:
+			h := th.Hue(r.kind)
+			return th.Badge(gtx, kinds[r.kind], h.Bg, h.Fg)
+		case col == 2 && r.failed:
+			return th.Status(rime.Error, "Failed")(gtx)
+		case col == 2:
+			return th.Status(rime.Success, "Done")(gtx)
+		default:
+			return th.Strong(rime.Body, th.Fg1, clock(r.took)).Layout(gtx)
+		}
 	})
 }
 

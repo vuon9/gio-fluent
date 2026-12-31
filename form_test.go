@@ -3,6 +3,7 @@ package rime
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -130,6 +131,33 @@ func TestFormSent(t *testing.T) {
 	}
 }
 
+// A form that was sent is new again: the app clears it for the next one, and no
+// field says that it is empty before the person sends that one.
+func TestFormAgain(t *testing.T) {
+	for name, at := range map[string]CheckTime{"on send": CheckOnSend, "on leave": CheckOnLeave} {
+		ft := newFormTest(at)
+		ft.clickText(t, "Send") // a try before it
+		ft.typed(&ft.name, "Ann")
+		ft.typed(&ft.email, "ann@example.com")
+		ft.clickText(t, "Send")
+		ft.frame()
+		if ft.sent != 1 {
+			t.Fatalf("%s: sent %d times", name, ft.sent)
+		}
+		ft.name.Editor.SetText("")
+		ft.email.Editor.SetText("")
+		ft.frame()
+		if ft.name.Err != "" || ft.email.Err != "" {
+			t.Errorf("%s: a new form says %q and %q", name, ft.name.Err, ft.email.Err)
+		}
+		ft.clickText(t, "Send")
+		ft.frame()
+		if ft.sent != 1 || ft.name.Err == "" {
+			t.Errorf("%s: sent %d times, and the empty name says %q", name, ft.sent, ft.name.Err)
+		}
+	}
+}
+
 // What the app finds out later is an error until the field changes.
 func TestFormLater(t *testing.T) {
 	ft := newFormTest(CheckOnSend)
@@ -162,5 +190,33 @@ func TestFieldOwnErr(t *testing.T) {
 	s.frame()
 	if f.Err != "Mine" || f.Text() != "a" {
 		t.Errorf("%q, %q", f.Err, f.Text())
+	}
+}
+
+// A typed letter asks for one more frame, for what was drawn before the field, and
+// so does the first frame of a window. After it the window is at rest.
+func TestFieldAgain(t *testing.T) {
+	th, f, seen := New(true, NewShaper(), Accent{}), new(Field), ""
+	s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+		seen = f.Text() // a list that is over the field
+		return th.Field(gtx, f)
+	}}
+	soon := func() bool {
+		s.frame()
+		at, ok := s.r.WakeupTime()
+		return ok && !at.After(s.now)
+	}
+	if !soon() || soon() {
+		t.Error("the first frame asks for no other one, or the second one does too")
+	}
+	s.r.Source().Execute(key.FocusCmd{Tag: &f.Editor})
+	s.frame()
+	s.frame()
+	s.r.Queue(key.EditEvent{Text: "a"})
+	if !soon() {
+		t.Error("a typed letter asks for no other frame")
+	}
+	if soon() || seen != "a" {
+		t.Errorf("the next frame shows %q, or asks for one more", seen)
 	}
 }

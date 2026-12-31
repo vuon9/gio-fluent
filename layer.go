@@ -57,6 +57,7 @@ type layer struct {
 	fixed            bool              // it is in a ReadOnly
 	still            bool              // it is a control there, which looks like one that only shows its value
 	fill             bool              // it is in a FieldOf, where a select and a date picker take the least width they are given
+	wrong            bool              // and that has an error
 	drawers          []*Drawer         // those over the window in the last frame, the lowest first
 	drawn            []*Drawer         // and in this one
 	find             *Find             // the one that is open
@@ -94,7 +95,9 @@ const (
 func (th *Theme) Begin(gtx layout.Context) {
 	l := &th.l
 	l.win, l.press = gtx.Constraints.Max, false
-	l.frame++
+	if l.frame++; l.frame == 1 {
+		gtx.Execute(op.InvalidateCmd{}) // a sum beside a list may be drawn before the list is worked out
+	}
 	l.lists, l.list = l.list, false
 	if gtx.Source.Focus() != l.tabTo {
 		l.tabTo = nil

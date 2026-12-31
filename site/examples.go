@@ -86,7 +86,7 @@ var groups = []group{
 	}},
 	{"feedback", "Feedback", []example{
 		{id: "alerts", title: "Alerts", names: "Alert Theme.Alert Tone", size: image.Pt(640, 198), draw: alerts},
-		{id: "toasts", title: "Notifications", names: "Toasts Toast ToastCorner Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
+		{id: "toasts", title: "Notifications", about: "They lie over the window, so put them in the corner with nothing in it. In a small window, say it in the window itself, such as with <code>th.Alert</code>.", names: "Toasts Toast ToastCorner Theme.ToastStack Theme.ToastBell", size: image.Pt(640, 210), draw: toasts, window: true},
 		{id: "note", names: "Note Theme.NoteFor", size: image.Pt(640, 136), draw: noted, hover: image.Pt(90, 60), click: true},
 		{id: "dialog", title: "Dialogs", names: "Dialog Theme.Dialog Answer", size: image.Pt(640, 240), draw: dialog, window: true},
 		{id: "dialog-form", about: "With <code>Form</code> the dialog stays open while a field in it is wrong. It is <code>Agreed</code> only when all is right.",
@@ -98,7 +98,7 @@ var groups = []group{
 		{id: "progress", title: "Progress", names: "Progress Theme.Progress Theme.Meter Theme.MeterIn Theme.Ring Theme.RingIn Theme.Spinner", size: image.Pt(640, 264), draw: progress},
 		{id: "countdown", names: "Theme.RingOf", size: image.Pt(640, 248), draw: countdown},
 		{id: "avatars", title: "Avatars", names: "Avatar Theme.Avatar Theme.AvatarStack", size: image.Pt(640, 124), draw: avatars},
-		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Status", size: image.Pt(640, 146), draw: badges},
+		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Hue Theme.Status", size: image.Pt(640, 204), draw: badges},
 	}},
 	{"content", "Content", []example{
 		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
@@ -389,7 +389,7 @@ func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:table
 var runs = rime.Table{Boxes: true, Picked: 1, Resize: true}
-var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Width: 90, End: true, Sort: true}}
+var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Fit: true, End: true, Sort: true}} // Fit: as wide as its text
 var tasks = [][]string{{"Fix the sign-in", "4:12"}, {"Write the notes", "1:35"}, {"Sort the list", "2:22"}}
 var pickedTasks = map[string]bool{"Write the notes": true}
 

@@ -5,6 +5,7 @@ import (
 	"image/color"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 )
@@ -12,6 +13,7 @@ import (
 // TitleBar is the header of a pane, a title or a row of tabs: the pane's
 // own color, TitleBarHeight high with a line under it, lead taking what acts leave.
 // The first one beside a SideColumn that is folded has the button that opens it.
+// It has no room of its own under the line: give what follows an Inset.
 func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout.FlexChild) layout.Dimensions {
 	h, w := gtx.Dp(TitleBarHeight), gtx.Constraints.Max.X
 	paint.FillShape(gtx.Ops, th.Stroke2, clip.Rect{Min: image.Pt(0, h), Max: image.Pt(w, h+gtx.Dp(1))}.Op())
@@ -25,14 +27,18 @@ func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout
 		}), layout.Rigid(layout.Spacer{Width: SpaceS}.Layout))
 	}
 	in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = h, h
+		gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = 0, h
 		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min.Y = 0
 			d := lead(gtx)
 			d.Size.X = gtx.Constraints.Max.X
 			return d
 		}))
-		return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(kids, acts...)...)
+		m := op.Record(gtx.Ops)
+		d := layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(kids, acts...)...)
+		call := m.Stop()
+		defer op.Offset(image.Pt(0, (h-d.Size.Y)/2)).Push(gtx.Ops).Pop()
+		call.Add(gtx.Ops)
+		return d
 	})
 	return layout.Dimensions{Size: image.Pt(w, h+gtx.Dp(1))}
 }

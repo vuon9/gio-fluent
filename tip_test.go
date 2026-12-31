@@ -9,8 +9,10 @@ import (
 	"gioui.org/f32"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
+	"gioui.org/io/semantic"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/widget"
 )
 
@@ -273,5 +275,83 @@ func TestTipFollows(t *testing.T) {
 		if got := th.l.tipBox.Inset(int(SpaceXS)).Min; got != at.Add(image.Pt(int(tipFromX), int(tipFromY))) {
 			t.Errorf("move %d to %v: it is at %v", i, at, got)
 		}
+	}
+}
+
+// In a FieldOf the label says what a select and a date picker are for, so no tip
+// covers the next field.
+func TestTipInField(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		labeled bool
+		control func(th *Theme) layout.Widget
+	}{
+		{"a select", true, func(th *Theme) layout.Widget {
+			m := &Menu{Title: "Kind", Field: true}
+			return func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.Menu(gtx, m, "", "One", []MenuItem{{Label: "One"}}, false)
+				return d
+			}
+		}},
+		{"a date", true, func(th *Theme) layout.Widget {
+			p := &DatePicker{Title: "Day"}
+			return func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.DatePicker(gtx, p)
+				return d
+			}
+		}},
+		{"a date with no label over it", false, func(th *Theme) layout.Widget {
+			p := &DatePicker{Title: "Day"}
+			return func(gtx layout.Context) layout.Dimensions {
+				d, _ := th.DatePicker(gtx, p)
+				return d
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			th, f := New(true, NewShaper(), Accent{}), &Field{Label: "What"}
+			control := tc.control(th)
+			s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+				if tc.labeled {
+					return th.FieldOf(gtx, f, "", control)
+				}
+				return control(gtx)
+			}}
+			s.frame()
+			at := f32.Pt(40, 12)
+			if tc.labeled {
+				at.Y = 40
+			}
+			s.r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: at})
+			s.frame()
+			s.now = s.now.Add(tipRest)
+			s.frame()
+			s.frame()
+			if th.l.tipSeen == tc.labeled {
+				t.Errorf("a tip shows: %v", th.l.tipSeen)
+			}
+		})
+	}
+}
+
+// What is at the right of a title bar is in the middle of its height, also what
+// is as high as it is told to be, such as a text.
+func TestTitleBarMiddle(t *testing.T) {
+	th, at := New(true, NewShaper(), Accent{}), image.Rectangle{}
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		return th.TitleBar(gtx, th.PaneTitle("Files"), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			defer clip.Rect{Max: image.Pt(40, 10)}.Push(gtx.Ops).Pop()
+			semantic.LabelOp("Today").Add(gtx.Ops)
+			return layout.Dimensions{Size: gtx.Constraints.Constrain(image.Pt(40, 10))}
+		}))
+	}}
+	s.frame()
+	for _, n := range s.r.AppendSemantics(nil) {
+		if n.Desc.Label == "Today" {
+			at = n.Desc.Bounds
+		}
+	}
+	if want := (int(TitleBarHeight) - 10) / 2; at.Min.Y != want && at.Min.Y != want-1 { // each half is rounded
+		t.Errorf("it is at %v, want %d from the top", at, want)
 	}
 }

@@ -44,7 +44,7 @@ func TestSchemesAreReadable(t *testing.T) {
 						check(fmt.Sprintf("code of kind %d over %s", k, Hex(light)), th.codeColor(k), blend(th.Page, light))
 					}
 				}
-				texts := map[string]color.NRGBA{"Fg1": th.Fg1, "Fg2": th.Fg2, "Fg3": th.Fg3, "BrandFg": th.BrandFg,
+				texts := map[string]color.NRGBA{"a hint": th.hint(), "Fg1": th.Fg1, "Fg2": th.Fg2, "Fg3": th.Fg3, "BrandFg": th.BrandFg,
 					"Danger": th.Danger, "Success": th.Success, "Warning": th.Warning, "Info": th.Info}
 				for pane, glass := range map[string]color.NRGBA{"Pane": th.Pane, "Page": th.Page, "Frosted": th.Frosted} {
 					for _, light := range append(tt.c.Lights[:], tt.c.Room) {
