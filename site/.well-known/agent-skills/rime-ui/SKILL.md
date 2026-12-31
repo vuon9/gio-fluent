@@ -18,7 +18,7 @@ description: Add rime, UI components on frosted glass for desktop apps written i
 1. If `go.mod` does not have rime yet, follow "Add it to an app" in the first link.
 2. Find the component that fits in the list, open its page, and start from its code. The list also has the names other sets use, such as select, modal or sidebar, and what each is here.
 3. Look names up with `go doc github.com/vuon9/rime`, such as `go doc github.com/vuon9/rime Theme.Button`. Do not guess them.
-4. Draw the window to a picture in dark and in light with a test, and look at both: "See your own window" in https://rimeui.dev/docs/window/index.md. It needs no permission for the screen.
+4. Draw the window to a picture in dark and in light with a test, and look at both: "See your own window" in https://rimeui.dev/docs/window/index.md. It needs no permission for the screen. Then do "A last check" there, also with a dialog, a notification and the smallest window: nothing is covered or cut off, it lines up, one thing stands out, and every text is true. Fix what you see, and draw it again.
 5. Build the app and run it. For a Mac app that opens with a double click, see "An app that opens with a double click" in the first link.
 
 ## Rules

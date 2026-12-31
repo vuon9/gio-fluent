@@ -1,5 +1,5 @@
-{{define "window"}}	<p>A list of runs, with views in a side column, a search, and a drawer with the details. It has most of what a desktop app needs, so it is a good start for yours.</p>
-	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/window-light.webp"><img src="/pictures/window-dark.webp" width="1100" height="560" alt="A window with a side column, a table of runs, and a drawer with the details of one"></picture>
+{{define "window"}}	<p>A list of runs and their total time, with views in a side column, a search, and a drawer with the details. It has most of what a desktop app needs, so it is a good start for yours.</p>
+	<picture><source media="(prefers-color-scheme: light)" srcset="/pictures/window-light.webp"><img src="/pictures/window-dark.webp" width="1100" height="560" alt="A window with a side column, the total time over a table of runs, and a drawer with the details of one"></picture>
 	<p>To try it, save the code as <code>main.go</code> in <a href="/docs/#add">an app that has rime</a>, then run <code>go mod tidy</code> and <code>go run .</code></p>
 	<details><summary>All of the code</summary><pre><code>{{code .Whole}}</code></pre></details>
 
@@ -15,7 +15,7 @@
 		<li>The panes. <a href="/docs/components/#sidecolumn"><code>th.SideColumn</code></a> lays out the column and the page. <a href="/docs/components/#glass"><code>th.Glass</code></a> makes any other pane.</li>
 		<li><a href="/docs/components/#drawer"><code>th.Drawer</code></a>, once for each drawer. One that opens over another comes after it.</li>
 		<li><a href="/docs/components/#find-text"><code>th.Find</code></a>, for the bar that Cmd-F opens. The example app does not have it.</li>
-		<li><a href="/docs/components/#toasts"><code>th.ToastStack</code></a>, for notifications.</li>
+		<li><a href="/docs/components/#toasts"><code>th.ToastStack</code></a>, for notifications. Here they are at the bottom right, as the search and the total are at the top.</li>
 		<li><a href="/docs/components/#dialog"><code>th.Dialog</code></a>, once for each dialog.</li>
 		<li><a href="/docs/components/#palette"><code>th.Palette</code></a>, for the command palette.</li>
 		<li><code>th.End</code>.</li>
@@ -29,7 +29,17 @@
 <pre><code>go mod tidy
 go test .
 PICTURES=. go test .</code></pre>
-	<p>Then look at <code>window-dark.png</code> and <code>window-light.png</code>: is anything cut off, does it line up, and is it easy to read in both? Draw a second state too, such as an open dialog. It needs a computer that can draw, so it may not work on a server.</p>
+	<p>It needs a computer that can draw, so it may not work on a server.</p>
+	<h3>A last check</h3>
+	<p>Look at both pictures. Then draw the other states too: a dialog, a notification, an empty list, and the smallest window. Ask of each picture:</p>
+	<ul>
+		<li><b>Is anything covered?</b> A notification stays for seconds. Give <code>Toasts</code> the <code>Corner</code> where no button, total or field is.</li>
+		<li><b>Is anything cut off?</b> Dates, names and sums need all of their width.</li>
+		<li><b>Does it line up?</b> What belongs in the middle is there, and the room at the edges is the same.</li>
+		<li><b>Does one thing stand out?</b> The number or the name that matters most is the largest, and it is there once.</li>
+		<li><b>Does it read well in dark and in light?</b></li>
+		<li><b>Is every text true?</b> A question that says "This cannot be undone" has no Undo after it.</li>
+	</ul>
 
 	<h2 id="narrow">The side column, and a narrow window</h2>
 	<p>The first <a href="/docs/components/#titlebar"><code>th.TitleBar</code></a> of the page has the button of the <code>SideColumn</code>. It closes the column, so that the page has all the room, and opens it again. <code>Closed</code> says which of the two it is. Keep it, and set it at the next start of your app.</p>
