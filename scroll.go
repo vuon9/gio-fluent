@@ -144,7 +144,7 @@ func glideToEnd(gtx layout.Context, l *layout.List, n, row, high int, end bool) 
 	l.Stop()
 	p := l.Position
 	if end {
-		if (n-p.First-p.Count)*row > high {
+		if (n-p.First-p.Count)*row-p.OffsetLast > high { // OffsetLast is less than 0 by what the last row in view goes on
 			l.Position = layout.Position{First: n, Offset: -2 * high}
 		}
 		l.Glide(gtx.Now, 2*high)

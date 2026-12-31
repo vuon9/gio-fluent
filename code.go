@@ -161,7 +161,7 @@ const (
 
 	// Of a line with more bytes, such as one of a minified file, only these
 	// show. The "…" after them is the rest.
-	codeMost = 10000
+	codeMost = 100000
 
 	tab = "    "
 )
@@ -207,7 +207,15 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	m := op.Record(gtx.Ops)
 	c.list.Axis, c.list.Even = layout.Vertical, true
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-	d := c.list.Layout(gtx, len(c.lines), func(gtx layout.Context, i int) layout.Dimensions { return th.codeLine(gtx, c, i) })
+	d := c.list.Layout(gtx, len(c.lines), func(gtx layout.Context, i int) layout.Dimensions {
+		return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, c.tall(i))}
+	})
+	// The lines are drawn once it is known where they are: of a long one, only the rows in view.
+	y := -c.list.Position.Offset
+	for i := c.list.Position.First; i < len(c.lines) && y < d.Size.Y; i++ {
+		th.codeLine(gtx, c, i, y, d.Size.Y)
+		y += c.tall(i)
+	}
 	call := m.Stop()
 
 	area := clip.Rect{Max: d.Size}.Push(gtx.Ops)
@@ -221,13 +229,13 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	return d
 }
 
-func (th *Theme) codeLine(gtx layout.Context, c *Code, i int) layout.Dimensions {
+// codeLine draws the rows of line i that are in a view high. Its top is at y.
+func (th *Theme) codeLine(gtx layout.Context, c *Code, i, y, high int) {
 	look, rows := c.look, c.rows(i)
-	top := c.over(i)
-	size := image.Pt(gtx.Constraints.Max.X, c.tall(i))
+	top := y + c.over(i)
 	if c.Numbers {
 		n := look.rows(strconv.Itoa(i+1), 1<<20)[0]
-		th.codeInk(gtx, look, n, image.Pt(look.left-gtx.Dp(SpaceL)-n.x(n.to).Ceil(), top), nil, th.Fg3)
+		look.ink(gtx, n, image.Pt(look.left-gtx.Dp(SpaceL)-n.x(n.to).Ceil(), top), func(int) color.NRGBA { return th.Fg3 })
 	}
 	marked := th.Picked
 	if gtx.Focused(c) {
@@ -235,8 +243,14 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i int) layout.Dimensions 
 	}
 	lo, hi := c.lo-c.starts[i], c.hi-c.starts[i]
 	found := c.found(th, i)
-	for j, r := range rows {
-		at := image.Pt(look.left, top+j*look.height)
+	var tokens []CodeToken
+	if i < len(c.Colors) {
+		tokens = c.Colors[i]
+	}
+	inkAt := th.codeInk(tokens)
+	first := min(max(-top/look.height, 0), len(rows))
+	for j := first; j < len(rows) && top+j*look.height < high; j++ {
+		r, at := rows[j], image.Pt(look.left, top+j*look.height)
 		for _, f := range found {
 			if box, ok := c.span(r, f[0]-c.starts[i], f[1]-c.starts[i]); ok {
 				th.light(gtx, box.Add(at), th.l.find.at == Findable(c) && th.l.find.from == f[0])
@@ -249,46 +263,46 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i int) layout.Dimensions 
 			}
 			paint.FillShape(gtx.Ops, marked, clip.Rect{Min: at.Add(image.Pt(x0, 0)), Max: at.Add(image.Pt(x1, look.height))}.Op())
 		}
-		var tokens []CodeToken
-		if i < len(c.Colors) {
-			tokens = c.Colors[i]
-		}
-		th.codeInk(gtx, look, r, at, tokens, th.Fg1)
+		look.ink(gtx, r, at, inkAt)
 	}
 	if s := c.lines[i]; s != "" {
-		area := clip.Rect{Min: image.Pt(look.left, top), Max: image.Pt(size.X, top+len(rows)*look.height)}.Push(gtx.Ops)
+		area := clip.Rect{Min: image.Pt(look.left, top), Max: image.Pt(gtx.Constraints.Max.X, top+len(rows)*look.height)}.Push(gtx.Ops)
 		semantic.LabelOp(s[:runeStart(s, codeMost)]).Add(gtx.Ops)
 		area.Pop()
 	}
-	return layout.Dimensions{Size: size}
 }
 
-// codeInk draws a row at a place, each token in its color and the rest in ink.
-func (th *Theme) codeInk(gtx layout.Context, look codeLook, r codeRow, at image.Point, tokens []CodeToken, ink color.NRGBA) {
-	next, col := 0, ink // the token col is of ends at next
-	colorAt := func(from int) color.NRGBA {
+// codeInk is the color at each byte of a line, asked for from its start on: that of
+// the token there, and else that of the text.
+func (th *Theme) codeInk(tokens []CodeToken) func(from int) color.NRGBA {
+	next, col := 0, th.Fg1 // the token col is of ends at next
+	return func(from int) color.NRGBA {
 		for next <= from {
 			if len(tokens) == 0 {
-				return ink
+				return th.Fg1
 			}
 			next += tokens[0].Len
-			if col = ink; tokens[0].Kind != CodePlain {
+			if col = th.Fg1; tokens[0].Kind != CodePlain {
 				col = th.codeColor(tokens[0].Kind)
 			}
 			tokens = tokens[1:]
 		}
 		return col
 	}
+}
+
+// ink draws a row at a place.
+func (l codeLook) ink(gtx layout.Context, r codeRow, at image.Point, colorAt func(from int) color.NRGBA) {
 	for i := 0; i < len(r.glyphs); {
 		c, j := colorAt(r.from[i]), i+1
 		for j < len(r.glyphs) && colorAt(r.from[j]) == c {
 			j++
 		}
 		g := r.glyphs[i:j]
-		base := (look.height-(g[0].Ascent+g[0].Descent).Ceil())/2 + g[0].Ascent.Ceil()
+		base := (l.height-(g[0].Ascent+g[0].Descent).Ceil())/2 + g[0].Ascent.Ceil()
 		off := op.Affine(f32.AffineId().Offset(f32.Pt(float32(at.X)+float32(g[0].X)/64, float32(at.Y+base)))).Push(gtx.Ops)
-		paint.FillShape(gtx.Ops, c, clip.Outline{Path: look.shaper.Shape(g)}.Op())
-		if call := look.shaper.Bitmaps(g); call != (op.CallOp{}) {
+		paint.FillShape(gtx.Ops, c, clip.Outline{Path: l.shaper.Shape(g)}.Op())
+		if call := l.shaper.Bitmaps(g); call != (op.CallOp{}) {
 			call.Add(gtx.Ops)
 		}
 		off.Pop()
