@@ -11,8 +11,8 @@ import (
 
 var names = map[string]rime.CodeKind{
 	"true": rime.CodeConstant, "false": rime.CodeConstant, "nil": rime.CodeConstant, "iota": rime.CodeConstant,
-	"string": rime.CodeType, "bool": rime.CodeType, "byte": rime.CodeType, "rune": rime.CodeType, "error": rime.CodeType,
-	"any": rime.CodeType, "int": rime.CodeType, "int64": rime.CodeType, "float32": rime.CodeType, "float64": rime.CodeType,
+	"string": rime.CodeBuiltin, "bool": rime.CodeBuiltin, "byte": rime.CodeBuiltin, "rune": rime.CodeBuiltin, "error": rime.CodeBuiltin,
+	"any": rime.CodeBuiltin, "int": rime.CodeBuiltin, "int64": rime.CodeBuiltin, "float32": rime.CodeBuiltin, "float64": rime.CodeBuiltin,
 }
 
 // Of is a Code of Go source, in colors.
@@ -67,6 +67,8 @@ func colors(src string) [][]rime.CodeToken {
 			kind = rime.CodeType
 		case tok == token.IDENT && strings.HasPrefix(src[from+len(text):], "("):
 			kind = rime.CodeFunction
+		case tok == token.IDENT:
+			kind = rime.CodeVariable
 		case tok.IsOperator():
 			text = tok.String()
 		}

@@ -65,6 +65,7 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 - **Panes and lists:** glass panes, title bars, a side column that drags wider, closes with a button, and folds away in a narrow window, its rows, trees that open, lists to pick one or several from, list rows with an icon and a status, lists that scroll with a bar to drag, areas that scroll both ways with soft ends, cards, settings groups with rows that open, and tables of many thousand rows to sort and pick, with columns to drag wider.
 - **Sizes:** roomy, compact, or dense, for every part at once, and the gap between the panes on its own.
 - **Color schemes:** 18 that color a whole app, in dark and light: moods, places, famous themes such as Nord and Dracula, and pop culture. Or make your own.
+- **Code colors:** 20 for the code an app shows, from the most installed open source themes of VS Code, such as GitHub, Dracula and Catppuccin. They go with any color scheme, and an app can set its own. [LICENSE-code-themes](LICENSE-code-themes) has their licenses.
 - **Charts:** bars and lines, with the values under the pointer. They can move when a filter changes them.
 - **Feedback:** alerts, notifications that can follow a task from start to end, a note beside a button, dialogs with one to three buttons or anything else in them, such as a form that has to be right, drawers that slide in from a side, badges, avatars, progress bars, also for work with no known end, meters, rings, also around a text, and spinners.
 - **Chat:** messages, steps, and the box to write in.

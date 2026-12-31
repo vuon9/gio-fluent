@@ -31,6 +31,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 
 - **`theme.go`**: colors, fonts, and the accent. Start here.
 - **`scheme.go`**: the color schemes, which set all of these at once.
+- **`codetheme.go`**: the colors of code, apart from the schemes. A theme that is added needs its notice in `LICENSE-code-themes`, and a license that lets a closed app ship it.
 - **`size.go`**: every size: heights, the room in and between parts, the gap between panes, text sizes, and radii, for each of the sizes an app can pick.
 - **`corners.go`, `shape.go`, `glass.go`**: the choice of corners, the smooth corner curve, the panes, the blur, and the shadows.
 - **`controls.go`, `choice.go`, `field.go`, `autocomplete.go`, `combobox.go`, `codefield.go`, `listbox.go`, `match.go`, `form.go`, `readonly.go`, `number.go`, `menu.go`, `submenu.go`, `menubar.go`, `slider.go`, `toolbar.go`, `search.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.

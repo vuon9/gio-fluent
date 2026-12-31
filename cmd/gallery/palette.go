@@ -41,6 +41,9 @@ func (g *gallery) commands() []command {
 	for i, name := range schemeNames() {
 		cmds = append(cmds, command{rime.MenuItem{Label: "Color scheme: " + name, Checked: i == g.look.scheme}, func() { g.setScheme(i) }})
 	}
+	for i, name := range codeThemeNames() {
+		cmds = append(cmds, command{rime.MenuItem{Label: "Code colors: " + name, Checked: i == g.look.code}, func() { g.look.code = i }})
+	}
 	return cmds
 }
 
