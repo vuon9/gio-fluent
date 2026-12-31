@@ -5,7 +5,8 @@ import "gioui.org/unit"
 // Every size of rime is in this file, and nowhere else. A part takes it by its
 // name, so that all of them follow SetSize and SetGap.
 
-// Size is how much room the parts take. Set it with SetSize.
+// Size is how much room the parts take: "roomy", "compact" or "dense". Set it
+// with SetSize. An app starts with roomy, which "" is too.
 type Size string
 
 // AllSizes are the choices and their names, roomiest first.
@@ -81,14 +82,17 @@ type sizeSet struct {
 	gap                                    PaneGap
 }
 
+var roomy = sizeSet{
+	space:   [8]unit.Dp{2, 4, 6, 8, 10, 12, 16, 20},
+	control: 32, small: 28, row: 36, title: 52,
+	twoLines: 50, tableRow: 42, tableHead: 34, day: 34,
+	caption: 12, list: 13, body: 14, subtitle: 16, heading: 20, codeHeight: 20,
+	round: 1, gap: "wide",
+}
+
 var sizes = map[Size]sizeSet{
-	"": {
-		space:   [8]unit.Dp{2, 4, 6, 8, 10, 12, 16, 20},
-		control: 32, small: 28, row: 36, title: 52,
-		twoLines: 50, tableRow: 42, tableHead: 34, day: 34,
-		caption: 12, list: 13, body: 14, subtitle: 16, heading: 20, codeHeight: 20,
-		round: 1, gap: "wide",
-	},
+	"":      roomy,
+	"roomy": roomy,
 	"compact": {
 		space:   [8]unit.Dp{2, 2, 4, 6, 6, 8, 12, 16},
 		control: 26, small: 22, row: 28, title: 40,
@@ -116,11 +120,14 @@ var gaps = map[PaneGap]struct{ room, round unit.Dp }{
 
 // radii are the four of each Corners, RadiusC to RadiusX.
 var radii = map[Corners][4]unit.Dp{
-	"square": {0, 0, 0, 0},
-	"subtle": {8, 8, 14, 16},
-	"":       {pill, 12, 18, 24},
-	"round":  {pill, 16, 22, 30},
+	"square":  {0, 0, 0, 0},
+	"subtle":  {8, 8, 14, 16},
+	"":        rounded,
+	"rounded": rounded,
+	"round":   {pill, 16, 22, 30},
 }
+
+var rounded = [4]unit.Dp{pill, 12, 18, 24}
 
 var picked struct {
 	size    Size
@@ -142,7 +149,7 @@ func SetSize(s Size) { picked.size = s; measure() }
 // SetGap sets the room between panes on its own. With "" it goes with the size.
 func SetGap(g PaneGap) { picked.gap = g; measure() }
 
-// SetCorners sets the radii.
+// SetCorners sets the radii of everything.
 func SetCorners(c Corners) { picked.corners = c; measure() }
 
 func measure() {

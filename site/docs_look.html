@@ -4,9 +4,9 @@
 	<h2 id="size">Size</h2>
 	<p><code>rime.SetSize</code> sets the height, the room and the text of every part at once. There are three sizes. They are in <code>rime.AllSizes</code>, and their names are in <code>rime.SizeNames</code>.</p>
 	<ul>
-		<li><b>Roomy</b> is what an app starts with.</li>
-		<li><b>Compact</b> shows more in the same window, such as in a tool that is open all day.</li>
-		<li><b>Dense</b> shows the most. The panes touch, with square corners and one line between two.</li>
+		<li><b><code>"roomy"</code></b> is what an app starts with.</li>
+		<li><b><code>"compact"</code></b> shows more in the same window, such as in a tool that is open all day.</li>
+		<li><b><code>"dense"</code></b> shows the most. The panes touch, with square corners and one line between two.</li>
 	</ul>
 {{template "picture" (example "sizes")}}
 	<p>This switch lets a person pick:</p>
@@ -26,7 +26,7 @@
 	<p><code>th.SetRoom</code> picks the light behind the panes: <code>RoomSky</code>, <code>RoomDusk</code>, <code>RoomAurora</code>, or <code>RoomPlain</code> for none. <code>th.SetOpacity</code> sets how solid the panes are, from 20 to 100 percent. <code>RoomDesktop</code> shows the desktop, blurred. It works on macOS only, and needs a window that is see-through.</p>
 
 	<h2 id="corners">Corners</h2>
-	<p><code>rime.SetCorners</code> takes one of <code>rime.AllCorners</code>: square, subtle, rounded, or round. To let a person pick, lay out <a href="/docs/components/#glass"><code>th.CornerTiles</code></a>.</p>
+	<p><code>rime.SetCorners</code> takes <code>"square"</code>, <code>"subtle"</code>, <code>"rounded"</code> or <code>"round"</code>. An app starts with rounded. To let a person pick, lay out <a href="/docs/components/#glass"><code>th.CornerTiles</code></a>.</p>
 
 	<h2 id="motion">Motion</h2>
 	<ul>

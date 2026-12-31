@@ -9,7 +9,8 @@ import (
 	"gioui.org/widget"
 )
 
-// Corners is how round the app's corners are.
+// Corners is how round the app's corners are: "square", "subtle", "rounded" or
+// "round". Set it with SetCorners. An app starts with rounded, which "" is too.
 type Corners string
 
 // AllCorners are the choices and their names, squarest first.

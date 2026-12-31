@@ -169,3 +169,41 @@ func TestSetSize(t *testing.T) {
 		})
 	}
 }
+
+// The names people read, such as "Rounded", work in small letters too. A name
+// that rime does not know would set everything to nothing.
+func TestNamesWork(t *testing.T) {
+	was := picked
+	defer func() { picked = was; measure() }()
+	look := func() any {
+		return [...]any{RadiusC, RadiusM, RadiusL, RadiusX, ControlHeight, RowHeight, SpaceM, Body, paneGap}
+	}
+	type pick struct{ name, value string }
+	set := map[string]func(string){
+		"size":    func(s string) { SetSize(Size(s)) },
+		"gap":     func(s string) { SetGap(PaneGap(s)) },
+		"corners": func(s string) { SetCorners(Corners(s)) },
+	}
+	picks := map[string][]pick{}
+	for i, n := range SizeNames {
+		picks["size"] = append(picks["size"], pick{n, string(AllSizes[i])})
+	}
+	for i, n := range GapNames[1:] { // the first is no name of its own
+		picks["gap"] = append(picks["gap"], pick{n, string(AllGaps[i+1])})
+	}
+	for i, n := range CornerNames {
+		picks["corners"] = append(picks["corners"], pick{n, string(AllCorners[i])})
+	}
+	for of, all := range picks {
+		for _, p := range all {
+			t.Run(of+" "+p.name, func(t *testing.T) {
+				set[of](p.value)
+				want := look()
+				if set[of](strings.ToLower(p.name)); look() != want {
+					t.Errorf("%q gives %v, want %v", strings.ToLower(p.name), look(), want)
+				}
+				set[of]("")
+			})
+		}
+	}
+}
