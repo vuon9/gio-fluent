@@ -5,16 +5,19 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/gpu/headless"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/paint"
 	"gioui.org/unit"
 )
 
@@ -192,6 +195,82 @@ func TestCodeLongLine(t *testing.T) {
 	}
 }
 
+// A line of a minified file shows to its end. Anywhere in it, it looks as its rows
+// do as lines of their own.
+func TestCodeLongLineShows(t *testing.T) {
+	size := image.Pt(400, 2*int(SpaceMNudge)+9*int(codeHeight))
+	w, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer w.Release()
+	item, kinds := `{"id":12,"name":"Item","on":true},`, []CodeToken{{1, CodePlain}, {4, CodeTag}, {1, CodePlain}, {2, CodeConstant}, {1, CodePlain}, {6, CodeTag}, {1, CodePlain}, {6, CodeString}, {12, CodePlain}}
+	text := strings.Repeat(item, 1500) // 51,000 bytes
+	one := newCodeBench(text)
+	one.c.Colors = [][]CodeToken{slices.Repeat(kinds, 1500)}
+	rows := one.c.rows(0)
+	if last := rows[len(rows)-1]; last.to != len(text) || last.start() < len(text)-100 {
+		t.Fatalf("the last of %d rows is %d to %d, of %d bytes", len(rows), last.start(), last.to, len(text))
+	}
+	var lines []string
+	var colors [][]CodeToken
+	for _, r := range rows {
+		lines = append(lines, text[r.start():r.to])
+		var line []CodeToken
+		at := 0
+		for _, k := range one.c.Colors[0] {
+			if n := min(at+k.Len, r.to) - max(at, r.start()); n > 0 {
+				line = append(line, CodeToken{n, k.Kind})
+			}
+			at += k.Len
+		}
+		colors = append(colors, line)
+	}
+	many := newCodeBench(strings.Join(lines, "\n"))
+	many.c.Colors = colors
+	draw := func(b *codeBench, row int) []byte {
+		b.c.Numbers = false
+		if b == one {
+			b.c.list.Position = layout.Position{BeforeEnd: true, Offset: row*b.c.look.height + 5}
+		} else {
+			b.c.list.Position = layout.Position{BeforeEnd: true, First: row, Offset: 5}
+			if row > 0 { // the first line has room over it
+				b.c.list.Position = layout.Position{BeforeEnd: true, First: row, Offset: 5 - b.c.look.end}
+			}
+		}
+		ops := new(op.Ops)
+		paint.Fill(ops, b.th.Bg1)
+		b.th.CodeView(layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(size)}, b.c)
+		if err := w.Frame(ops); err != nil {
+			t.Fatal(err)
+		}
+		img := image.NewRGBA(image.Rectangle{Max: size})
+		if err := w.Screenshot(img); err != nil {
+			t.Fatal(err)
+		}
+		return img.Pix[:len(img.Pix)/9*8] // the bar at the side is the same too
+	}
+	for _, row := range []int{0, 1, 300, len(rows) - 12} {
+		if !slices.Equal(draw(one, row), draw(many, row)) {
+			t.Errorf("scrolled to row %d of %d, it looks different", row, len(rows))
+		}
+	}
+	one.click(one.spot(0, 0), 1, 0)
+	for _, tc := range []struct {
+		key  key.Name
+		want bool // whether the last row is in view
+	}{{key.NameHome, false}, {key.NameEnd, true}, {key.NameHome, false}} {
+		one.key(tc.key, 0)
+		for range 40 {
+			one.frame()
+		}
+		p := one.c.list.Position
+		if got := p.OffsetLast == 0; got != tc.want || !got && p.Offset != 0 {
+			t.Errorf("after %s, the text is scrolled by %d with %d under the view", tc.key, p.Offset, -p.OffsetLast)
+		}
+	}
+}
+
 // Colors of another text, or too few, change nothing but the colors.
 func TestCodeColors(t *testing.T) {
 	for _, colors := range [][][]CodeToken{nil, {{}}, {{{Len: 400, Kind: CodeString}}}, {{{Len: 1, Kind: 200}}, {{Len: 0}, {Len: 1, Kind: CodeType}}, nil, nil, nil}} {
@@ -229,6 +308,13 @@ func TestCodeContrast(t *testing.T) {
 
 func BenchmarkCodeView(b *testing.B) {
 	c := newCodeBench(strings.Repeat("\tif x := find(name); x != nil { return x }\n", 20000))
+	for b.Loop() {
+		c.frame()
+	}
+}
+
+func BenchmarkCodeLongLine(b *testing.B) {
+	c := newCodeBench(strings.Repeat(`{"id":12,"name":"Item","on":true},`, codeMost/34))
 	for b.Loop() {
 		c.frame()
 	}
