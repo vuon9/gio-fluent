@@ -163,6 +163,38 @@ Sitemap: https://rimeui.dev/sitemap.xml
 	}
 }
 
+// Agents find every page of the docs and every component, and what llms.txt
+// links to is there.
+func TestLLMs(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(out, "llms.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range pages[1:] {
+		if !strings.Contains(string(b), "]("+address+p.path+"index.md): ") {
+			t.Errorf("/%s is not in it", p.path)
+		}
+	}
+	for _, e := range examples() {
+		if !strings.Contains(string(b), e.title) {
+			t.Errorf("%s is not in it", e.title)
+		}
+	}
+	for _, m := range regexp.MustCompile(`\]\(`+address+`([^)]*)\)`).FindAllStringSubmatch(string(b), -1) {
+		if m[1] == "gallery/" { // built apart
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(out, m[1])); err != nil {
+			t.Errorf("%s is not there", m[1])
+		}
+	}
+}
+
 // The catalog names the search, which Cloudflare answers, and a description of
 // it that is there and is about the same address.
 func TestCatalog(t *testing.T) {
