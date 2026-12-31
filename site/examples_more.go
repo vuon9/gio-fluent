@@ -1137,7 +1137,7 @@ func newsletter(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:dialog-form
 var person, role, starts rime.Field
 var hours rime.NumberField
-var roleMenu = rime.Menu{Field: true, Title: "Role", Hint: "Pick a role"}
+var roleMenu = rime.Menu{Field: true, Hint: "Pick a role"}
 var roles, picked = []string{"Designer", "Developer", "Writer"}, ""
 var firstDay rime.DatePicker
 var inviting rime.Dialog
@@ -1146,7 +1146,7 @@ var inviting rime.Dialog
 func openInvite() {
 	person = rime.Field{Label: "Name", Hint: "Nora Lind", Required: true}
 	role, picked = rime.Field{Label: "Role", Required: true}, ""
-	starts, firstDay = rime.Field{Label: "First day"}, rime.DatePicker{Title: "First day", Value: time.Now()}
+	starts, firstDay = rime.Field{Label: "First day"}, rime.DatePicker{Value: time.Now()}
 	hours = rime.NumberField{Field: rime.Field{Label: "Hours a week", Hint: "40", Required: true}, Empty: true, Min: 1, Max: 60, Digits: -1}
 	inviting = rime.Dialog{Title: "Invite to the team", Action: "Invite", Focus: &person.Editor,
 		Form: rime.Form{&person, &role, &starts, &hours.Field}}
