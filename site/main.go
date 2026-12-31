@@ -96,6 +96,9 @@ func write(out string) error {
 	if err := put(out, "sitemap.xml", []byte(sitemap())); err != nil {
 		return err
 	}
+	if err := put(out, "llms.txt", []byte(llms())); err != nil {
+		return err
+	}
 	skills, err := skillIndex()
 	if err != nil {
 		return err
@@ -158,6 +161,43 @@ func sitemap() string {
 		b.WriteString("\t<url><loc>" + address + p.path + "</loc></url>\n")
 	}
 	b.WriteString("\t<url><loc>" + address + "gallery/</loc></url>\n</urlset>\n")
+	return b.String()
+}
+
+// llms lists the pages as Markdown for agents: https://llmstxt.org
+func llms() string {
+	var titles []string
+	for _, e := range examples() {
+		if e.title != "" {
+			titles = append(titles, e.title)
+		}
+	}
+	var b strings.Builder
+	b.WriteString(`# rime
+
+> UI components on frosted glass for desktop apps written in Go with Gio. rime is new: names still change, and it is tested on macOS only.
+
+- Keep the replace line for gioui.org in go.mod. rime does not build without it.
+- Look names up with "go doc github.com/vuon9/rime". Do not guess them.
+
+## Docs
+
+`)
+	for _, p := range pages[1:] { // the home page has nothing more
+		about := p.about
+		if p.name == "components" {
+			about += " It has: " + strings.Join(titles, ", ") + "."
+		}
+		b.WriteString("- [" + p.title + "](" + address + p.path + "index.md): " + about + "\n")
+	}
+	b.WriteString(`
+## More
+
+- [Skill](` + address + `.well-known/agent-skills/rime-ui/SKILL.md): The steps and rules for a coding agent that adds rime to an app.
+- [Gallery](` + address + `gallery/): Every component to try in the browser. It is drawn on a canvas, so it has no text to read.
+- [Reference](https://pkg.go.dev/github.com/vuon9/rime): Every name of the Go package.
+- [Source](https://github.com/vuon9/rime): The code, under the MIT License.
+`)
 	return b.String()
 }
 
