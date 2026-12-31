@@ -4,8 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"html"
 	"image"
 	"image/color"
+	_ "image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -94,6 +96,65 @@ func TestPages(t *testing.T) {
 		if !strings.Contains(e.Source(), "func ") {
 			t.Errorf("%s has no code", e.id)
 		}
+	}
+}
+
+// A link to any page shows its title and the picture in a post or a chat.
+func TestLinkPreview(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile("../cmd/gallery/web/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := put(out, "gallery/index.html", b); err != nil {
+		t.Fatal(err)
+	}
+	for path, title := range map[string]string{
+		"":                 "rime: UI components for Go desktop apps",
+		"docs/":            "Get started: rime docs for Go desktop apps",
+		"docs/window/":     "A whole window: rime docs",
+		"docs/look/":       "Look and size: rime docs",
+		"docs/components/": "Components: rime docs",
+		"docs/examples/":   "Examples: rime docs",
+		"changelog/":       "Changelog: what's new in rime for Go",
+		"gallery/":         "Gallery: try rime's Go UI components in the browser",
+	} {
+		t.Run("/"+path, func(t *testing.T) {
+			b, err := os.ReadFile(filepath.Join(out, path, "index.html"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			page := html.UnescapeString(string(b))
+			_, about, _ := strings.Cut(page, `<meta name="description" content="`)
+			about, _, _ = strings.Cut(about, `"`)
+			if about == "" {
+				t.Error("no description")
+			}
+			for _, want := range []string{
+				"<title>" + title + "</title>",
+				`<meta property="og:title" content="` + title + `">`,
+				`<meta property="og:description" content="` + about + `">`,
+				`<meta property="og:url" content="` + address + path + `">`,
+				`<meta property="og:image" content="` + address + `pictures/link.jpg">`,
+				`<meta name="twitter:card" content="summary_large_image">`,
+			} {
+				if !strings.Contains(page, want) {
+					t.Errorf("%s is not there", want)
+				}
+			}
+		})
+	}
+	f, err := os.Open(filepath.Join(out, "pictures/link.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if c, _, err := image.DecodeConfig(f); err != nil || c.Width != 1200 || c.Height != 630 {
+		t.Errorf("the picture is %d by %d, not 1200 by 630 as the pages say: %v", c.Width, c.Height, err)
 	}
 }
 

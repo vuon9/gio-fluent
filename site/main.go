@@ -63,7 +63,7 @@ func write(out string) error {
 	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "stylesheet": stylesheet, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
 	for _, p := range pages {
 		var b strings.Builder
-		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "About": p.about, "Moved": moved,
+		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "Tab": p.tab, "About": p.about, "Address": address + p.path, "Moved": moved,
 			"ExamplePages": examplePages, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Test": test, "IconNames": iconNames(), "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
 			return err
 		}
@@ -206,14 +206,15 @@ func llms() string {
 	return b.String()
 }
 
-var pages = []struct{ path, file, name, title, about string }{
-	{"", "intro.html", "", "", ""},
-	{"docs/", "docs.html", "start", "Start", "How to add rime to a Go app, a first window, and how it works."},
-	{"docs/window/", "docs.html", "window", "A whole window", "How the parts of a rime app go together: a side column, a page, drawers, dialogs, notifications, and the keyboard."},
-	{"docs/look/", "docs.html", "look", "Look and size", "Dark and light, the accent, the glass, the corners, and the three sizes of rime."},
-	{"docs/components/", "docs.html", "components", "Components", "Every component of rime, with a picture, its code, and its options."},
-	{"docs/examples/", "docs.html", "examples", "Examples", "Whole pages made of rime's components, with their code."},
-	{"changelog/", "changelog.html", "changelog", "Changelog", "What is new in each version of rime, and what to change in your app."},
+// title is over the page, and tab is its name in a browser, a search and a link.
+var pages = []struct{ path, file, name, title, tab, about string }{
+	{"", "intro.html", "", "", "rime: UI components for Go desktop apps", "A set of UI components for desktop apps written in Go with Gio. Frosted glass in dark and light, drawn by the GPU, and fast with tables of 500,000 rows."},
+	{"docs/", "docs.html", "start", "Start", "Get started: rime docs for Go desktop apps", "How to add rime to a Go app, a first window, and how it works."},
+	{"docs/window/", "docs.html", "window", "A whole window", "A whole window: rime docs", "How the parts of a rime app go together: a side column, a page, drawers, dialogs, notifications, and the keyboard."},
+	{"docs/look/", "docs.html", "look", "Look and size", "Look and size: rime docs", "Dark and light, the accent, the glass, the corners, and the three sizes of rime."},
+	{"docs/components/", "docs.html", "components", "Components", "Components: rime docs", "Every component of rime, with a picture, its code, and its options."},
+	{"docs/examples/", "docs.html", "examples", "Examples", "Examples: rime docs", "Whole pages made of rime's components, with their code."},
+	{"changelog/", "changelog.html", "changelog", "Changelog", "Changelog: what's new in rime for Go", "What is new in each version of rime, and what to change in your app."},
 }
 
 // moved are the places that were on the first page of the docs when it was
