@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"log"
 	"os"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -23,7 +24,7 @@ func main() {
 	go func() {
 		w := new(app.Window)
 		w.Option(app.Title("Runs"), app.Size(1100, 700), app.MinSize(420, 400))
-		u, ops := newUI(rime.NewShaper(), true), new(op.Ops)
+		u, ops := newUI(rime.NewShaper(), systemDark()), new(op.Ops)
 		for {
 			switch e := w.Event().(type) {
 			case app.DestroyEvent:
@@ -40,6 +41,12 @@ func main() {
 		}
 	}()
 	app.Main()
+}
+
+// systemDark tells whether the Mac is dark now. It is false on other systems.
+func systemDark() bool {
+	style, _ := exec.Command("defaults", "read", "-g", "AppleInterfaceStyle").Output()
+	return strings.TrimSpace(string(style)) == "Dark"
 }
 
 type run struct {

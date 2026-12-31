@@ -1116,3 +1116,92 @@ func findText(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 }
 
 //doc:end
+
+//doc:enter
+var reader = rime.Field{Label: "Email", Hint: "nora@example.com", Required: true}
+var subscribe widget.Clickable
+
+func newsletter(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if sent, _ := (rime.Form{&reader}).Sent(gtx, &subscribe); sent { // Enter in the field, or a click on Subscribe
+		// keep it: reader.Text() is what was typed
+	}
+	return column(gtx, 16,
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &reader) },
+		func(gtx layout.Context) layout.Dimensions {
+			return th.Button(gtx, &subscribe, rime.Primary, "add", "Subscribe")
+		})
+}
+
+//doc:end
+
+//doc:dialog-form
+var person, role, starts rime.Field
+var hours rime.NumberField
+var roleMenu = rime.Menu{Field: true, Hint: "Pick a role"}
+var roles, picked = []string{"Designer", "Developer", "Writer"}, ""
+var firstDay rime.DatePicker
+var inviting rime.Dialog
+
+// openInvite opens it with nothing filled in, for example when a button is clicked.
+func openInvite() {
+	person = rime.Field{Label: "Name", Hint: "Nora Lind", Required: true}
+	role, picked = rime.Field{Label: "Role", Required: true}, ""
+	starts, firstDay = rime.Field{Label: "First day"}, rime.DatePicker{Value: time.Now()}
+	hours = rime.NumberField{Field: rime.Field{Label: "Hours a week", Hint: "40", Required: true}, Empty: true, Min: 1, Max: 60, Digits: -1}
+	inviting = rime.Dialog{Title: "Invite to the team", Action: "Invite", Focus: &person.Editor,
+		Form: rime.Form{&person, &role, &starts, &hours.Field}}
+	inviting.Show()
+}
+
+func dialogForm(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if th.Dialog(gtx, &inviting, func(gtx layout.Context) layout.Dimensions {
+		return column(gtx, 16,
+			func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &person) },
+			func(gtx layout.Context) layout.Dimensions {
+				// The second value of FieldOf is what is picked, for Required and Check.
+				return th.FieldOf(gtx, &role, picked, func(gtx layout.Context) layout.Dimensions {
+					items := make([]rime.MenuItem, len(roles))
+					for i, r := range roles {
+						items[i] = rime.MenuItem{Label: r, Checked: r == picked}
+					}
+					d, i := th.Menu(gtx, &roleMenu, "", picked, items, false) // it says picked, or Hint
+					if i >= 0 {
+						picked = roles[i]
+					}
+					return d
+				})
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				return th.FieldOf(gtx, &starts, "", func(gtx layout.Context) layout.Dimensions {
+					d, _ := th.DatePicker(gtx, &firstDay)
+					return d
+				})
+			},
+			func(gtx layout.Context) layout.Dimensions { d, _ := th.NumberField(gtx, &hours); return d })
+	}) == rime.Agreed {
+		// Nothing is wrong: keep person.Text(), picked, firstDay.Value and hours.Value.
+		gtx.Execute(op.InvalidateCmd{}) // what is under the dialog was drawn before this
+	}
+	return layout.Dimensions{Size: gtx.Constraints.Max}
+}
+
+//doc:end
+
+//doc:countdown
+var expires = time.Now().Add(4 * time.Minute) // when a sign-in code stops working
+
+func countdown(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	const whole = 5 * time.Minute
+	left := max(expires.Sub(gtx.Now), 0)
+	if left > 0 {
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(left%time.Second + time.Millisecond)}) // when the next second begins
+	}
+	s := int(left.Seconds())
+	return th.RingOf(gtx, 160, 10, float32(left)/float32(whole), th.BrandFg, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(th.Strong(32, th.Fg1, fmt.Sprintf("%02d:%02d", s/60, s%60)).Layout),
+			layout.Rigid(th.Text(rime.Caption, th.Fg3, "for this code").Layout))
+	})
+}
+
+//doc:end

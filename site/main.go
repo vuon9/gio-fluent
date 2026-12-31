@@ -51,6 +51,11 @@ func write(out string) error {
 		return err
 	}
 	_, whole, _ := strings.Cut(string(big), "\n")
+	see, err := fs.ReadFile(root, "site/window/main_test.go")
+	if err != nil {
+		return err
+	}
+	test := string(see)
 	versions, err := releases()
 	if err != nil {
 		return err
@@ -59,7 +64,7 @@ func write(out string) error {
 	for _, p := range pages {
 		var b strings.Builder
 		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "About": p.about, "Moved": moved,
-			"ExamplePages": examplePages, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
+			"ExamplePages": examplePages, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Test": test, "IconNames": iconNames(), "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
 			return err
 		}
 		if err := put(out, p.path+"index.html", []byte(b.String())); err != nil {
@@ -69,7 +74,12 @@ func write(out string) error {
 		if err != nil {
 			return err
 		}
-		if err := put(out, p.path+"index.md", []byte(md)); err != nil {
+		if p.name == "components" {
+			err = componentPages(out, p.path, md, ref)
+		} else {
+			err = put(out, p.path+"index.md", []byte(md))
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -166,12 +176,6 @@ func sitemap() string {
 
 // llms lists the pages as Markdown for agents: https://llmstxt.org
 func llms() string {
-	var titles []string
-	for _, e := range examples() {
-		if e.title != "" {
-			titles = append(titles, e.title)
-		}
-	}
 	var b strings.Builder
 	b.WriteString(`# rime
 
@@ -186,13 +190,14 @@ func llms() string {
 	for _, p := range pages[1:] { // the home page has nothing more
 		about := p.about
 		if p.name == "components" {
-			about += " It has: " + strings.Join(titles, ", ") + "."
+			about = "The list of all components: the name of each, what it is, and its own page with the code and the options. Read the list, then only the pages you need."
 		}
 		b.WriteString("- [" + p.title + "](" + address + p.path + "index.md): " + about + "\n")
 	}
 	b.WriteString(`
 ## More
 
+- [All components on one page](` + address + `docs/components/all.md): Everything the list links to. It is long.
 - [Skill](` + address + `.well-known/agent-skills/rime-ui/SKILL.md): The steps and rules for a coding agent that adds rime to an app.
 - [Gallery](` + address + `gallery/): Every component to try in the browser. It is drawn on a canvas, so it has no text to read.
 - [Reference](https://pkg.go.dev/github.com/vuon9/rime): Every name of the Go package.
@@ -258,6 +263,21 @@ func icon(name string) (template.HTML, error) {
 	}
 	path, _, _ = strings.Cut(path, "\n")
 	return template.HTML(`<svg viewBox="0 0 20 20" aria-hidden="true"><path d="` + path + `"/></svg>`), nil
+}
+
+// iconNames are the names of all of rime's own icons.
+func iconNames() []string {
+	all, err := fs.ReadFile(root, "icons.txt")
+	if err != nil {
+		panic(err)
+	}
+	var names []string
+	for _, l := range strings.Split(strings.TrimSpace(string(all)), "\n") {
+		if name, _, ok := strings.Cut(l, " "); ok && name != "#" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // stylesheet is the address of style.css. It is a new one when the file changes,

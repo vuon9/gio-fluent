@@ -160,8 +160,11 @@ func (th *Theme) Menu(gtx layout.Context, m *Menu, icon, label string, items []M
 		name, title = label, cmp.Or(title, label)
 	}
 	r, over := th.barButton(icon, label)
+	fill := m.Field && th.l.fill
 	d := th.press(gtx, &m.button, semantic.Button, name, r, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Min = image.Pt(m.wide, 0)
+		if gtx.Constraints.Min.Y = 0; !fill {
+			gtx.Constraints.Min.X = m.wide
+		}
 		bg, fg := th.menuPaint(m, items)
 		if over {
 			return th.iconOver(gtx, icon, label, bg, fg)
@@ -249,7 +252,7 @@ func (th *Theme) menuButton(gtx layout.Context, m *Menu, icon, label string, sev
 		return layout.Inset{Left: SpaceSNudge}.Layout(gtx, th.Text(List, th.Fg3, m.After).Layout)
 	}
 	rest := widthOf(gtx, after) + widthOf(gtx, end)
-	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+	kids := []layout.FlexChild{
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.menuIcon(gtx, icon, fg) }),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Max.X = max(gtx.Constraints.Max.X-rest, 0)
@@ -264,8 +267,11 @@ func (th *Theme) menuButton(gtx layout.Context, m *Menu, icon, label string, sev
 			return d
 		}),
 		layout.Rigid(after),
-		layout.Rigid(end),
-	)
+	}
+	if m.Field && gtx.Constraints.Min.X > 0 {
+		kids = append(kids, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{Size: gtx.Constraints.Min} }))
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx, append(kids, layout.Rigid(end))...)
 }
 
 // wideOf is gtx with all the width that anything can need.
