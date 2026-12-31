@@ -18,6 +18,7 @@
 
 	<h2 id="colors">Dark, light, and the accent</h2>
 	<p>Dark and light are two themes, so make a new one with <code>rime.New</code> when the person switches. Keep one <code>rime.NewShaper</code> for all of them, as it loads the fonts.</p>
+	<p>The <a href="/docs/window/">whole window</a> starts in the look the Mac has, with <code>systemDark</code> in its code. To follow a change while the app runs, call <code>systemDark</code> again on an <code>app.ConfigEvent</code> with <code>Config.Focused</code>, and make a new theme when the answer is another one.</p>
 	<p><code>rime.NewAccent</code> makes all shades of the accent from one color. White text has to be easy to read on it. The accent is for the main button and for what is on. The panes stay neutral.</p>
 	<p>For what you draw yourself, take the colors from the theme: <code>th.Fg1</code> to <code>th.Fg3</code> for text, from the strongest to the quietest, and <code>th.Success</code>, <code>th.Warning</code> and <code>th.Danger</code> for how something is.</p>
 
