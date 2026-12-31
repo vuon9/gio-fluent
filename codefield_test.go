@@ -207,7 +207,7 @@ func TestCodeFieldClick(t *testing.T) {
 
 // A form asks for all of the code.
 func TestCodeFieldForm(t *testing.T) {
-	for text, want := range map[string]string{"": "Fill this in.", "123": "Enter all 6 characters.", "123456": ""} {
+	for text, want := range map[string]string{"": "This is needed.", "123": "Enter all 6 characters.", "123456": ""} {
 		ct := newCodeTest(CodeField{Field: Field{Required: true}})
 		ct.typed(text)
 		ct.keys(key.NameReturn)

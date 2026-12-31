@@ -114,10 +114,7 @@ func (f *Field) problem() string {
 	}
 	n := len(strings.TrimSpace(f.said()))
 	if f.Required && n == 0 {
-		if f.other {
-			return "This is needed."
-		}
-		return "Fill this in."
+		return "This is needed."
 	}
 	if n > 0 && n < f.whole {
 		return fmt.Sprintf("Enter all %d characters.", f.whole)
