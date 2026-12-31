@@ -48,7 +48,7 @@ func (s *screen) frame() {
 func (s *screen) says(label string) (at image.Rectangle, ok bool) {
 	var walk func(n input.SemanticNode, on image.Rectangle)
 	walk = func(n input.SemanticNode, on image.Rectangle) {
-		if n.Desc.Gestures&input.ClickGesture != 0 {
+		if n.Desc.Gestures&input.ClickGesture != 0 && n.Desc.Class != 0 { // a list takes presses too, but is no control
 			on = n.Desc.Bounds
 		}
 		if n.Desc.Label == label {
