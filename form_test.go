@@ -130,6 +130,33 @@ func TestFormSent(t *testing.T) {
 	}
 }
 
+// A form that was sent is new again: the app clears it for the next one, and no
+// field says that it is empty before the person sends that one.
+func TestFormAgain(t *testing.T) {
+	for name, at := range map[string]CheckTime{"on send": CheckOnSend, "on leave": CheckOnLeave} {
+		ft := newFormTest(at)
+		ft.clickText(t, "Send") // a try before it
+		ft.typed(&ft.name, "Ann")
+		ft.typed(&ft.email, "ann@example.com")
+		ft.clickText(t, "Send")
+		ft.frame()
+		if ft.sent != 1 {
+			t.Fatalf("%s: sent %d times", name, ft.sent)
+		}
+		ft.name.Editor.SetText("")
+		ft.email.Editor.SetText("")
+		ft.frame()
+		if ft.name.Err != "" || ft.email.Err != "" {
+			t.Errorf("%s: a new form says %q and %q", name, ft.name.Err, ft.email.Err)
+		}
+		ft.clickText(t, "Send")
+		ft.frame()
+		if ft.sent != 1 || ft.name.Err == "" {
+			t.Errorf("%s: sent %d times, and the empty name says %q", name, ft.sent, ft.name.Err)
+		}
+	}
+}
+
 // What the app finds out later is an error until the field changes.
 func TestFormLater(t *testing.T) {
 	ft := newFormTest(CheckOnSend)

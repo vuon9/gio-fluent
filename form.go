@@ -59,12 +59,13 @@ func (f Form) entered(gtx layout.Context) (yes bool) {
 	return yes
 }
 
-// send is Check, and hides the passwords when nothing is wrong.
+// send is Check. When nothing is wrong it hides the passwords, and the form is
+// new again, so that a field the app clears for the next one is not wrong yet.
 func (f Form) send() (wrong int) {
 	wrong = f.Check()
 	if wrong < 0 {
 		for _, x := range f {
-			x.Shown = false
+			x.Shown, x.tried, x.typed = false, false, false
 		}
 	}
 	return wrong
