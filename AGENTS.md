@@ -116,7 +116,7 @@ Before each version, test all of it, and fix what turns up first:
 
 - **It runs every test in every size**, lays out the parts that hold a lot with 10,000 items, uses every page of the gallery at random, and draws every page. It takes about two minutes and opens no window. The Release workflow runs it too, without the pictures, and makes no tag when it fails.
 - **Look at the pictures**, in all sizes and in the narrow window, for text that is cut off, parts that cover each other, and what is hard to read.
-- **Compare the times it prints with those of the last version**, in a `git worktree` of its tag. It fails only when a frame takes longer than 16 ms.
+- **Compare the times it prints with those of the last version**, in a `git worktree` of its tag. It fails only when a frame takes longer than 16 ms, or 33 ms on GitHub, which has slower Macs.
 - **A new part that can hold a lot** gets a row in `TestManyItems`.
 
 Each version has its own notes, which are its part of https://rimeui.dev/changelog/ and of the release on GitHub. The workflow stops without them, so write and merge them first:
