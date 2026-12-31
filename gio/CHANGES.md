@@ -23,6 +23,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Text typed so soon after Return, an arrow or Cmd-A that no frame came between goes to where that put the caret, not to where it was before (macOS) | `app/os_macos.go` | Has a test, `TestFastKeys`, which opens a window: `WINDOW=1 go test -run TestFastKeys ./app`. Look at the other systems too |
 | A tab character is four spaces wide | `widget/text.go` | Has a test, `widget/tab_test.go` |
 | Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
+| 3,000 texts stay shaped, not 1,000: a window with more texts than that shaped all of them again in every frame | `text/lru.go`, `maxSize` | Bring numbers: a table of 12 columns on a 4K screen takes 1 ms a frame, not 39 |
 | `List.Even`: a far scroll goes there without a layout of every child it passes | `layout/list.go`, `skip` | Has a test, `TestListEven` |
 | `Clickable.SkipTab`: Tab goes past one of a group, where the arrow keys go from one to the next | `widget/button.go` | Has a test, `TestClickableSkipTab` |
 | `Selectable.SkipTab`: Tab goes past a text that can be selected, which a press still gives the focus | `widget/selectable.go` | Has a test, `TestSelectableSkipTab` |
