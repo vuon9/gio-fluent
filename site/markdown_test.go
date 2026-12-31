@@ -53,13 +53,64 @@ func TestMarkdownPages(t *testing.T) {
 			t.Errorf("/%s: %s is HTML, or not a whole link", p.path, m)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(out, "docs/components/index.md"))
+}
+
+// Each component has a page of its own for agents, with its code and what its
+// names are, and the list of them links to it. The page with all of them has
+// the same.
+func TestComponentPages(t *testing.T) {
+	root = os.DirFS("..")
+	out := t.TempDir()
+	if err := write(out); err != nil {
+		t.Fatal(err)
+	}
+	read := func(file string) string {
+		b, err := os.ReadFile(filepath.Join(out, "docs/components", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	all, list, page, at := read("all.md"), read("index.md"), "", ""
+	for _, e := range examples() {
+		if e.title != "" {
+			at = e.id + "/index.md"
+			page = read(at)
+			if !strings.HasPrefix(page, "# "+e.title+"\n") {
+				t.Errorf("%s does not start with its title", at)
+			}
+			if !strings.Contains(list, "- ["+e.title+"]("+address+"docs/components/"+at+"): ") {
+				t.Errorf("%s is not in the list", e.title)
+			}
+		}
+		code := strings.ReplaceAll(strings.TrimSpace(e.Source()), "\t", "    ")
+		for file, md := range map[string]string{"all.md": all, at: page} {
+			if !strings.Contains(md, code) {
+				t.Errorf("the code of %s is not in %s as it is", e.id, file)
+			}
+			for _, name := range e.Names() {
+				if !strings.Contains(md, "[`"+name+"`](") {
+					t.Errorf("%s is not in %s", name, file)
+				}
+			}
+		}
+	}
+	if n := len(list); n > 15_000 {
+		t.Errorf("the list has %d bytes: an agent should be able to read all of it", n)
+	}
+	files, err := filepath.Glob(filepath.Join(out, "docs/components/*/index.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range examples() {
-		if !strings.Contains(string(b), strings.ReplaceAll(strings.TrimSpace(e.Source()), "\t", "    ")) {
-			t.Errorf("the code of %s is not there as it is", e.id)
+	for _, file := range append(files, filepath.Join(out, "docs/components/index.md")) {
+		b, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`\]\(`+address+`([^)#]*\.md)\)`).FindAllStringSubmatch(string(b), -1) {
+			if _, err := os.Stat(filepath.Join(out, m[1])); err != nil {
+				t.Errorf("%s links to %s, which is not there", filepath.Base(filepath.Dir(file)), m[1])
+			}
 		}
 	}
 }

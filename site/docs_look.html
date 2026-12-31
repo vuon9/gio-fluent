@@ -36,7 +36,8 @@
 	</ul>
 
 	<h2 id="icons">Icons and fonts</h2>
-	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a target="_blank" href="/gallery/">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
+	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a target="_blank" href="/gallery/">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. There is no icon with another name. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
+	<details><summary>The names of all {{len .IconNames}} icons</summary><p>{{range $i, $n := .IconNames}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}</p></details>
 	<p>rime uses the font of the system. <code>th.SetFonts</code> sets another one for text and for code.</p>
 
 	<h2 id="theme">All of Theme</h2>
