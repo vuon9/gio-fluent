@@ -98,7 +98,7 @@ var groups = []group{
 		{id: "progress", title: "Progress", names: "Progress Theme.Progress Theme.Meter Theme.MeterIn Theme.Ring Theme.RingIn Theme.Spinner", size: image.Pt(640, 264), draw: progress},
 		{id: "countdown", names: "Theme.RingOf", size: image.Pt(640, 248), draw: countdown},
 		{id: "avatars", title: "Avatars", names: "Avatar Theme.Avatar Theme.AvatarStack", size: image.Pt(640, 124), draw: avatars},
-		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Status", size: image.Pt(640, 146), draw: badges},
+		{id: "badges", title: "Badges", names: "Theme.Badge Theme.Hue Theme.Status", size: image.Pt(640, 204), draw: badges},
 	}},
 	{"content", "Content", []example{
 		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
@@ -389,7 +389,7 @@ func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:table
 var runs = rime.Table{Boxes: true, Picked: 1, Resize: true}
-var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Width: 90, End: true, Sort: true}}
+var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Fit: true, End: true, Sort: true}} // Fit: as wide as its text
 var tasks = [][]string{{"Fix the sign-in", "4:12"}, {"Write the notes", "1:35"}, {"Sort the list", "2:22"}}
 var pickedTasks = map[string]bool{"Write the notes": true}
 

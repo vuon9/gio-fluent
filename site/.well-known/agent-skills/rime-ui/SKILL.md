@@ -24,5 +24,7 @@ description: Add rime, UI components on frosted glass for desktop apps written i
 ## Rules
 
 - Keep the `replace` line for `gioui.org` in `go.mod`. rime does not build without it.
+- Do not guess the width of a column. Give it `Fit`, for dates, sums and states, and let the main one take the rest.
+- Give things of one kind, such as categories, a color with `th.Hue`: the same number for the same kind, in a `Badge` and in a `MeterIn`.
 - Use rime's parts as they are. If one is missing, tell the user instead of making a copy.
 - rime is new. Names still change, and it is tested on macOS only. Tell the user when the app is for Windows or Linux.

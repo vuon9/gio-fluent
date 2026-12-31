@@ -149,7 +149,13 @@ func (g *gallery) status() []row {
 	badge := func(label string, bg, fg color.NRGBA) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, label, bg, fg) }
 	}
+	var kinds []layout.Widget
+	for i, name := range []string{"Design", "Sales", "Support", "Finance", "Legal", "Travel", "Events", "Repairs"} {
+		_, bg, fg := th.Hue(i)
+		kinds = append(kinds, badge(name, bg, fg))
+	}
 	rows := []row{
+		{name: "Badge for each kind", states: kinds},
 		{name: "Badge", states: []layout.Widget{badge("New", th.BrandBg, th.BrandFg), badge("Waiting", th.WarnBg, th.Warning), badge("Failed", th.DangerBg, th.Danger)}},
 		{name: "Status", states: []layout.Widget{th.Status(rime.Success, "Connected"), th.Status(rime.Info, "Updating"), th.Status(rime.Warning, "Almost full"), th.Status(rime.Error, "Signed out"), th.Status(rime.Quiet, "Off")}},
 	}

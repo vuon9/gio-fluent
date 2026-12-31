@@ -54,7 +54,7 @@ var (
 	filters = []string{"All", "Running", "Done", "Failed"}
 	columns = []rime.Column{
 		{Title: "Task", Sort: true}, {Title: "Status", Width: 120, Sort: true},
-		{Title: "Started", Width: 170, Sort: true, Goes: 1}, {Title: "Time", Width: 90, End: true, Sort: true, Goes: 2}, {Title: "Cost", Width: 90, End: true, Sort: true, Goes: 3},
+		{Title: "Started", Width: 170, Sort: true, Goes: 1}, {Title: "Time", Fit: true, End: true, Sort: true, Goes: 2}, {Title: "Cost", Fit: true, End: true, Sort: true, Goes: 3},
 	}
 )
 

@@ -3,6 +3,7 @@ package rime
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"testing"
@@ -181,5 +182,28 @@ func BenchmarkLineChart(b *testing.B) {
 	for b.Loop() {
 		ops.Reset()
 		th.LineChart(layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 2, PxPerSp: 2}, Constraints: layout.Exact(image.Pt(1600, 900))}, c)
+	}
+}
+
+// A Badge can be read in each of the 8 colors, on any pane, as its ground is not
+// see-through. A number always has the same color, and one for each comes back.
+func TestHue(t *testing.T) {
+	for _, dark := range []bool{true, false} {
+		th, seen := New(dark, NewShaper(), Accent{}), map[color.NRGBA]bool{}
+		for n := range 8 {
+			c, bg, fg := th.Hue(n)
+			seen[c] = true
+			if got := ratio(bg, fg); got < 4.5 || bg.A != 255 {
+				t.Errorf("dark %v, color %d: %v on %v has a contrast of %.1f", dark, n, fg, bg, got)
+			}
+			for _, same := range []int{n + 8, n - 8} { // -1 is what slices.Index gives for none
+				if again, _, _ := th.Hue(same); again != c {
+					t.Errorf("dark %v: color %d is not color %d", dark, same, n)
+				}
+			}
+		}
+		if len(seen) != 8 {
+			t.Errorf("dark %v: %d colors, want 8", dark, len(seen))
+		}
 	}
 }

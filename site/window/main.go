@@ -24,7 +24,7 @@ import (
 func main() {
 	go func() {
 		w := new(app.Window)
-		w.Option(app.Title("Runs"), app.Size(1100, 700), app.MinSize(420, 400))
+		w.Option(app.Title("Runs"), app.Size(1100, 700), app.MinSize(480, 400))
 		u, ops := newUI(rime.NewShaper(), systemDark()), new(op.Ops)
 		for {
 			switch e := w.Event().(type) {
@@ -52,9 +52,12 @@ func systemDark() bool {
 
 type run struct {
 	task   string
+	kind   int // its place in kinds
 	took   time.Duration
 	failed bool
 }
+
+var kinds = []string{"Test", "Docs", "Design", "Upkeep"}
 
 // clock writes d as minutes and seconds.
 func clock(d time.Duration) string {
@@ -80,14 +83,16 @@ type ui struct {
 	palette rime.Palette
 }
 
-var columns = []rime.Column{{Title: "Task"}, {Title: "State", Width: 120}, {Title: "Time", Width: 90, End: true}}
+// With Fit a column is as wide as its text. The task takes the rest, and the kind
+// goes when there is little room.
+var columns = []rime.Column{{Title: "Task"}, {Title: "Kind", Fit: true, Goes: 1}, {Title: "State", Fit: true}, {Title: "Time", Fit: true, End: true}}
 
 func newUI(shaper *text.Shaper, dark bool) *ui {
 	th := rime.New(dark, shaper, rime.NewAccent(color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, dark))
 	th.SetRoom(rime.RoomSky)
 	return &ui{
 		th:      th,
-		runs:    []run{{"Fix the sign-in test", 252 * time.Second, false}, {"Write release notes", 95 * time.Second, false}, {"Check the links", 48 * time.Second, true}, {"Sort the list", 142 * time.Second, false}, {"Draw the icons again", 363 * time.Second, false}, {"Update the packages", 190 * time.Second, true}},
+		runs:    []run{{"Fix the sign-in test", 0, 252 * time.Second, false}, {"Write release notes", 1, 95 * time.Second, false}, {"Check the links", 1, 48 * time.Second, true}, {"Sort the list", 0, 142 * time.Second, false}, {"Draw the icons again", 2, 363 * time.Second, false}, {"Update the packages", 3, 190 * time.Second, true}},
 		column:  rime.SideColumn{Title: "Views"},
 		details: rime.Drawer{Title: "Details", Beside: true, Size: 280},
 		toasts:  rime.Toasts{Corner: rime.ToastBottomRight}, // the search and the total are at the top
@@ -228,8 +233,8 @@ func (u *ui) total(gtx layout.Context, runs []run) layout.Dimensions {
 	})
 }
 
-// list is the table. The task and the time stand out, and the time lines up at
-// the right.
+// list is the table. The task and the time stand out, the time lines up at the
+// right, and each kind has its own color.
 func (u *ui) list(gtx layout.Context, runs []run) layout.Dimensions {
 	th := u.th
 	picked := func(row int) bool { return u.details.Open && runs[row].task == u.open }
@@ -237,9 +242,12 @@ func (u *ui) list(gtx layout.Context, runs []run) layout.Dimensions {
 		switch r := runs[row]; {
 		case col == 0:
 			return th.Line(rime.Body, th.Fg1, r.task).Layout(gtx)
-		case col == 1 && r.failed:
-			return th.Status(rime.Error, "Failed")(gtx)
 		case col == 1:
+			_, bg, fg := th.Hue(r.kind)
+			return th.Badge(gtx, kinds[r.kind], bg, fg)
+		case col == 2 && r.failed:
+			return th.Status(rime.Error, "Failed")(gtx)
+		case col == 2:
 			return th.Status(rime.Success, "Done")(gtx)
 		default:
 			return th.Strong(rime.Body, th.Fg1, clock(r.took)).Layout(gtx)

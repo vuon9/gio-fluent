@@ -203,6 +203,8 @@ func progress(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:badges
+var teams = []string{"Design", "Sales", "Support", "Finance", "Legal"}
+
 func badges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 14,
 		func(gtx layout.Context) layout.Dimensions {
@@ -214,6 +216,18 @@ func badges(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		},
 		func(gtx layout.Context) layout.Dimensions {
 			return row(gtx, 20, th.Status(rime.Success, "Connected"), th.Status(rime.Warning, "Slow"), th.Status(rime.Error, "Signed out"))
+		},
+		func(gtx layout.Context) layout.Dimensions { // a color for each kind, the same one everywhere
+			kinds := make([]layout.Widget, len(teams))
+			for i, name := range teams {
+				_, bg, fg := th.Hue(i)
+				kinds[i] = func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, name, bg, fg) }
+			}
+			return row(gtx, 10, kinds...)
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			c, _, _ := th.Hue(1) // that of Sales
+			return th.MeterIn(gtx, .4, c)
 		})
 }
 
