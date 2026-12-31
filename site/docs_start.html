@@ -20,7 +20,7 @@ go run .</code></pre></li>
 
 Read https://rimeui.dev/docs/ first, and follow "Add it to an app".
 A whole window, as a start: https://rimeui.dev/docs/window/
-Components, with their code and options: https://rimeui.dev/docs/components/
+The list of components, to pick the pages you need: https://rimeui.dev/docs/components/index.md
 Colors, corners and sizes: https://rimeui.dev/docs/look/
 Whole pages, as examples: https://rimeui.dev/docs/examples/
 Keep the replace line for gioui.org in go.mod: rime does not build without it.
@@ -33,6 +33,29 @@ When you are done, build the app, run it, and tell me what you changed.</code></
 	<h2 id="first">A first window</h2>
 	<p>A field and a button on a glass pane. Save it as <code>main.go</code>, then run <code>go mod tidy</code> and <code>go run .</code></p>
 	<pre><code>{{code .First}}</code></pre>
+
+	<h2 id="mac">An app that opens with a double click</h2>
+	<p>On a Mac, an app is a folder whose name ends in <code>.app</code>. These commands make one from your module. Write your own name for My App, and your own identifier.</p>
+<pre><code>mkdir -p "My App.app/Contents/MacOS"
+go build -o "My App.app/Contents/MacOS/myapp" .
+cat &gt; "My App.app/Contents/Info.plist" &lt;&lt;'END'
+&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"&gt;
+&lt;plist version="1.0"&gt;&lt;dict&gt;
+&lt;key&gt;CFBundleName&lt;/key&gt;&lt;string&gt;My App&lt;/string&gt;
+&lt;key&gt;CFBundleExecutable&lt;/key&gt;&lt;string&gt;myapp&lt;/string&gt;
+&lt;key&gt;CFBundleIdentifier&lt;/key&gt;&lt;string&gt;com.example.myapp&lt;/string&gt;
+&lt;key&gt;CFBundlePackageType&lt;/key&gt;&lt;string&gt;APPL&lt;/string&gt;
+&lt;key&gt;CFBundleShortVersionString&lt;/key&gt;&lt;string&gt;1.0&lt;/string&gt;
+&lt;key&gt;NSHighResolutionCapable&lt;/key&gt;&lt;true/&gt;
+&lt;/dict&gt;&lt;/plist&gt;
+END
+codesign --force --sign - "My App.app"
+open "My App.app"</code></pre>
+	<ul>
+		<li><b>Keep the data of a person out of the app.</b> Put it in a folder of your app in <code>os.UserConfigDir()</code>, which is <code>~/Library/Application Support</code> on a Mac. An app that is opened with a double click starts in <code>/</code>, so a file name without a folder does not work.</li>
+		<li><b>It is for this Mac.</b> To give it to others, Apple wants it signed with a developer account.</li>
+	</ul>
 
 	<h2 id="how">How it works</h2>
 	<ul>

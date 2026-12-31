@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"gioui.org/f32"
 	"gioui.org/gpu/headless"
 	"gioui.org/io/input"
 	"gioui.org/io/pointer"
@@ -27,6 +26,8 @@ type screen struct {
 	size image.Point
 }
 
+const scale = 2 // pixels to a point, as on a Mac
+
 func newScreen(size image.Point, dark bool) *screen {
 	s := &screen{u: newUI(rime.NewShaper(), dark), now: time.Unix(1000, 0), size: size}
 	s.frame()
@@ -34,7 +35,6 @@ func newScreen(size image.Point, dark bool) *screen {
 }
 
 func (s *screen) frame() {
-	const scale = 2
 	s.now = s.now.Add(100 * time.Millisecond)
 	s.ops.Reset()
 	gtx := layout.Context{Ops: &s.ops, Now: s.now, Source: s.r.Source(), Metric: unit.Metric{PxPerDp: scale, PxPerSp: scale}, Constraints: layout.Exact(s.size.Mul(scale))}
@@ -48,7 +48,7 @@ func (s *screen) frame() {
 func (s *screen) says(label string) (at image.Rectangle, ok bool) {
 	var walk func(n input.SemanticNode, on image.Rectangle)
 	walk = func(n input.SemanticNode, on image.Rectangle) {
-		if n.Desc.Gestures&input.ClickGesture != 0 {
+		if n.Desc.Gestures&input.ClickGesture != 0 && n.Desc.Class != 0 { // a list takes presses too, but is no control
 			on = n.Desc.Bounds
 		}
 		if n.Desc.Label == label {
@@ -70,8 +70,12 @@ func (s *screen) click(t *testing.T, label string) {
 	if !ok {
 		t.Fatalf("nothing says %q", label)
 	}
+	p := at.Min.Add(at.Max).Div(2)
+	if !p.In(image.Rectangle{Max: s.size.Mul(scale)}) {
+		t.Fatalf("%q is outside the window, at %v", label, p.Div(scale))
+	}
 	for _, k := range []pointer.Kind{pointer.Move, pointer.Press, pointer.Release} {
-		s.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: f32.Pt(float32(at.Min.X+at.Max.X)/2, float32(at.Min.Y+at.Max.Y)/2)})
+		s.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: layout.FPt(p)})
 	}
 	for range 20 { // until what slides in is there
 		s.frame()
@@ -122,7 +126,7 @@ func TestPicture(t *testing.T) {
 	for name, dark := range map[string]bool{"window-dark.png": true, "window-light.png": false} {
 		s := newScreen(image.Pt(1100, 560), dark)
 		s.click(t, "Check the links")
-		size := s.size.Mul(2)
+		size := s.size.Mul(scale)
 		w, err := headless.NewWindow(size.X, size.Y)
 		if err != nil {
 			t.Fatal(err)
