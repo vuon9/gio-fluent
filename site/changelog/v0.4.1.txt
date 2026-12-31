@@ -1,0 +1,2 @@
+One script tests all of rime before a release (#119)
+The gallery's settings no longer crash, and a table with many texts is fast (#118)
