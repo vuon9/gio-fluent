@@ -163,7 +163,7 @@ type layoutKey struct {
 	lineHeightScale    float32
 }
 
-const maxSize = 1000
+const maxSize = 3000
 
 func gidsEqual(a []glyphInfo, glyphs []Glyph) bool {
 	if len(a) != len(glyphs) {

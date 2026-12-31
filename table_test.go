@@ -3,6 +3,7 @@ package rime
 import (
 	"fmt"
 	"image"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -453,4 +454,21 @@ func TestTableFit(t *testing.T) {
 		return th.Table(gtx, &tb, []Column{{Title: "What"}, {Title: "When it was", Fit: true, Sort: true}}, 0, nil, nil)
 	}}
 	s.frame()
+}
+
+// Many columns with Fit do not have their texts shaped again in every frame.
+func TestTableFitKeepsTexts(t *testing.T) {
+	th, tb, cols := New(true, NewShaper(), Accent{}), Table{}, make([]Column, 12)
+	for i := range cols {
+		cols[i] = Column{Title: "Sum", Fit: true}
+	}
+	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		return th.Table(gtx, &tb, cols, 5000, func(int) bool { return false }, func(gtx layout.Context, row, col int) layout.Dimensions {
+			return th.Line(Body, th.Fg1, strconv.Itoa(row*100+col)).Layout(gtx)
+		})
+	}}
+	s.frame()
+	if each := testing.AllocsPerRun(5, s.frame) / float64(100*len(cols)); each > 10 {
+		t.Errorf("a frame allocates %.0f times for each text it looks at", each)
+	}
 }
