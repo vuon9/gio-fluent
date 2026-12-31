@@ -1,0 +1,8 @@
+A long line of code shows ten times more, and End goes to its end (#107)
+Text typed right after Return or an arrow goes to the right place (#106)
+A page of rimeui.dev never uses an old style.css (#108)
+The home page shows only the video (#105)
+rimeui.dev has an llms.txt (#104)
+The Release workflow can publish only the site (#103)
+The home page and README play the v0.3.0 video (#102)
+A Combobox with many picks does not slow a frame (#101)
