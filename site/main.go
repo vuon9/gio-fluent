@@ -59,7 +59,7 @@ func write(out string) error {
 	for _, p := range pages {
 		var b strings.Builder
 		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "About": p.about, "Moved": moved,
-			"Slides": slides, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
+			"ExamplePages": examplePages, "Groups": groups, "Finds": finds, "Helpers": source("helpers"), "First": window, "Whole": whole, "Look": source("look"), "SizeSwitch": source("size-switch"), "Blocks": ref.blocks(), "Releases": versions}); err != nil {
 			return err
 		}
 		if err := put(out, p.path+"index.html", []byte(b.String())); err != nil {
@@ -219,9 +219,9 @@ var moved = map[string]string{
 	"table": "table", "alerts": "alerts", "toasts": "toasts", "dialog": "dialog", "palette": "palette",
 }
 
-// slides are the gallery's pages on the home page, after the video. pictures.sh
-// draws them.
-var slides = []slide{
+// examplePages are the gallery's pages on the examples page of the docs.
+// pictures.sh draws them.
+var examplePages = []examplePage{
 	{"Agent chat", "agent-chat", "A chat with steps, code, and a question that waits for an answer", "agent.go",
 		"Sessions beside a conversation. The agent asks before it runs a command, and the box to write in stays at the bottom."},
 	{"Table", "table", "A table of 500,000 rows with search, a filter, and a box to pick each row", "table.go",
@@ -236,7 +236,7 @@ var slides = []slide{
 		"Every command of an app, one shortcut away."},
 }
 
-type slide struct{ Title, ID, Alt, File, About string }
+type examplePage struct{ Title, ID, Alt, File, About string }
 
 func put(out, path string, b []byte) error {
 	path = filepath.Join(out, path)
