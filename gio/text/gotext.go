@@ -218,7 +218,10 @@ type shaperImpl struct {
 	// set to a weight, nil for a font that is not variable.
 	weight giofont.Weight
 	varied map[variedKey]*font.Face
-	logger interface {
+	// emoji is the font at emojiAt, once there is one to show.
+	emoji   *font.Face
+	emojiAt fontscan.Location
+	logger  interface {
 		Printf(format string, args ...any)
 	}
 	parser parser
@@ -273,6 +276,7 @@ func newShaperImpl(systemFonts bool, collection []FontFace) *shaperImpl {
 		if err := shaper.fontMap.UseSystemFonts(str); err != nil {
 			shaper.logger.Printf("failed loading system fonts: %v", err)
 		}
+		shaper.emojiAt, _ = shaper.fontMap.FindSystemFont(emojiFamily)
 	}
 	for _, f := range collection {
 		shaper.Load(f)
@@ -309,6 +313,11 @@ func (s *shaperImpl) addFace(f *font.Face, md giofont.Font) {
 func (s *shaperImpl) ResolveFace(r rune) *font.Face {
 	face := s.fontMap.ResolveFace(r)
 	if face != nil {
+		if _, ok := face.NominalGlyph(r); !ok {
+			if emoji := s.emojiFace(r); emoji != nil {
+				return emoji
+			}
+		}
 		family, aspect := s.fontMap.FontMetadata(face.Font)
 		md := opentype.DescriptionToFont(font.Description{
 			Family: family,
