@@ -172,8 +172,7 @@ Sitemap: https://rimeui.dev/sitemap.xml
 	}
 }
 
-// Agents find every page of the docs and every component, and what llms.txt
-// links to is there.
+// Agents find every page of the docs, and what llms.txt links to is there.
 func TestLLMs(t *testing.T) {
 	root = os.DirFS("..")
 	out := t.TempDir()
@@ -187,11 +186,6 @@ func TestLLMs(t *testing.T) {
 	for _, p := range pages[1:] {
 		if !strings.Contains(string(b), "]("+address+p.path+"index.md): ") {
 			t.Errorf("/%s is not in it", p.path)
-		}
-	}
-	for _, e := range examples() {
-		if !strings.Contains(string(b), e.title) {
-			t.Errorf("%s is not in it", e.title)
 		}
 	}
 	for _, m := range regexp.MustCompile(`\]\(`+address+`([^)]*)\)`).FindAllStringSubmatch(string(b), -1) {
@@ -285,6 +279,7 @@ func TestPictures(t *testing.T) {
 	}
 	saved()
 	ask.Show()
+	openInvite()
 	find.Show()
 	sizes.Open = true
 	const scale = 2

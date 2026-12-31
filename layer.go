@@ -56,6 +56,7 @@ type layer struct {
 	tipGlide         glide             // of the title that shows
 	fixed            bool              // it is in a ReadOnly
 	still            bool              // it is a control there, which looks like one that only shows its value
+	fill             bool              // it is in a FieldOf, where a select and a date picker take the least width they are given
 	drawers          []*Drawer         // those over the window in the last frame, the lowest first
 	drawn            []*Drawer         // and in this one
 	find             *Find             // the one that is open

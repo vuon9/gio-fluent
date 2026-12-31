@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"log"
 	"os"
+	"os/exec"
+	"strings"
 
 	"gioui.org/app"
 	"gioui.org/layout"
@@ -24,9 +26,15 @@ func main() {
 	app.Main()
 }
 
+// systemDark tells whether the Mac is dark now. It is false on other systems.
+func systemDark() bool {
+	style, _ := exec.Command("defaults", "read", "-g", "AppleInterfaceStyle").Output()
+	return strings.TrimSpace(string(style)) == "Dark"
+}
+
 func run(w *app.Window) error {
-	blue := color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}
-	th := rime.New(true, rime.NewShaper(), rime.NewAccent(blue, true))
+	blue, dark := color.NRGBA{R: 0x3a, G: 0x63, B: 0xd8, A: 0xff}, systemDark()
+	th := rime.New(dark, rime.NewShaper(), rime.NewAccent(blue, dark))
 	th.SetRoom(rime.RoomSky)
 
 	var ops op.Ops

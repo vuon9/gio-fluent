@@ -161,7 +161,7 @@ func newGallery() *gallery {
 		lookup:     newLookup(),
 		boxes:      newBoxes(),
 		areas:      newAreas(),
-		invite:     rime.Field{Hint: "nora@example.com"},
+		invite:     rime.Field{Label: "Email", Hint: "nora@example.com", Check: wantAt},
 		find:       rime.Field{Hint: "Find", Icon: "search"},
 		navigation: newNavigation(),
 		menubar:    menubar{side: true},

@@ -18,6 +18,7 @@
 
 	<h2 id="colors">Dark, light, and the accent</h2>
 	<p>Dark and light are two themes, so make a new one with <code>rime.New</code> when the person switches. Keep one <code>rime.NewShaper</code> for all of them, as it loads the fonts.</p>
+	<p>The <a href="/docs/window/">whole window</a> starts in the look the Mac has, with <code>systemDark</code> in its code. To follow a change while the app runs, call <code>systemDark</code> again on an <code>app.ConfigEvent</code> with <code>Config.Focused</code>, and make a new theme when the answer is another one.</p>
 	<p><code>rime.NewAccent</code> makes all shades of the accent from one color. White text has to be easy to read on it. The accent is for the main button and for what is on. The panes stay neutral.</p>
 	<p>For what you draw yourself, take the colors from the theme: <code>th.Fg1</code> to <code>th.Fg3</code> for text, from the strongest to the quietest, and <code>th.Success</code>, <code>th.Warning</code> and <code>th.Danger</code> for how something is.</p>
 
@@ -42,7 +43,8 @@ th.SetScheme(rime.SchemeHoiAn)</code></pre>
 	</ul>
 
 	<h2 id="icons">Icons and fonts</h2>
-	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a target="_blank" href="/gallery/">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
+	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a target="_blank" href="/gallery/">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. There is no icon with another name. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
+	<details><summary>The names of all {{len .IconNames}} icons</summary><p>{{range $i, $n := .IconNames}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}</p></details>
 	<p>rime uses the font of the system. <code>th.SetFonts</code> sets another one for text and for code.</p>
 
 	<h2 id="theme">All of Theme</h2>

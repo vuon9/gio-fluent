@@ -107,8 +107,15 @@ func (th *Theme) calendar(gtx layout.Context, c *calendar, title, hint string, f
 				fg = th.Fg3
 			}
 		}
+		wide := 0
+		if th.l.fill {
+			wide = max(gtx.Constraints.Min.X-2*gtx.Dp(SpaceL), 0)
+		}
 		return th.shell(gtx, bg, func(bg color.NRGBA) layout.Dimensions {
-			return box(gtx, ControlHeight, SpaceL, RadiusC, bg, th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon))
+			return box(gtx, ControlHeight, SpaceL, RadiusC, bg, func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.X = wide
+				return th.iconLabel("calendar_ltr", icon16, th.Label(Body, fg, says), icon)(gtx)
+			})
 		})
 	})
 	last := &c.nav[3]

@@ -19,7 +19,8 @@ import (
 // Then the keys go back to what had them. One can open over another.
 //
 // One with Danger is not closed by a click beside it, which may be a slip, and
-// neither is one with Stay. With Beside the window stays usable while it is open.
+// neither is one with Stay or a Form. With Beside the window stays usable while
+// it is open.
 type Dialog struct {
 	Title, Text string
 	Action      string    // the button that does it, a verb: "Delete 3 runs"; "" for a dialog with only an X
@@ -30,6 +31,7 @@ type Dialog struct {
 	Message     bool      // there is nothing to decide: Action is its only button
 	Width       unit.Dp   // 0 for that of a question
 	Focus       event.Tag // what has the keys when it opens, such as the editor of a field in it; nil for none
+	Form        Form      // the fields in it. While one is wrong, Action goes to that one and it stays open; Enter in a field of one line is Action
 	Open        bool
 
 	yes, other, no, scrim widget.Clickable
@@ -113,7 +115,7 @@ func keysIn(gtx layout.Context, tag event.Tag) bool {
 // answer takes the clicks and keys that close d. esc says whether Esc is for it,
 // and not for what is open over it.
 func (d *Dialog) answer(gtx layout.Context, esc bool) Answer {
-	a, beside := Unanswered, d.scrim.Clicked(gtx) && !d.Danger && !d.Stay
+	a, beside := Unanswered, d.scrim.Clicked(gtx) && !d.Danger && !d.Stay && d.Form == nil
 	switch {
 	case d.yes.Clicked(gtx):
 		a = Agreed
@@ -126,13 +128,18 @@ func (d *Dialog) answer(gtx layout.Context, esc bool) Answer {
 	if esc {
 		filters = append(filters, key.Filter{Name: key.NameEscape})
 	}
-	if d.Focus != nil {
+	enter := d.Action != "" && !d.Danger
+	if d.Form != nil {
+		if enter && d.Form.entered(gtx) {
+			a = Agreed
+		}
+	} else if d.Focus != nil {
 		filters = append(filters, key.Filter{Focus: d.Focus, Name: key.NameReturn})
 	}
 	for {
 		ev, ok := gtx.Event(filters...)
 		if !ok {
-			return a
+			break
 		}
 		e, ok := ev.(key.Event)
 		if !ok || e.State != key.Press {
@@ -140,10 +147,14 @@ func (d *Dialog) answer(gtx layout.Context, esc bool) Answer {
 		}
 		if e.Name == key.NameEscape {
 			a = Cancelled
-		} else if d.Action != "" && !d.Danger {
+		} else if enter {
 			a = Agreed
 		}
 	}
+	if a == Agreed && d.Form.send() >= 0 {
+		return Unanswered
+	}
+	return a
 }
 
 // fence keeps Tab in what lies over the window. It is a stop before it and

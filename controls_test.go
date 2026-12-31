@@ -38,3 +38,20 @@ func TestRingIsRound(t *testing.T) {
 		}
 	}
 }
+
+// What is in a RingOf has the room inside its line, and is in the middle of it.
+func TestRingOf(t *testing.T) {
+	const size, thick = 200, 12
+	th, room := New(true, NewShaper(), Accent{}), layout.Constraints{}
+	gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(800, 600))}
+	d := th.RingOf(gtx, size, thick, .5, th.BrandFg, func(gtx layout.Context) layout.Dimensions {
+		room = gtx.Constraints
+		return layout.Dimensions{}
+	})
+	if want := image.Pt(size, size); d.Size != want {
+		t.Errorf("it is %v, want %v", d.Size, want)
+	}
+	if want := (layout.Constraints{Max: image.Pt(size-2*thick, size-2*thick)}); room != want {
+		t.Errorf("the room in it is %v, want %v", room, want)
+	}
+}

@@ -642,9 +642,9 @@ func (th *Theme) Divider(gtx layout.Context, vertical bool) layout.Dimensions {
 // Spinner is Fluent's turning arc, and asks for the next frame.
 func (th *Theme) Spinner(gtx layout.Context, size unit.Dp) layout.Dimensions {
 	px := gtx.Dp(size)
-	strokeArc(gtx, px, 0, 2*math.Pi, th.Stroke2)
+	strokeArc(gtx, px, 0, 0, 2*math.Pi, th.Stroke2)
 	t := float64(gtx.Now.UnixMilli()%1000) / 1000
-	strokeArc(gtx, px, 2*math.Pi*t, math.Pi/2, th.BrandFg)
+	strokeArc(gtx, px, 0, 2*math.Pi*t, math.Pi/2, th.BrandFg)
 	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(30 * time.Millisecond)})
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
@@ -659,18 +659,36 @@ func (th *Theme) Ring(gtx layout.Context, size unit.Dp, frac float32) layout.Dim
 // RingIn is a Ring in a color of your own at any frac, such as BrandFg for a
 // countdown.
 func (th *Theme) RingIn(gtx layout.Context, size unit.Dp, frac float32, c color.NRGBA) layout.Dimensions {
-	px := gtx.Dp(size)
-	strokeArc(gtx, px, 0, 2*math.Pi, th.Stroke1)
+	return th.ring(gtx, size, 0, frac, c)
+}
+
+// RingOf is a RingIn around something, such as the time that is left: w is in the
+// middle of it. thick is how wide its line is.
+func (th *Theme) RingOf(gtx layout.Context, size, thick unit.Dp, frac float32, c color.NRGBA, w layout.Widget) layout.Dimensions {
+	d := th.ring(gtx, size, thick, frac, c)
+	in := max(d.Size.X-2*gtx.Dp(thick), 0)
+	defer op.Offset(d.Size.Sub(image.Pt(in, in)).Div(2)).Push(gtx.Ops).Pop()
+	gtx.Constraints = layout.Exact(image.Pt(in, in))
+	layout.Center.Layout(gtx, w)
+	return d
+}
+
+func (th *Theme) ring(gtx layout.Context, size, thick unit.Dp, frac float32, c color.NRGBA) layout.Dimensions {
+	px, w := gtx.Dp(size), float32(gtx.Dp(thick))
+	strokeArc(gtx, px, w, 0, 2*math.Pi, th.Stroke1)
 	if frac > 0 {
-		strokeArc(gtx, px, -math.Pi/2, 2*math.Pi*float64(min(frac, 1)), c)
+		strokeArc(gtx, px, w, -math.Pi/2, 2*math.Pi*float64(min(frac, 1)), c)
 	}
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
 
-// strokeArc strokes part of a circle px wide, from an angle on, clockwise.
-func strokeArc(gtx layout.Context, px int, from, span float64, c color.NRGBA) {
+// strokeArc strokes part of a circle px wide, from an angle on, clockwise. Its
+// line is w wide, or an eighth of the circle when 0.
+func strokeArc(gtx layout.Context, px int, w float32, from, span float64, c color.NRGBA) {
 	d := float32(px)
-	w := d / 8
+	if w == 0 {
+		w = d / 8
+	}
 	r := d/2 - w/2
 	mid := f32.Pt(d/2, d/2)
 	sin, cos := math.Sincos(from)

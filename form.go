@@ -33,7 +33,15 @@ type Form []*Field
 //
 // A form that is sent hides its passwords.
 func (f Form) Sent(gtx layout.Context, send *widget.Clickable) (sent bool, wrong int) {
-	try := send.Clicked(gtx)
+	if try := send.Clicked(gtx); !f.entered(gtx) && !try {
+		return false, -1
+	}
+	wrong = f.send()
+	return wrong < 0, wrong
+}
+
+// entered says whether Enter was pressed in a field of one line.
+func (f Form) entered(gtx layout.Context) (yes bool) {
 	for _, x := range f {
 		if x.Lines > 0 || x.picks || x.other {
 			continue
@@ -44,20 +52,22 @@ func (f Form) Sent(gtx layout.Context, send *widget.Clickable) (sent bool, wrong
 				break
 			}
 			if e, ok := ev.(key.Event); ok && e.State == key.Press {
-				try = true
+				yes = true
 			}
 		}
 	}
-	if !try {
-		return false, -1
-	}
+	return yes
+}
+
+// send is Check, and hides the passwords when nothing is wrong.
+func (f Form) send() (wrong int) {
 	wrong = f.Check()
 	if wrong < 0 {
 		for _, x := range f {
 			x.Shown = false
 		}
 	}
-	return wrong < 0, wrong
+	return wrong
 }
 
 // Check checks every field now, and goes to the first wrong one, as Sent does.

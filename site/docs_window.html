@@ -22,6 +22,15 @@
 	</ol>
 	<p>Menus, popovers and tooltips need no place in this list. Lay them out where their button is, and they show over the rest.</p>
 
+	<h2 id="see">See your own window</h2>
+	<p>A test can draw your window to a picture, and click in it. It opens no window and needs no permission to record the screen, so a coding agent can look at what it made too. It needs what draws the window to be apart from the loop that waits for events, as <code>ui</code> is here, with its <code>update</code> and <code>layout</code>.</p>
+	<p>This is the test of the app above. Save it as <code>main_test.go</code> beside its <code>main.go</code>. <code>TestPicture</code> draws the window in dark and in light, to the folder that <code>PICTURES</code> names. <code>TestWindow</code> clicks what says a label, as a person would.</p>
+	<details><summary>The code of the test</summary><pre><code>{{code .Test}}</code></pre></details>
+<pre><code>go mod tidy
+go test .
+PICTURES=. go test .</code></pre>
+	<p>Then look at <code>window-dark.png</code> and <code>window-light.png</code>: is anything cut off, does it line up, and is it easy to read in both? Draw a second state too, such as an open dialog. It needs a computer that can draw, so it may not work on a server.</p>
+
 	<h2 id="narrow">The side column, and a narrow window</h2>
 	<p>The first <a href="/docs/components/#titlebar"><code>th.TitleBar</code></a> of the page has the button of the <code>SideColumn</code>. It closes the column, so that the page has all the room, and opens it again. <code>Closed</code> says which of the two it is. Keep it, and set it at the next start of your app.</p>
 	<p>The column folds away when it leaves too little room for the page. <code>Page</code> is that least room. The button then opens the column over the page. Set <code>Open</code> to false when something in the column is picked, so that the person sees the page again.</p>
