@@ -64,6 +64,7 @@ type look struct {
 	dark, hue, corner, room int
 	size, gap               int
 	opacity                 int
+	scheme                  int // 0 for the gallery's own colors, then those of rime.Schemes
 }
 
 var (
@@ -125,6 +126,7 @@ type gallery struct {
 	menubar    menubar
 	drawers    drawers
 	column     rime.SideColumn
+	schemes    map[schemeKey]*rime.Theme
 	codes      codes
 	people     people
 	bars       bars
@@ -151,6 +153,7 @@ func newGallery() *gallery {
 		on:         map[string]bool{"smooth": true, "switch on": true, "no switch on": true, "backup": true, "no backup": true, "toggle on": true, "check on": true, "in Letters": true, "builds": true, "asked": true, "Bold": true, "column Owner": true, "day Monday": true, "day Tuesday": true, "day Wednesday": true, "day Friday": true, "column Status": true, "no check on": true, "notify": true, "thinking": true},
 		picked:     map[string]int{},
 		menus:      map[string]*rime.Menu{},
+		schemes:    map[schemeKey]*rime.Theme{},
 		parts:      newParts(),
 		pops:       newFilters(),
 		lookup:     newLookup(),
@@ -183,8 +186,16 @@ func newGallery() *gallery {
 
 func (g *gallery) retheme() {
 	dark := g.look.dark == 0
-	g.th = rime.New(dark, g.shaper, rime.NewAccent(hues[g.look.hue].c, dark))
-	g.th.SetRoom(rooms[g.look.room])
+	g.th = rime.New(dark, g.shaper, rime.Accent{})
+	if g.look.scheme > 0 {
+		g.th.SetScheme(rime.Schemes[g.look.scheme-1])
+	}
+	if g.look.hue < len(hues) { // else it is the scheme's
+		g.th.Accent = rime.NewAccent(hues[g.look.hue].c, dark)
+	}
+	if g.look.room < len(rooms) {
+		g.th.SetRoom(rooms[g.look.room])
+	}
 	g.th.SetOpacity(g.look.opacity)
 	rime.SetCorners(rime.AllCorners[g.look.corner])
 	rime.SetSize(rime.AllSizes[g.look.size])
@@ -303,7 +314,8 @@ func (g *gallery) pages() []page {
 	group("Put together",
 		page{name: "Agent chat", icon: "chat", draw: g.agentPage}, page{name: "Form", icon: "document_edit", draw: g.formPage},
 		page{name: "Table", icon: "task_list_ltr", draw: g.runsPage}, page{name: "Code", icon: "document_text", draw: g.codePage},
-		page{name: "Command palette", icon: "search", draw: g.palettePage}, page{name: "Settings", icon: "settings", draw: g.settingsPage})
+		page{name: "Command palette", icon: "search", draw: g.palettePage}, page{name: "Color schemes", icon: "image", draw: g.schemePage},
+		page{name: "Settings", icon: "settings", draw: g.settingsPage})
 	return all
 }
 

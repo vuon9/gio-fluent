@@ -38,6 +38,9 @@ func (g *gallery) commands() []command {
 	for i, h := range hues {
 		cmds = append(cmds, command{rime.MenuItem{Label: "Accent: " + h.name, Checked: i == g.look.hue}, func() { g.look.hue = i }})
 	}
+	for i, name := range schemeNames() {
+		cmds = append(cmds, command{rime.MenuItem{Label: "Color scheme: " + name, Checked: i == g.look.scheme}, func() { g.setScheme(i) }})
+	}
 	return cmds
 }
 

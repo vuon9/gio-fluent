@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -348,6 +349,35 @@ func TestSettings(t *testing.T) {
 	s.click(t, "Rose")
 	if s.g.th.Brand != hues[3].c {
 		t.Fatal(s.g.th.Brand)
+	}
+}
+
+// A color scheme colors the whole gallery, in dark and light, until its own
+// colors are back. A background picked after it stays, with the scheme's accent.
+func TestSchemes(t *testing.T) {
+	s := newScreen("Color schemes")
+	own := s.g.th.Brand
+	for _, tt := range []struct {
+		click string
+		want  color.NRGBA
+	}{
+		{"Nord", rime.SchemeNord.Night.Accent},
+		{"Light", rime.SchemeNord.Day.Accent},
+		{"Hoi An", rime.SchemeHoiAn.Day.Accent},
+		{"Back to rime's own", own},
+	} {
+		s.click(t, tt.click)
+		if s.g.th.Brand != tt.want {
+			t.Fatalf("after %s the accent is %s, want %s", tt.click, rime.Hex(s.g.th.Brand), rime.Hex(tt.want))
+		}
+	}
+	s.click(t, "Dreamy")
+	s.g.open("Settings")
+	s.frame()
+	s.click(t, "From the scheme") // the lower of the two, which is the background
+	s.click(t, "Dusk")
+	if s.g.th.Room != rime.RoomDusk || s.g.th.Brand != rime.SchemeDreamy.Day.Accent {
+		t.Fatalf("Dusk behind Dreamy: %+v", s.g.look)
 	}
 }
 

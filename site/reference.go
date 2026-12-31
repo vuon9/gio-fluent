@@ -156,7 +156,7 @@ type entry struct {
 // last, so that it is in the docs by itself.
 var blocks = []struct{ title, names string }{
 	{"A frame", "Theme.Begin Theme.End Theme.Pointer Theme.MenuOpen Theme.SwapLayer Layer"},
-	{"The look of an app", "Theme New Accent NewAccent NewShaper Theme.SetFonts SetSize Size SetGap PaneGap SetCorners SetSmoothScroll"},
+	{"The look of an app", "Theme New Accent NewAccent Scheme Shades Schemes SchemeKinds Theme.SetScheme NewShaper Theme.SetFonts SetSize Size SetGap PaneGap SetCorners SetSmoothScroll"},
 	{"Icons and colors", "Icon IconNames AddIcons VectorPath ParsePath Hex ParseHex"},
 	{"Drawing", "Fill Border Shape Panel Middle Blur Appear Ease"},
 	{"Pieces of a pane", "Theme.Sheet Theme.SheetPane Theme.PagePane Theme.Under Theme.Edges Theme.Rim Theme.Frost Theme.Tint Theme.Shadow Theme.Corner Theme.Gap Theme.DropZone"},
