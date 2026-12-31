@@ -429,6 +429,24 @@ func TestTableFit(t *testing.T) {
 			}
 		})
 	}
+	// A search that leaves only short ones does not move it.
+	last, cut, texts := 0, 3, []string{"May 1", "May 2", "September 30, 2026"}
+	found := Table{}
+	fs := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints = layout.Exact(image.Pt(600, 400))
+		return th.Table(gtx, &found, []Column{{Title: "What"}, {Title: "Date", Fit: true}}, cut, func(int) bool { return false }, func(gtx layout.Context, row, col int) layout.Dimensions {
+			if col == 1 && gtx.Enabled() {
+				last = gtx.Constraints.Max.X
+			}
+			return th.Line(Body, th.Fg1, texts[row]).Layout(gtx)
+		})
+	}}
+	fs.frame()
+	was := last
+	cut = 1
+	if fs.frame(); last != was {
+		t.Errorf("with fewer rows it is %d wide, was %d", last, was)
+	}
 	// With no rows, its title has the room.
 	tb := Table{}
 	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {

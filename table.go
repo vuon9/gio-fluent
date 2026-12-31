@@ -51,6 +51,9 @@ type Table struct {
 	last  int // the row whose box was clicked last, from 1, for a range; 0 for none
 	n     int
 
+	fits  []unit.Dp // of the columns with Fit, the widest so far
+	fitAs unit.Sp   // the size of the text then
+
 	at    int  // the row clicked last while the arrows start there, from 1; 0 for none
 	atBox bool // the click was on its box
 	going bool // the keys go to that row once it is in view
@@ -148,7 +151,7 @@ func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picke
 		bar = gtx.Dp(barLane)
 	}
 	room.Constraints.Max.X -= bar
-	cols = th.fitted(room, cols, n, cell)
+	cols = th.fitted(room, t, cols, n, cell)
 	in := t.fit(room, cols)
 	ws := t.widths(room, cols, in)
 	cols = pick(cols, in)
@@ -467,12 +470,16 @@ func (th *Theme) tableHead(gtx layout.Context, t *Table, col Column, i int) layo
 }
 
 // fitted is cols, where those with Fit have the Width of their text. It looks at
-// the same rows in every frame, so that no column moves while the rows scroll.
-func (th *Theme) fitted(gtx layout.Context, cols []Column, n int, cell func(gtx layout.Context, row, col int) layout.Dimensions) []Column {
+// the same rows in every frame, and no column gets narrower again, so that none
+// moves while the rows scroll, or while a search leaves fewer of them.
+func (th *Theme) fitted(gtx layout.Context, t *Table, cols []Column, n int, cell func(gtx layout.Context, row, col int) layout.Dimensions) []Column {
 	const rows = 100
 	defer func(was bool) { th.l.still = was }(th.l.still)
 	th.l.still = true // the controls in the cells are only looked at
-	cols, look, most := slices.Clone(cols), wideOf(gtx.Disabled()), gtx.Constraints.Max.X/2
+	if len(t.fits) != len(cols) || t.fitAs != Body {
+		t.fits, t.fitAs = make([]unit.Dp, len(cols)), Body
+	}
+	cols, look, most := slices.Clone(cols), wideOf(gtx.Disabled()), gtx.Metric.PxToDp(gtx.Constraints.Max.X/2)
 	for i, c := range cols {
 		if !c.Fit {
 			continue
@@ -484,7 +491,8 @@ func (th *Theme) fitted(gtx layout.Context, cols []Column, n int, cell func(gtx 
 		for row := range min(n, rows) {
 			wide = max(wide, widthOf(look, func(gtx layout.Context) layout.Dimensions { return cell(gtx, row, i) }))
 		}
-		cols[i].Width = gtx.Metric.PxToDp(min(wide+2*gtx.Dp(SpaceM)+1, most)) // 1: the way back to pixels rounds
+		t.fits[i] = max(t.fits[i], gtx.Metric.PxToDp(wide+2*gtx.Dp(SpaceM)+1)) // 1: the way back to pixels rounds
+		cols[i].Width = min(t.fits[i], most)
 	}
 	return cols
 }
