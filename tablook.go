@@ -13,6 +13,7 @@ import (
 // TitleBar is the header of a pane, a title or a row of tabs: the pane's
 // own color, TitleBarHeight high with a line under it, lead taking what acts leave.
 // The first one beside a SideColumn that is folded has the button that opens it.
+// It has no room of its own under the line: give what follows an Inset.
 func (th *Theme) TitleBar(gtx layout.Context, lead layout.Widget, acts ...layout.FlexChild) layout.Dimensions {
 	h, w := gtx.Dp(TitleBarHeight), gtx.Constraints.Max.X
 	paint.FillShape(gtx.Ops, th.Stroke2, clip.Rect{Min: image.Pt(0, h), Max: image.Pt(w, h+gtx.Dp(1))}.Op())

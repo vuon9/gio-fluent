@@ -5,6 +5,7 @@
 
 	<h2 id="frame">First take what happened, then draw</h2>
 	<p>A frame has two halves here. <code>update</code> takes the clicks and the keys, and changes what the app keeps. <code>layout</code> then draws all of it. This way the whole window shows the same state.</p>
+	<p>So work out what is shown before you draw any of it, as <code>shown</code> does here, and give it to both the list and its total. Do not work it out in a child of a <code>layout.Flex</code>: that lays out its <code>Rigid</code> children first and its <code>Flexed</code> ones after them, whatever their order, so a total beside the list would be that of the last frame.</p>
 	<p>Some answers come only while the window is drawn, such as that of a dialog. What is under the dialog was drawn before that, so ask for another frame with <code>gtx.Execute(op.InvalidateCmd{})</code>.</p>
 
 	<h2 id="order">What lies over what</h2>
