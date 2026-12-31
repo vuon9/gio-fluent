@@ -19,7 +19,11 @@ func TestManyItems(t *testing.T) {
 	if os.Getenv("CHECK") == "" {
 		t.Skip("check.sh runs it")
 	}
-	const n, most = 10_000, 16 * time.Millisecond
+	const n = 10_000
+	most := 16 * time.Millisecond
+	if os.Getenv("GITHUB_ACTIONS") != "" { // its Macs are a few times slower
+		most = 33 * time.Millisecond
+	}
 	items := make([]MenuItem, n)
 	all := make([]string, n)
 	tree := Tree{Open: map[string]bool{"all": true}, Items: []TreeItem{{ID: "all", Name: "All", Folder: true}}}
