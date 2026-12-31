@@ -33,6 +33,7 @@ import (
 type Code struct {
 	Colors  [][]CodeToken // the tokens of each line; set them when they are ready, the text shows plain until then
 	Numbers bool          // the number of each line, before it
+	Pane    bool          // a CodeView that fills a pane, for its focus ring to take the pane's corners; else it takes a card's
 
 	text   string
 	lines  []string
@@ -145,7 +146,14 @@ func (th *Theme) CodeView(gtx layout.Context, c *Code) layout.Dimensions {
 	size := gtx.Constraints.Max
 	th.code(gtx, c, SpaceL, SpaceL, SpaceMNudge)
 	if c.keyed(gtx) {
-		th.innerRing(gtx, size, RadiusM)
+		r := RadiusL
+		if c.Pane {
+			r = RadiusX
+			if th.square() {
+				r = 0
+			}
+		}
+		th.innerRing(gtx, size, r)
 	}
 	return layout.Dimensions{Size: size}
 }
