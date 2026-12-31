@@ -24,12 +24,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: test -z "$(gofmt -l *.go cmd site internal)"
-      - run: go vet . ./cmd/... ./site/... ./internal/...
-      - run: go test . ./cmd/... ./site/... ./internal/...
-      - run: GOOS=js GOARCH=wasm go vet ./cmd/gallery
-      - run: go test ./text ./app ./gpu/headless ./widget/material
-        working-directory: gio
+      - run: ./check.sh
       # An app takes the latest of both modules, and a new rime may not build
       # with an old gio. So rime gets its tag once Go's proxy lists the new gio.
       - name: Tag gio

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -19,13 +20,16 @@ import (
 )
 
 // TestShots draws every page in both themes to the folder SHOTS names, in the
-// size SIZE names, such as dense.
+// size SIZE names, such as dense, and in a window as wide as WIDE says.
 func TestShots(t *testing.T) {
 	dir := os.Getenv("SHOTS")
 	if dir == "" {
 		t.Skip("SHOTS names no folder")
 	}
 	size := image.Pt(2400, 1350) // as wide as a video, for the site
+	if wide, err := strconv.Atoi(os.Getenv("WIDE")); err == nil {
+		size.X = 2 * wide
+	}
 	w, err := headless.NewWindow(size.X, size.Y)
 	if err != nil {
 		t.Fatal(err)
