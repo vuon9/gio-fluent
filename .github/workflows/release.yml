@@ -1,15 +1,14 @@
 name: Release
-run-name: Release ${{ inputs.version }}
+run-name: ${{ inputs.version && format('Release {0}', inputs.version) || 'Publish the site' }}
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: The new version, such as v0.3.0
-        required: true
+        description: The new version, such as v0.3.0. Empty publishes only rimeui.dev.
 concurrency: release
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.version != ''
     runs-on: macos-latest
     timeout-minutes: 60
     permissions:
@@ -50,6 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   site:
     needs: release
+    if: github.ref == 'refs/heads/main' && !failure() && !cancelled()
     runs-on: ubuntu-latest
     permissions:
       contents: read
