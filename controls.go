@@ -463,7 +463,7 @@ func (th *Theme) tip(gtx layout.Context, c *widget.Clickable, keys bool, d layou
 	l.tipAtPtr = !keys
 	switch {
 	case keys:
-		l.tipOrg = th.where(gtx, c, *at)
+		l.tipOrg = gtx.Source.FocusBounds().Min
 	case c == nil || c.Hovered(): // and not on the title
 		l.tipOrg = l.ptr.Sub(*at)
 	}
