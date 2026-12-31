@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 PICTURES=$tmp go test -count=1 -run "TestPictures?$" ./site ./site/window
 SHOTS=$tmp go test -count=1 -run TestShots ./cmd/gallery
+LINK=$PWD/site/pictures/link.jpg go test -count=1 -run TestLinkPicture ./cmd/gallery # not every site takes a WebP
 for page in "Agent chat" Table Code Form Settings "Command palette"; do # as in examplePages, main.go
 	for theme in Dark Light; do
 		mv "$tmp/$page $theme.png" "$tmp/$(echo "page $page $theme" | tr 'A-Z ' 'a-z-').png"

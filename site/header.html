@@ -1,3 +1,22 @@
+{{define "head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Tab}}</title>
+<meta name="description" content="{{.About}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="rime">
+<meta property="og:title" content="{{.Tab}}">
+<meta property="og:description" content="{{.About}}">
+<meta property="og:url" content="{{.Address}}">
+<meta property="og:image" content="https://rimeui.dev/pictures/link.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A window made with rime, in many color schemes">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/rime.svg">
+<link rel="stylesheet" href="{{stylesheet}}">
+<script src="/analytics.js" defer></script>
+<script src="/webmcp.js" defer></script>{{end}}
+
 {{define "header"}}<header class="pane">
 	<a class="home" href="/"><img src="/rime.svg" width="22" height="22" alt="">rime</a>
 	<a class="version" title="What is new in it" href="/changelog/#{{.Version}}"{{if eq .Page "changelog"}} aria-current="page"{{end}}>{{.Version}}</a>
