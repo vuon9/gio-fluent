@@ -1,0 +1,7 @@
+Apps look finished: colored tags, columns that fit, quieter notices (#116)
+Vietnamese and emoji in code, a wheel that glides in a browser, and a focus ring that fits (#115)
+What opens beside a control stays in the window, whatever opened it (#114)
+Code colors of their own, from 20 themes of VS Code (#113)
+18 color schemes for a whole app (#112)
+Docs that a coding agent can read a page at a time (#111)
+A form in a dialog, a ring around something, and selects as wide as fields (#110)
