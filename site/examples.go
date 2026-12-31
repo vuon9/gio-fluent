@@ -40,7 +40,7 @@ var groups = []group{
 		{id: "toolbar", title: "Toolbars", names: "Toolbar Theme.Toolbar Search Theme.Search", size: image.Pt(640, 128), draw: toolbar},
 		{id: "fields", title: "Text fields", names: "Field Theme.Field", size: image.Pt(640, 382), draw: fields},
 		{id: "enter", about: "To do something on Enter in one field, make a <a href=\"#form\">Form</a> of that field. Its <code>Sent</code> is true for Enter and for a click on the button. With <code>Submit</code> the <code>Editor</code> of a field reports a <code>widget.SubmitEvent</code> too, but laying out the field takes it. So ask <code>Editor.Update</code> before that.",
-			size: image.Pt(640, 200), draw: startTask},
+			size: image.Pt(640, 200), draw: newsletter},
 		{id: "number", title: "Number fields", names: "NumberField Theme.NumberField", size: image.Pt(640, 148), draw: numbers},
 		{id: "autocomplete", title: "Autocomplete", names: "Autocomplete Theme.Autocomplete", size: image.Pt(640, 360), draw: autocomplete, hover: image.Pt(300, 84), click: true},
 		{id: "combobox", title: "Combobox", names: "Combobox Theme.Combobox", size: image.Pt(640, 360), draw: combobox, hover: image.Pt(500, 84), click: true},

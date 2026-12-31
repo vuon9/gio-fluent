@@ -1118,68 +1118,68 @@ func findText(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:enter
-var task = rime.Field{Label: "What are you working on?", Hint: "Write the report", Required: true}
-var start widget.Clickable
+var reader = rime.Field{Label: "Email", Hint: "nora@example.com", Required: true}
+var subscribe widget.Clickable
 
-func startTask(gtx layout.Context, th *rime.Theme) layout.Dimensions {
-	if sent, _ := (rime.Form{&task}).Sent(gtx, &start); sent { // Enter in the field, or a click on Start
-		// start it: task.Text() is what was typed
+func newsletter(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	if sent, _ := (rime.Form{&reader}).Sent(gtx, &subscribe); sent { // Enter in the field, or a click on Subscribe
+		// keep it: reader.Text() is what was typed
 	}
 	return column(gtx, 16,
-		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &task) },
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &reader) },
 		func(gtx layout.Context) layout.Dimensions {
-			return th.Button(gtx, &start, rime.Primary, "play", "Start")
+			return th.Button(gtx, &subscribe, rime.Primary, "add", "Subscribe")
 		})
 }
 
 //doc:end
 
 //doc:dialog-form
-var what, kind, date rime.Field
-var amount rime.NumberField
-var kindMenu = rime.Menu{Field: true, Title: "Category", Hint: "Pick a category"}
-var kinds, picked = []string{"Food", "Travel", "Home"}, ""
-var day rime.DatePicker
-var adding rime.Dialog
+var person, role, starts rime.Field
+var hours rime.NumberField
+var roleMenu = rime.Menu{Field: true, Title: "Role", Hint: "Pick a role"}
+var roles, picked = []string{"Designer", "Developer", "Writer"}, ""
+var firstDay rime.DatePicker
+var inviting rime.Dialog
 
-// openAdd opens it with nothing filled in, for example when a button is clicked.
-func openAdd() {
-	what = rime.Field{Label: "What it was for", Hint: "Weekly groceries", Required: true}
-	amount = rime.NumberField{Field: rime.Field{Label: "Amount", Before: "$", Hint: "0.00", Required: true}, Empty: true, Digits: 2}
-	kind, picked = rime.Field{Label: "Category", Required: true}, ""
-	date, day = rime.Field{Label: "Date"}, rime.DatePicker{Title: "Date", Value: time.Now()}
-	adding = rime.Dialog{Title: "Add an expense", Action: "Add", Focus: &what.Editor,
-		Form: rime.Form{&what, &amount.Field, &kind, &date}}
-	adding.Show()
+// openInvite opens it with nothing filled in, for example when a button is clicked.
+func openInvite() {
+	person = rime.Field{Label: "Name", Hint: "Nora Lind", Required: true}
+	role, picked = rime.Field{Label: "Role", Required: true}, ""
+	starts, firstDay = rime.Field{Label: "First day"}, rime.DatePicker{Title: "First day", Value: time.Now()}
+	hours = rime.NumberField{Field: rime.Field{Label: "Hours a week", Hint: "40", Required: true}, Empty: true, Min: 1, Max: 60, Digits: -1}
+	inviting = rime.Dialog{Title: "Invite to the team", Action: "Invite", Focus: &person.Editor,
+		Form: rime.Form{&person, &role, &starts, &hours.Field}}
+	inviting.Show()
 }
 
 func dialogForm(gtx layout.Context, th *rime.Theme) layout.Dimensions {
-	if th.Dialog(gtx, &adding, func(gtx layout.Context) layout.Dimensions {
+	if th.Dialog(gtx, &inviting, func(gtx layout.Context) layout.Dimensions {
 		return column(gtx, 16,
-			func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &what) },
-			func(gtx layout.Context) layout.Dimensions { d, _ := th.NumberField(gtx, &amount); return d },
+			func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &person) },
 			func(gtx layout.Context) layout.Dimensions {
 				// The second value of FieldOf is what is picked, for Required and Check.
-				return th.FieldOf(gtx, &kind, picked, func(gtx layout.Context) layout.Dimensions {
-					items := make([]rime.MenuItem, len(kinds))
-					for i, k := range kinds {
-						items[i] = rime.MenuItem{Label: k, Checked: k == picked}
+				return th.FieldOf(gtx, &role, picked, func(gtx layout.Context) layout.Dimensions {
+					items := make([]rime.MenuItem, len(roles))
+					for i, r := range roles {
+						items[i] = rime.MenuItem{Label: r, Checked: r == picked}
 					}
-					d, i := th.Menu(gtx, &kindMenu, "", picked, items, false) // it says picked, or Hint
+					d, i := th.Menu(gtx, &roleMenu, "", picked, items, false) // it says picked, or Hint
 					if i >= 0 {
-						picked = kinds[i]
+						picked = roles[i]
 					}
 					return d
 				})
 			},
 			func(gtx layout.Context) layout.Dimensions {
-				return th.FieldOf(gtx, &date, "", func(gtx layout.Context) layout.Dimensions {
-					d, _ := th.DatePicker(gtx, &day)
+				return th.FieldOf(gtx, &starts, "", func(gtx layout.Context) layout.Dimensions {
+					d, _ := th.DatePicker(gtx, &firstDay)
 					return d
 				})
-			})
+			},
+			func(gtx layout.Context) layout.Dimensions { d, _ := th.NumberField(gtx, &hours); return d })
 	}) == rime.Agreed {
-		// Nothing is wrong: keep what.Text(), amount.Value, picked and day.Value.
+		// Nothing is wrong: keep person.Text(), picked, firstDay.Value and hours.Value.
 		gtx.Execute(op.InvalidateCmd{}) // what is under the dialog was drawn before this
 	}
 	return layout.Dimensions{Size: gtx.Constraints.Max}
@@ -1188,11 +1188,11 @@ func dialogForm(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:countdown
-var ends = time.Now().Add(18 * time.Minute) // set it when the countdown starts
+var expires = time.Now().Add(4 * time.Minute) // when a sign-in code stops working
 
 func countdown(gtx layout.Context, th *rime.Theme) layout.Dimensions {
-	const whole = 25 * time.Minute
-	left := max(ends.Sub(gtx.Now), 0)
+	const whole = 5 * time.Minute
+	left := max(expires.Sub(gtx.Now), 0)
 	if left > 0 {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(left%time.Second + time.Millisecond)}) // when the next second begins
 	}
@@ -1200,7 +1200,7 @@ func countdown(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return th.RingOf(gtx, 160, 10, float32(left)/float32(whole), th.BrandFg, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(th.Strong(32, th.Fg1, fmt.Sprintf("%02d:%02d", s/60, s%60)).Layout),
-			layout.Rigid(th.Text(rime.Caption, th.Fg3, "left").Layout))
+			layout.Rigid(th.Text(rime.Caption, th.Fg3, "for this code").Layout))
 	})
 }
 

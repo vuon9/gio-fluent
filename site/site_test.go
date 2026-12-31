@@ -279,7 +279,7 @@ func TestPictures(t *testing.T) {
 	}
 	saved()
 	ask.Show()
-	openAdd()
+	openInvite()
 	find.Show()
 	sizes.Open = true
 	const scale = 2
