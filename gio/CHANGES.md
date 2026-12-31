@@ -20,6 +20,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | A window that opens while no display is on, such as with the screen locked, does not crash, and animates once there is one (macOS) | `app/os_darwin.go`, `app/os_macos.go`, `app/os_macos.m`, `app/os_ios.go` | Has a test, `TestDisplayLinkLater` |
 | Up to 120 Hz on ProMotion screens | `app/metal_darwin.go`, `app/metal_macos.go`, `app/os_macos.m` | Check a live resize, on a 60 Hz screen too |
 | Tabs in a hidden title bar drag without moving the window (`mouseDownCanMoveWindow`) | `app/os_macos.m` | Ready to split out |
+| Text typed so soon after Return, an arrow or Cmd-A that no frame came between goes to where that put the caret, not to where it was before (macOS) | `app/os_macos.go` | Has a test, `TestFastKeys`, which opens a window: `WINDOW=1 go test -run TestFastKeys ./app`. Look at the other systems too |
 | A tab character is four spaces wide | `widget/text.go` | Has a test, `widget/tab_test.go` |
 | Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
 | `List.Even`: a far scroll goes there without a layout of every child it passes | `layout/list.go`, `skip` | Has a test, `TestListEven` |
