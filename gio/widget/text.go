@@ -3,6 +3,7 @@ package widget
 import (
 	"bufio"
 	"image"
+	"image/color"
 	"io"
 	"math"
 	"slices"
@@ -39,6 +40,12 @@ type textSource interface {
 	ReplaceRunes(byteOffset int64, runeCount int64, replacement string)
 }
 
+// Span is a part of a text in a color of its own.
+type Span struct {
+	Runes int // how long it is
+	Color color.NRGBA
+}
+
 // textView provides efficient shaping and indexing of interactive text. When provided
 // with a TextSource, textView will shape and cache the runes within that source.
 // It provides methods for configuring a viewport onto the shaped text which can
@@ -71,6 +78,8 @@ type textView struct {
 	Mask rune
 	// Unshaped leaves the text without a layout. See Editor.Unshaped.
 	Unshaped bool
+	// Spans are the colors of parts of the text. See Editor.Spans.
+	Spans []Span
 
 	params     text.Parameters
 	shaper     *text.Shaper
@@ -363,10 +372,7 @@ func (e *textView) PaintText(gtx layout.Context, material op.CallOp) {
 		Min: e.scrollOff,
 		Max: e.viewSize.Add(e.scrollOff),
 	}
-	it := textIterator{
-		viewport: viewport,
-		material: material,
-	}
+	it := textIterator{viewport: viewport}
 
 	startGlyph := 0
 	for _, line := range e.index.lines {
@@ -377,7 +383,34 @@ func (e *textView) PaintText(gtx layout.Context, material op.CallOp) {
 	}
 	var glyphs [32]text.Glyph
 	line := glyphs[:0]
+	spans, at := e.Spans, 0 // at is how many runes of the first one are before the glyph
+	if len(spans) > 0 {
+		for _, g := range e.index.glyphs[:startGlyph] {
+			at += int(g.Runes)
+		}
+	}
+	// next goes to the span that the glyph is in, and returns the material for it.
+	next := func() op.CallOp {
+		for len(spans) > 0 && at >= spans[0].Runes {
+			at -= spans[0].Runes
+			spans = spans[1:]
+		}
+		if len(spans) == 0 {
+			return material
+		}
+		m := op.Record(gtx.Ops)
+		paint.ColorOp{Color: spans[0].Color}.Add(gtx.Ops)
+		return m.Stop()
+	}
+	it.material = next()
 	for _, g := range e.index.glyphs[startGlyph:] {
+		if len(spans) > 0 && at >= spans[0].Runes {
+			if len(line) > 0 {
+				line = it.paintLine(gtx, e.shaper, line)
+			}
+			it.material = next()
+		}
+		at += int(g.Runes)
 		var ok bool
 		if line, ok = it.paintGlyph(gtx, e.shaper, g, line); !ok {
 			break

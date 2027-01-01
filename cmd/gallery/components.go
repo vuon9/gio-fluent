@@ -14,6 +14,7 @@ import (
 	"gioui.org/widget"
 
 	"github.com/vuon9/rime"
+	"github.com/vuon9/rime/internal/gocode"
 )
 
 // parts is what the controls on their pages keep.
@@ -47,6 +48,7 @@ type parts struct {
 	fixedNumber                rime.NumberField
 	fixedSteps                 rime.StepSlider
 	grow, small                rime.Field
+	inline, colored            rime.Field
 	steps                      int
 	radio                      int
 	clock                      rime.TimePicker
@@ -58,7 +60,7 @@ type parts struct {
 	label                      rime.ColorPicker
 	tree                       rime.Tree
 	remembers                  rime.CheckGroup
-	surface, passage           rime.Selectable
+	surface, passage, goLine   rime.Selectable
 }
 
 // swatches are the colors to pick with a click.
@@ -95,6 +97,8 @@ func newParts() parts {
 		terms:       rime.Field{Err: "You have to agree first."},
 		secret:      rime.Field{Password: true},
 		grow:        rime.Field{Hint: "It grows as you type", Lines: 1, MaxLines: 5},
+		inline:      rime.Field{Label: "Key", Hint: "to check the signature", Inline: true, Mono: true},
+		colored:     rime.Field{Label: "Show if", Inline: true, Mono: true, Colors: gocode.Line},
 		small:       rime.Field{Hint: "Find", Icon: "search", Note: "3 of 12", Small: true},
 		clock:       rime.TimePicker{Hour: 9, Minute: 30, Title: "Alarm"},
 		days: [2]rime.DatePicker{{Title: "Due date"},
@@ -117,6 +121,7 @@ func newParts() parts {
 	p.off = rime.Field{Label: "Address", Help: "It comes from your team's settings."}
 	p.off.Editor.SetText("https://example.com")
 	p.secret.Editor.SetText("open sesame")
+	p.colored.Editor.SetText(`name != "draft"`)
 	p.fixed.Editor.SetText("nora@example.com")
 	p.mono.Editor.SetText("{\n  \"name\": \"webshop\"\n}")
 	return p
@@ -300,6 +305,8 @@ func (g *gallery) fields() []row {
 	return append([]row{
 		{name: "Field", states: []layout.Widget{wide(200, field(&p.field)), wide(200, field(&p.bad))}, line: layout.Baseline},
 		{name: "Small, for slim bars", under: true, states: []layout.Widget{field(&p.small)}},
+		{name: "With its label inside", under: true, states: []layout.Widget{field(&p.inline)}},
+		{name: "In the colors of code", under: true, states: []layout.Widget{field(&p.colored)}},
 		{name: "More lines", under: true, states: []layout.Widget{field(&p.many)}},
 		{name: "Grows as you type", under: true, states: []layout.Widget{field(&p.grow)}},
 		{name: "For code", under: true, states: []layout.Widget{field(&p.mono)}},
@@ -373,6 +380,12 @@ func (g *gallery) text() []row {
 			th.Text(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Text(rime.Title, th.Fg1, "Title").Layout,
 		}},
 		{name: "Selectable", states: []layout.Widget{wide(420, g.reads(&g.parts.passage, th.Text(rime.Body, th.Fg1, "Drag over this text to select a part of it. Two clicks select a word, and three a line. Cmd-C or Ctrl-C copies it.")))}},
+		{name: "In the colors of code", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
+			l := th.Text(rime.Body, th.Fg1, `greet("nora", 3) // says hello`)
+			l.Font = th.Mono
+			g.parts.goLine.Colors = gocode.Line(l.Text)
+			return th.Selectable(gtx, &g.parts.goLine, l)
+		}}},
 		{name: "Find", states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			if g.btn("find").Clicked(gtx) {
 				g.finder.Open = true

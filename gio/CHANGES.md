@@ -37,6 +37,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Emoji show, not empty boxes, when no font of the text has them (macOS). They load with the first one, in one of the font's nine sizes: 20 MB, not 190 | `text/emoji.go`, `text/gotext.go` | Has a test, `TestEmoji`. Look at the other systems too |
 | `paint.PushFade`: a layer that gets see-through at its ends, over any background | `op/paint/paint.go`, `internal/ops/ops.go`, `gpu/fade.go`, `gpu/gpu.go` | Has a test, `TestFade` |
 | An `Editor` with a `Mask` does not copy or cut what it hides, such as a password | `widget/editor.go`, `command` | Has a test, `TestEditorMaskCopy` |
+| `Editor.Spans` and `Selectable.Spans`: parts of a text in colors of their own, such as code | `widget/text.go`, `widget/label.go`, `widget/editor.go`, `widget/selectable.go` | Has a test, `widget/span_test.go` |
 | Enter in an `Editor` with `SingleLine` adds no space to the text | `widget/editor.go`, `command` | Has a test, `TestEditorEnter` |
 | No private AppKit cursors, which the App Store does not allow: a corner's resize cursor is the public one since macOS 15, and `CursorWait` and `CursorProgress` are the arrow | `app/os_macos.m`, `cornerCursor` | Say that it needs the macOS 15 SDK to build |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |

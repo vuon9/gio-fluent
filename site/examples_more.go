@@ -37,8 +37,38 @@ func rigid(ws []layout.Widget) []layout.FlexChild {
 
 //doc:end
 
+//doc:inline
+var signed = rime.Field{Label: "Key", Hint: "to check the signature", Inline: true, Mono: true}
+var query = rime.Field{Label: "Filter", Inline: true, Mono: true, Colors: queryColors}
+
+func init() { query.Editor.SetText("status = open and owner = nora") }
+
+// queryColors is your highlighter: the length and kind of each token.
+func queryColors(text string) []rime.CodeToken {
+	var all []rime.CodeToken
+	for _, word := range strings.SplitAfter(text, " ") {
+		kind := rime.CodeString
+		switch strings.TrimSpace(word) {
+		case "and", "or", "not":
+			kind = rime.CodeKeyword
+		case "=", "<", ">":
+			kind = rime.CodePlain
+		}
+		all = append(all, rime.CodeToken{Len: len(word), Kind: kind})
+	}
+	return all
+}
+
+func inline(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	return column(gtx, 12,
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &signed) },
+		func(gtx layout.Context) layout.Dimensions { return th.Field(gtx, &query) })
+}
+
+//doc:end
+
 //doc:text
-var passage rime.Selectable // what is selected in a text, which Cmd-C or Ctrl-C copies
+var passage rime.Selectable // what is selected in a text, which Cmd-C or Ctrl-C copies. For code, set its Colors
 
 func texts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return column(gtx, 8,

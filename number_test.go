@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"fmt"
 	"image"
 	"math"
 	"testing"
@@ -225,8 +226,17 @@ func TestNumberArrows(t *testing.T) {
 
 // A drag of the label steps it, and the app can set it at any time.
 func TestNumberDrag(t *testing.T) {
-	nt := newNumberTest(NumberField{Value: 5, Max: 100})
+	for _, inline := range []bool{false, true} {
+		t.Run(fmt.Sprint("inline ", inline), func(t *testing.T) { numberDrag(t, inline) })
+	}
+}
+
+func numberDrag(t *testing.T, inline bool) {
+	nt := newNumberTest(NumberField{Field: Field{Inline: inline}, Value: 5, Max: 100})
 	at := nt.on(t, "Price")
+	if inline {
+		at = f32.Pt(float32(SpaceL)+5, float32(ControlHeight)/2)
+	}
 	right := func(x float32) f32.Point { return at.Add(f32.Pt(x, 0)) }
 	nt.send(mouse(pointer.Press, at, 0), mouse(pointer.Move, right(21), 0))
 	if nt.n.Value != 15 {

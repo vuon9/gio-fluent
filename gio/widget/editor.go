@@ -70,6 +70,10 @@ type Editor struct {
 	// PaintSelectionWhenUnfocused controls whether the selection is highlighted
 	// even when the editor does not have focus.
 	PaintSelectionWhenUnfocused bool
+	// Spans are the colors of parts of the text, one after the other from its
+	// start. What is after the last one is in the color of the text, as the
+	// caret is.
+	Spans []Span
 	// Unshaped is for a widget that draws the text itself. Nothing is laid
 	// out, so a key costs the same in a text of any length. Up, down and
 	// the page keys do not move the caret, and coordinates are zero.
@@ -648,6 +652,7 @@ func (e *Editor) initBuffer() {
 	e.text.WrapPolicy = e.WrapPolicy
 	e.text.DisableSpaceTrim = true
 	e.text.Unshaped = e.Unshaped
+	e.text.Spans = e.Spans
 }
 
 // Update the state of the editor in response to input events. Update consumes editor
