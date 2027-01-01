@@ -3,6 +3,7 @@ package rime
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,8 +43,9 @@ func newTableBench(n int) *tableBench {
 func (b *tableBench) frame() {
 	b.now = b.now.Add(20 * time.Millisecond)
 	ops := new(op.Ops)
-	gtx := layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, tableTop()+10*int(rowHeight)))}
+	gtx := layout.Context{Ops: ops, Now: b.now, Source: b.r.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(400, b.top()+10*b.row()))}
 	picked := func(row int) bool { return b.on[row] }
+	b.t.Sorted(gtx, b.cols)
 	if i := b.t.Clicked(gtx, b.n); i >= 0 {
 		b.clicked = append(b.clicked, i)
 	}
@@ -61,8 +63,24 @@ func (b *tableBench) frame() {
 	b.r.Frame(ops)
 }
 
-// tableTop is where the rows start.
-func tableTop() int { return int(headHeight) + 1 }
+// row is how high a row is.
+func (b *tableBench) row() int { h, _ := b.t.heights(); return int(h) }
+
+// top is where the rows start.
+func (b *tableBench) top() int { _, h := b.t.heights(); return int(h) + 1 }
+
+// title is where the title of a column takes a click.
+func (b *tableBench) title(t *testing.T, name string) image.Rectangle {
+	t.Helper()
+	nodes := b.r.AppendSemantics(nil)
+	for _, n := range nodes {
+		if n.Desc.Label == name {
+			return nodes[slices.IndexFunc(nodes, func(o input.SemanticNode) bool { return o.ID == n.ParentID })].Desc.Bounds
+		}
+	}
+	t.Fatal("no title", name)
+	return image.Rectangle{}
+}
 
 // settle waits until nothing glides.
 func (b *tableBench) settle() {
@@ -85,7 +103,7 @@ func (b *tableBench) send(k pointer.Kind, x, y float32, mods key.Modifiers) {
 func (b *tableBench) box(place int, mods key.Modifiers) { b.click(20, place, mods) }
 
 func (b *tableBench) click(x float32, place int, mods key.Modifiers) {
-	y := float32(tableTop()) + float32(rowHeight)*(float32(place)+.5)
+	y := float32(b.top()) + float32(b.row())*(float32(place)+.5)
 	if place < 0 {
 		y = 17
 	}
@@ -136,12 +154,79 @@ func TestTablePicks(t *testing.T) {
 	}
 }
 
+// A table has the heights of the app's size, or those of its own.
+func TestTableSize(t *testing.T) {
+	defer SetSize(picked.size)
+	for _, tc := range []struct {
+		app, own  Size
+		head, row int
+	}{
+		{"", "", 34, 42},
+		{"", "compact", 28, 30},
+		{"", "dense", 26, 26},
+		{"compact", "", 28, 30},
+		{"compact", "dense", 26, 26},
+		{"dense", "", 26, 26},
+		{"dense", "roomy", 34, 42},
+	} {
+		t.Run(fmt.Sprintf("%q in %q", tc.own, tc.app), func(t *testing.T) {
+			SetSize(tc.app)
+			b := newTableBench(50)
+			b.t.Size = tc.own
+			b.frame()
+			for _, at := range []struct{ y, row int }{
+				{tc.head - 1, -1}, {tc.head + 2, 0}, {tc.head + tc.row, 0}, {tc.head + tc.row + 2, 1}, {tc.head + 9*tc.row, 8}, {tc.head + 9*tc.row + 2, 9},
+			} {
+				b.clicked = []int{}
+				b.send(pointer.Press, 200, float32(at.y), 0)
+				b.send(pointer.Release, 200, float32(at.y), 0)
+				if want := []int{at.row}[max(-at.row, 0):]; !slices.Equal(b.clicked, want) {
+					t.Errorf("a click %d from the top was on %v, want %v", at.y, b.clicked, want)
+				}
+			}
+		})
+	}
+}
+
+// With Unsorted no title has an arrow, and the first click on any column sorts
+// it upward.
+func TestTableUnsorted(t *testing.T) {
+	b := newTableBench(5)
+	b.cols = []Column{{Title: "Name", Sort: true}, {Title: "Size", Sort: true}}
+	b.frame()
+	arrow := b.title(t, "Name").Dx()
+	b.t.SortBy = Unsorted
+	b.frame()
+	plain := map[string]int{"Name": b.title(t, "Name").Dx(), "Size": b.title(t, "Size").Dx()}
+	if plain["Name"] >= arrow {
+		t.Error("a title has an arrow before a click")
+	}
+	for _, tc := range []struct {
+		click string
+		by    int
+		desc  bool
+	}{{"Name", 0, false}, {"Name", 0, true}, {"Size", 1, false}} {
+		at := b.title(t, tc.click).Min.Add(image.Pt(5, 5))
+		b.send(pointer.Press, float32(at.X), float32(at.Y), 0)
+		b.send(pointer.Release, float32(at.X), float32(at.Y), 0)
+		b.frame()
+		if b.t.SortBy != tc.by || b.t.Desc != tc.desc {
+			t.Errorf("a click on %s sorts by column %d, down %v, want %d, %v", tc.click, b.t.SortBy, b.t.Desc, tc.by, tc.desc)
+		}
+		for i, c := range b.cols {
+			if has := b.title(t, c.Title).Dx() > plain[c.Title]; has != (i == tc.by) {
+				t.Errorf("after a click on %s, the title %s has an arrow: %v", tc.click, c.Title, has)
+			}
+		}
+	}
+}
+
 // The bar brings any of many rows into view, and only those are kept.
 func TestTableBar(t *testing.T) {
 	const x = 394
-	top := float32(tableTop() + 1)
-	bottom := top + 10*float32(rowHeight) - 2
 	b := newTableBench(50_000)
+	top := float32(b.top() + 1)
+	bottom := top + 10*float32(b.row()) - 2
 	at := func(what string, from, to int) {
 		t.Helper()
 		if f := b.t.list.Position.First; f < from || f > to {
@@ -164,7 +249,7 @@ func TestTableBar(t *testing.T) {
 	b.send(pointer.Release, x, top+(bottom-top)/4, 0)
 	at("a press beside the thumb", 10_000, 13_000)
 	first := b.t.list.Position.First
-	b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(x, 200), Scroll: f32.Pt(0, 10*float32(rowHeight))})
+	b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(x, 200), Scroll: f32.Pt(0, 10*float32(b.row()))})
 	b.frame()
 	b.frame()
 	at("the wheel over the bar", first+10, first+10)
@@ -181,7 +266,7 @@ func TestTableFling(t *testing.T) {
 		first int     // the row at the top after it
 	}{{10, 10}, {1000, 1010}, {10_000, 11_010}, {-1000, 10_010}, {-.5, 10_009}, {23_810, 33_819}, {23_810, 49_990}, {-10, 49_980}, {-23_810, 26_170}, {-23_810, 2_360}, {-23_810, 0}} {
 		b.asked = 0
-		b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(200, 200), Scroll: f32.Pt(0, tc.by*float32(rowHeight))})
+		b.r.Queue(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: f32.Pt(200, 200), Scroll: f32.Pt(0, tc.by*float32(b.row()))})
 		b.frame()
 		if got := b.t.list.Position.First; got != tc.first || b.asked > 40 {
 			t.Errorf("scrolled by %v rows: row %d is at the top, not %d, and %d cells were asked for", tc.by, got, tc.first, b.asked)
