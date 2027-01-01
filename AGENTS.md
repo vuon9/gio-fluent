@@ -120,7 +120,7 @@ Before each version, test all of it, and fix what turns up first:
 - **Look at the pictures**, in all sizes and in the narrow window, for text that is cut off, parts that cover each other, and what is hard to read.
 - **Compare the times it prints with those of the last version**, in a `git worktree` of its tag. It fails only when a frame takes longer than 16 ms, or 33 ms on GitHub, which has slower Macs.
 - **Compare every part with the last version too**: `./bench.sh v0.5.1`. It measures a frame of each example of the docs on both, in turns, and lists only what differs. Without a version it lists all of them as they are now. It takes a few minutes, and is the CPU's part only: `go run ./cmd/gallery -speed` has the frames a second of a window.
-- **Put the new times in the README**: `./bench.sh readme` fills its table. Say under it which computer that was.
+- **Put the times of the version in the README**: `./bench.sh readme v0.3.0` fills its table, and says under it which version and computer that was. Merge that before the release: the workflow stops when the README has no times for its version. Measure on the same Mac as the last time, with little else open. GitHub's Macs are too slow to compare with.
 - **A new part that can hold a lot** gets a row in `TestManyItems`.
 
 Each version has its own notes, which are its part of https://rimeui.dev/changelog/ and of the release on GitHub. The workflow stops without them, so write and merge them first:

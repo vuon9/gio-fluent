@@ -106,7 +106,7 @@ A screen of 60 frames a second leaves 16 ms for a frame, and one of 200 leaves 5
 | Code with 20,000 lines <!-- CodeView --> | 0.01 ms | |
 | Fuzzy search in 5,000 items, for each letter typed <!-- Fuzzy --> | 1.1 ms | |
 
-Measured on a Mac with an M4. `./bench.sh` measures all 61 examples on yours.
+Measured for v0.5.1 and the changes after it on Apple M4. `./bench.sh` measures all 61 examples on yours.
 
 ## What to know before you use it
 
