@@ -114,7 +114,7 @@ func NewShaper() *text.Shaper { return text.NewShaper(text.WithCollection(gofont
 // apps use; Segoe UI and Inter where it is not there.
 const (
 	SystemFace = "SF Pro Text, .AppleSystemUIFont, System Font, Segoe UI, Inter, Helvetica Neue, sans-serif"
-	SystemMono = "SF Mono, .SF NS Mono, Menlo, Cascadia Mono, DejaVu Sans Mono, monospace, Go Mono"
+	SystemMono = "SF Mono, .SF NS Mono, Menlo, Cascadia Mono, DejaVu Sans Mono, monospace, JetBrains Mono, Go Mono"
 )
 
 // SetFonts sets the typeface lists of text and of code.
