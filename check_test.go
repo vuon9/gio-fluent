@@ -57,7 +57,8 @@ func TestManyItems(t *testing.T) {
 		line          = Chart{Series: []Series{{Name: "a", Values: make([]float64, n)}}, Height: 300}
 	)
 	palette.Show()
-	code.SetText(strings.Repeat("x := 1\n", n))
+	code.Fold = true
+	code.SetText(strings.Repeat("if x {\n\ty()\n", n/2))
 	for _, tt := range []struct {
 		name string
 		w    func(gtx layout.Context, th *Theme)

@@ -117,6 +117,7 @@ var finds = []struct{ Name, Part, ID string }{
 	{"Accordion, collapsible", "Item in a Group, Section", "settings"},
 	{"Alert dialog", "Dialog with Danger", "dialog"},
 	{"Checkbox group", "CheckAll", "choices"},
+	{"Code folding", "Code with Fold", "code"},
 	{"Context menu, right-click", "ContextMenu", "menu"},
 	{"Data grid", "Table", "table"},
 	{"Disabled", "gtx.Disabled", "disabled"},

@@ -34,6 +34,7 @@ import (
 type Code struct {
 	Colors  [][]CodeToken // the tokens of each line; set them when they are ready, the text shows plain until then
 	Numbers bool          // the number of each line, before it
+	Fold    bool          // a block can be closed to its first line, by the arrow before it, or by Left and Right. A block is a line and those after it that are further in, in any language
 	Pane    bool          // a CodeView that fills a pane, for its focus ring to take the pane's corners; else it takes a card's
 
 	text   string
@@ -54,6 +55,7 @@ type Code struct {
 	look codeLook
 	laid map[int][]codeRow
 	hunt hunt
+	folding
 }
 
 // CodeToken is a part of a line, or of the text of a Field or a Selectable, Len
@@ -104,6 +106,8 @@ func (c *Code) SetText(s string) {
 	}
 	c.lo, c.hi, c.anchor, c.clicks, c.drag, c.laid = 0, 0, [2]int{}, 0, false, nil
 	c.list.Position = layout.Position{}
+	c.folding = folding{last: blocks(c.lines), lit: -1}
+	c.fold()
 }
 
 // Text is all of the text.
@@ -177,7 +181,9 @@ type codeLook struct {
 	shaper *text.Shaper
 	font   font.Font
 	px     int
-	left   int // where the text starts
+	number int // where the numbers end
+	arrow  int // where the arrows of the blocks start
+	left   int // and the text
 	wide   int // the room for it
 	height int // of a row
 	end    int // the room over the first line and under the last
@@ -198,7 +204,18 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	}
 	look := codeLook{shaper: th.Shaper, font: th.Mono, px: gtx.Sp(List), left: gtx.Dp(left), height: gtx.Sp(codeHeight), end: gtx.Dp(end)}
 	if c.Numbers {
-		look.left += look.width(strings.Repeat("0", len(strconv.Itoa(len(c.lines))))) + gtx.Dp(SpaceL)
+		look.number = look.left + look.width(strings.Repeat("0", len(strconv.Itoa(len(c.lines)))))
+		look.left = look.number + gtx.Dp(SpaceL)
+	}
+	if c.Fold {
+		if c.Numbers {
+			look.left = look.number + gtx.Dp(SpaceS)
+		}
+		look.arrow = look.left
+		look.left += gtx.Dp(icon16 + SpaceS)
+	}
+	if c.on != c.Fold {
+		c.fold()
 	}
 	look.wide = max(gtx.Constraints.Max.X-look.left-gtx.Dp(right), look.px)
 	if look != c.look || len(c.laid) > 2000 {
@@ -208,17 +225,18 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	if th.l.find != nil {
 		th.lays(c)
 	}
-	c.bar.update(gtx, &c.list, len(c.lines))
+	c.bar.update(gtx, &c.list, len(c.shown))
 
 	m := op.Record(gtx.Ops)
 	c.list.Axis, c.list.Even = layout.Vertical, true
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
-	d := c.list.Layout(gtx, len(c.lines), func(gtx layout.Context, i int) layout.Dimensions {
-		return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, c.tall(i))}
+	d := c.list.Layout(gtx, len(c.shown), func(gtx layout.Context, row int) layout.Dimensions {
+		return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, c.tall(c.shown[row]))}
 	})
 	// The lines are drawn once it is known where they are: of a long one, only the rows in view.
 	y := -c.list.Position.Offset
-	for i := c.list.Position.First; i < len(c.lines) && y < d.Size.Y; i++ {
+	for row := c.list.Position.First; row < len(c.shown) && y < d.Size.Y; row++ {
+		i := c.shown[row]
 		th.codeLine(gtx, c, i, y, d.Size.Y)
 		y += c.tall(i)
 	}
@@ -231,7 +249,7 @@ func (th *Theme) code(gtx layout.Context, c *Code, left, right, end unit.Dp) lay
 	text.Pop()
 	call.Add(gtx.Ops)
 	area.Pop()
-	c.bar.layout(gtx, th, &c.list, len(c.lines), d.Size)
+	c.bar.layout(gtx, th, &c.list, len(c.shown), d.Size)
 	return d
 }
 
@@ -241,7 +259,7 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i, y, high int) {
 	top := y + c.over(i)
 	if c.Numbers {
 		n := look.rows(strconv.Itoa(i+1), 1<<20)[0]
-		look.ink(gtx, n, image.Pt(look.left-gtx.Dp(SpaceL)-n.x(n.to).Ceil(), top), func(int) color.NRGBA { return th.Fg3 })
+		look.ink(gtx, n, image.Pt(look.number-n.x(n.to).Ceil(), top), func(int) color.NRGBA { return th.Fg3 })
 	}
 	marked := th.Picked
 	if gtx.Focused(c) {
@@ -270,6 +288,9 @@ func (th *Theme) codeLine(gtx layout.Context, c *Code, i, y, high int) {
 			paint.FillShape(gtx.Ops, marked, clip.Rect{Min: at.Add(image.Pt(x0, 0)), Max: at.Add(image.Pt(x1, look.height))}.Op())
 		}
 		look.ink(gtx, r, at, inkAt)
+	}
+	if c.folds(i) {
+		th.foldMarks(gtx, c, i, y)
 	}
 	if s := c.lines[i]; s != "" {
 		area := clip.Rect{Min: image.Pt(look.left, top), Max: image.Pt(gtx.Constraints.Max.X, top+len(rows)*look.height)}.Push(gtx.Ops)
@@ -417,7 +438,7 @@ func (c *Code) over(i int) int {
 
 func (c *Code) tall(i int) int {
 	h := c.over(i) + len(c.rows(i))*c.look.height
-	if i == len(c.lines)-1 {
+	if i == c.shown[len(c.shown)-1] {
 		h += c.look.end
 	}
 	return h
@@ -426,11 +447,12 @@ func (c *Code) tall(i int) int {
 // at is the place in the text nearest to a point in the view or, after more
 // than one click, of the character it is on.
 func (c *Code) at(p f32.Point) int {
-	i, y := min(c.list.Position.First, len(c.lines)-1), int(p.Y)+c.list.Position.Offset
-	for i < len(c.lines)-1 && y >= c.tall(i) {
-		y -= c.tall(i)
-		i++
+	row, y := min(c.list.Position.First, len(c.shown)-1), int(p.Y)+c.list.Position.Offset
+	for row < len(c.shown)-1 && y >= c.tall(c.shown[row]) {
+		y -= c.tall(c.shown[row])
+		row++
 	}
+	i := c.shown[row]
 	rows := c.rows(i)
 	r := rows[min(max((y-c.over(i))/c.look.height, 0), len(rows)-1)]
 	return c.starts[i] + r.near(p.X-float32(c.look.left), c.clicks > 1)
@@ -439,7 +461,7 @@ func (c *Code) at(p f32.Point) int {
 // scrolls says the text is higher than its room.
 func (c *Code) scrolls() bool {
 	p := c.list.Position
-	return p.First > 0 || p.Offset > 0 || p.Count < len(c.lines) || p.OffsetLast < 0
+	return p.First > 0 || p.Offset > 0 || p.Count < len(c.shown) || p.OffsetLast < 0
 }
 
 func (c *Code) update(gtx layout.Context) {
@@ -453,6 +475,10 @@ func (c *Code) update(gtx layout.Context) {
 		for _, n := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NamePageUp, key.NamePageDown, key.NameHome, key.NameEnd} {
 			filters = append(filters, key.Filter{Focus: c, Name: n})
 		}
+	}
+	if c.Fold {
+		filters = append(filters, key.Filter{Focus: c, Name: key.NameLeftArrow}, key.Filter{Focus: c, Name: key.NameRightArrow},
+			pointer.Filter{Target: c, Kinds: pointer.Move | pointer.Leave})
 	}
 	for {
 		ev, ok := gtx.Event(filters...)
@@ -482,6 +508,8 @@ func (c *Code) key(gtx layout.Context, name key.Name) {
 		}
 	case "A":
 		c.lo, c.hi = 0, len(c.text)
+	case key.NameLeftArrow, key.NameRightArrow:
+		c.turnNear(name == key.NameLeftArrow)
 	case key.NameUpArrow:
 		c.list.Position.Offset -= row
 	case key.NameDownArrow:
@@ -491,9 +519,9 @@ func (c *Code) key(gtx layout.Context, name key.Name) {
 	case key.NamePageDown:
 		c.list.Glide(gtx.Now, page)
 	case key.NameHome:
-		glideToEnd(gtx, &c.list, len(c.lines), row, page+row, false)
+		glideToEnd(gtx, &c.list, len(c.shown), row, page+row, false)
 	case key.NameEnd:
-		glideToEnd(gtx, &c.list, len(c.lines), row, page+row, true)
+		glideToEnd(gtx, &c.list, len(c.shown), row, page+row, true)
 	}
 }
 
@@ -503,12 +531,18 @@ func (c *Code) point(gtx layout.Context, e pointer.Event) {
 		if e.Source != pointer.Mouse || e.Buttons != pointer.ButtonPrimary {
 			return
 		}
+		if i := c.foldAt(gtx, e.Position); i >= 0 {
+			c.turn(i)
+			c.pressed = true
+			gtx.Execute(key.FocusCmd{Tag: c})
+			return
+		}
 		moved := e.Position.Sub(c.pointer)
 		if e.Time-c.pressAt > 300*time.Millisecond || max(moved.X, -moved.X, moved.Y, -moved.Y) > float32(gtx.Dp(pressSlop)) {
 			c.clicks = 0
 		}
 		c.clicks, c.pressAt, c.pointer = c.clicks%3+1, e.Time, e.Position
-		if c.Numbers && e.Position.X < float32(c.look.left-gtx.Dp(SpaceL)/2) {
+		if c.Numbers && e.Position.X < float32(c.look.number+gtx.Dp(SpaceL)/2) {
 			c.clicks = 3
 		}
 		c.drag, c.pressed = true, true
@@ -518,6 +552,10 @@ func (c *Code) point(gtx layout.Context, e pointer.Event) {
 		gtx.Execute(key.FocusCmd{Tag: c})
 	case pointer.Drag:
 		c.pointer = e.Position
+	case pointer.Move:
+		c.lit = c.foldAt(gtx, e.Position)
+	case pointer.Leave:
+		c.lit = -1
 	default:
 		c.drag = false
 	}
@@ -560,10 +598,14 @@ func (c *Code) around(at int) (int, int) {
 		i++
 	}
 	if c.clicks == 3 {
-		if i == len(c.lines)-1 {
+		last := i
+		if c.Fold && c.shut[i] {
+			last = c.last[i]
+		}
+		if last == len(c.lines)-1 {
 			return c.starts[i], len(c.text)
 		}
-		return c.starts[i], c.starts[i+1]
+		return c.starts[i], c.starts[last+1]
 	}
 	s, col := c.lines[i], at-c.starts[i]
 	other := func(r rune) bool { return r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) }
@@ -632,11 +674,12 @@ func (c *Code) line(at int) int {
 
 func (c *Code) box(gtx layout.Context, from, to int) (image.Rectangle, bool) {
 	area, p, i := gtx.Source.Bounds(c), c.list.Position, c.line(from)
-	if area.Empty() || i < p.First || i >= p.First+p.Count {
+	row := c.row(i)
+	if area.Empty() || row < p.First || row >= p.First+p.Count || c.shown[row] != i {
 		return image.Rectangle{}, false
 	}
 	y := c.over(i) - p.Offset
-	for j := p.First; j < i; j++ {
+	for _, j := range c.shown[p.First:row] {
 		y += c.tall(j)
 	}
 	for j, r := range c.rows(i) {
@@ -654,9 +697,10 @@ func (c *Code) pick(gtx layout.Context, _ *Theme, from, to int) {
 
 // toRow is for a place in the text, whose line is the row.
 func (c *Code) toRow(at int) {
-	if i, p := c.line(at), c.list.Position; c.scrolls() && (i < p.First || i >= p.First+p.Count) {
+	c.reveal(c.line(at))
+	if row, p := c.row(c.line(at)), c.list.Position; c.scrolls() && (row < p.First || row >= p.First+p.Count) {
 		c.list.Stop()
-		c.list.ScrollTo(i)
+		c.list.ScrollTo(row)
 	}
 }
 
