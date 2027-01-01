@@ -24,6 +24,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
+	"gioui.org/widget"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -55,7 +56,8 @@ type Code struct {
 	hunt hunt
 }
 
-// CodeToken is a part of a line, Len bytes long.
+// CodeToken is a part of a line, or of the text of a Field or a Selectable, Len
+// bytes long.
 type CodeToken struct {
 	Len  int
 	Kind CodeKind
@@ -292,6 +294,21 @@ func (th *Theme) codeInk(tokens []CodeToken) func(from int) color.NRGBA {
 		}
 		return col
 	}
+}
+
+// spans are the colors of s for a text of Gio, which counts in runes.
+func (th *Theme) spans(s string, tokens []CodeToken) (all []widget.Span) {
+	if len(tokens) == 0 {
+		return nil
+	}
+	inkAt := th.codeInk(tokens)
+	for i := range s {
+		if c := inkAt(i); len(all) == 0 || c != all[len(all)-1].Color {
+			all = append(all, widget.Span{Color: c})
+		}
+		all[len(all)-1].Runes++
+	}
+	return all
 }
 
 // ink draws a row at a place.

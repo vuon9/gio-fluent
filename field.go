@@ -1,6 +1,7 @@
 package rime
 
 import (
+	"cmp"
 	"image"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 )
 
 // Field is a text field with its label over it and a line of help under it,
@@ -30,9 +32,16 @@ type Field struct {
 	MaxLines         int    // it grows with the text from Lines to this
 	Small            bool   // SmallHeight high, for slim bars and rows; only without Lines
 	Mono             bool   // what is typed is in the theme's font for code: JSON, a key, a path
+	Inline           bool   // the Label is in the box, before the text, with a thin line after it: for a slim bar of options. The Hint is in its font, also with Mono
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
 	Password         bool   // dots in place of the text, which can not be copied, and an eye button to show it
 	Shown            bool   // the text of a Password is shown. A Form that is sent hides it again
+
+	// Colors gives the text the colors of code, such as a pattern or a query: it
+	// returns the tokens of all of it, line breaks too. What is after the last one
+	// is plain. It is asked in every frame, so keep what takes long to find. A
+	// Password has none.
+	Colors func(text string) []CodeToken
 
 	Check   func(text string) string // what is wrong with the text, or "". It is for Err, at CheckAt
 	CheckAt CheckTime                // CheckOnSend, by the Form it is in, unless set
@@ -55,6 +64,9 @@ type Field struct {
 	other                              bool                                                 // it is around another control
 	due                                time.Time                                            // when it checks, after a Wait
 }
+
+// inline says that the label is in the box. Around another control it stays over it.
+func (f *Field) inline() bool { return f.Inline && f.Label != "" && f.face == nil }
 
 // Text is what is typed in it.
 func (f *Field) Text() string { return f.Editor.Text() }
@@ -92,14 +104,16 @@ func (th *Theme) Field(gtx layout.Context, f *Field) layout.Dimensions {
 	gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)
 	var kids []layout.FlexChild
 	var over, box layout.Dimensions
-	if f.Label != "" {
+	if f.Label != "" && !f.inline() {
 		kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			over = layout.Inset{Left: SpaceXS, Bottom: SpaceSNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				need := ""
 				if f.Required && !th.l.fixed {
 					need = "Required"
 				}
-				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.fieldLabel(gtx, f) }),
+				return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return th.fieldLabel(gtx, f, th.Label(Body, th.Fg1, f.Label))
+				}),
 					layout.Rigid(th.Line(Caption, th.Fg3, need).Layout), layout.Rigid(layout.Spacer{Width: SpaceXS}.Layout))
 			})
 			return over
@@ -150,10 +164,10 @@ func (th *Theme) FieldOf(gtx layout.Context, f *Field, value string, control lay
 	return th.Field(gtx, f)
 }
 
-func (th *Theme) fieldLabel(gtx layout.Context, f *Field) layout.Dimensions {
+func (th *Theme) fieldLabel(gtx layout.Context, f *Field, l material.LabelStyle) layout.Dimensions {
 	size := gtx.Constraints.Min
 	gtx.Constraints.Min = image.Point{}
-	d := th.Label(Body, th.Fg1, f.Label).Layout(gtx)
+	d := l.Layout(gtx)
 	if f.drag != nil {
 		in := clip.Rect{Max: d.Size}.Push(gtx.Ops)
 		pointer.CursorColResize.Add(gtx.Ops)
@@ -207,10 +221,14 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 	if f.lead > 0 {
 		in.Left = f.lead
 	}
+	inline, note := f.inline(), f.Note
+	if inline && f.Required && !th.l.fixed {
+		note = cmp.Or(note, "Required")
+	}
 	if f.tags != nil {
 		r = min(r, ControlHeight/2) // as with one row
 		in.Top, in.Bottom, in.Left = SpaceXS, SpaceXS, SpaceXS
-		if f.Icon != "" || f.Before != "" {
+		if f.Icon != "" || f.Before != "" || inline {
 			in.Left = SpaceL
 		}
 	}
@@ -244,6 +262,24 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					return d
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if !inline {
+						return layout.Dimensions{}
+					}
+					d := layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.fieldLabel(gtx, f, th.Line(Body, th.Fg2, f.Label))
+						}),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Left: SpaceMNudge, Right: SpaceMNudge}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								size := image.Pt(gtx.Dp(1), gtx.Dp(least/2))
+								paint.FillShape(gtx.Ops, th.Stroke1, clip.Rect{Max: size}.Op())
+								return layout.Dimensions{Size: size}
+							})
+						}))
+					lead += d.Size.X
+					return d
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if f.Before == "" {
 						return layout.Dimensions{}
 					}
@@ -257,8 +293,12 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 						gtx.Constraints.Min.Y, gtx.Constraints.Max.Y = line*f.Lines, line*max(f.Lines, f.MaxLines)
 					}
 					e := th.Editor(&f.Editor, f.Hint)
-					if f.Mono {
+					if f.Mono && (!inline || f.Editor.Len() > 0) { // the hint goes with the name beside it
 						e.Font = th.Mono
+					}
+					f.Editor.Spans = nil
+					if f.Colors != nil && f.Editor.Mask == 0 {
+						f.Editor.Spans = th.spans(f.Text(), f.Colors(f.Text()))
 					}
 					if f.tags != nil {
 						e.Hint = ""
@@ -270,10 +310,10 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 					return e.Layout(gtx)
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					if f.Note == "" {
+					if note == "" {
 						return layout.Dimensions{}
 					}
-					return layout.Inset{Left: SpaceS}.Layout(gtx, th.Line(Caption, th.Fg3, f.Note).Layout)
+					return layout.Inset{Left: SpaceS}.Layout(gtx, th.Line(Caption, th.Fg3, note).Layout)
 				}))
 		}))
 		paint.FillShape(gtx.Ops, edge, ring(gtx, d.Size, r, w))

@@ -23,7 +23,8 @@ import (
 // text.
 type Selectable struct {
 	widget.Selectable
-	in struct{ _ byte } // the tag of a press on it
+	Colors []CodeToken      // the colors of code for its text, such as some JSON, line breaks too; what is after the last one is plain
+	in     struct{ _ byte } // the tag of a press on it
 
 	hunt
 	text  string
@@ -71,7 +72,7 @@ func (th *Theme) Selectable(gtx layout.Context, s *Selectable, l material.LabelS
 	if th.l.press && !in {
 		s.ClearSelection()
 	}
-	s.SkipTab, l.State = true, &s.Selectable
+	s.SkipTab, s.Spans, l.State = true, th.spans(l.Text, s.Colors), &s.Selectable
 	if s.take == th.l.frame && s.take > 0 {
 		gtx.Execute(key.FocusCmd{Tag: &s.Selectable})
 	}

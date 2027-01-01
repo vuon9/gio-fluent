@@ -23,6 +23,9 @@ func Of(src string) *rime.Code {
 	return c
 }
 
+// Line is the colors of one line of Go, for a Field or a Selectable.
+func Line(src string) []rime.CodeToken { return colors(src)[0] }
+
 func colors(src string) [][]rime.CodeToken {
 	lines, at := [][]rime.CodeToken{nil}, 0
 	add := func(text string, kind rime.CodeKind) {
