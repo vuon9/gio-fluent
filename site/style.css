@@ -50,7 +50,8 @@ footer button { margin-left: 14px; padding: 0; border: 0; background: none; colo
 .when a { display: inline-block; margin-right: 8px; padding: 3px 12px; border-radius: 99px; background: light-dark(#0000000f, #ffffff20); color: var(--fg); font-weight: 600; text-decoration: none; }
 .changelog h1 ~ section:first-of-type .when a { background: var(--brand); color: #fff; }
 .lead { max-width: 38em; font-size: 18px; }
-.changelog :is(picture img, video) { display: block; width: 100%; border-radius: 18px; box-shadow: 0 8px 28px light-dark(#1c203026, #0006); }
+.changelog :is(picture img, .video) { display: block; width: 100%; border-radius: 18px; box-shadow: 0 8px 28px light-dark(#1c203026, #0006); }
+.changelog .video { margin-top: 52px; }
 .changelog figure { margin: 0; }
 .views { margin-top: 28px; }
 .changelog .views img { border-radius: 0; } /* a whole window, up to its corners */

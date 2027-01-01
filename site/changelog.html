@@ -20,6 +20,7 @@
 </div>
 {{template "foot"}}
 {{template "header-script"}}
+{{template "video-script"}}
 <script>
 	// The parts of .views show one at a time, with a button for each.
 	for (const views of document.querySelectorAll(".views")) {
@@ -29,11 +30,6 @@
 		views.append(bar);
 		show(0);
 	}
-	const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-	const seen = new IntersectionObserver((entries) => {
-		for (const { target, isIntersecting } of entries) isIntersecting ? target.play().catch(() => {}) : target.pause();
-	}, { threshold: .3 });
-	for (const clip of document.querySelectorAll("video")) still ? clip.controls = true : seen.observe(clip);
 	for (const button of document.querySelectorAll(".ask button")) button.onclick = async () => {
 		await navigator.clipboard.writeText(button.parentNode.querySelector("code").textContent);
 		button.textContent = "Copied";

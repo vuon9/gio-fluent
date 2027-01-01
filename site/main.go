@@ -60,7 +60,7 @@ func write(out string) error {
 	if err != nil {
 		return err
 	}
-	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "stylesheet": stylesheet, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
+	page := template.Must(template.New("").Funcs(template.FuncMap{"code": code, "icon": icon, "stylesheet": stylesheet, "video": video, "part": ref.part, "example": shown}).ParseFS(root, "site/*.html"))
 	for _, p := range pages {
 		var b strings.Builder
 		if err := page.ExecuteTemplate(&b, p.file, map[string]any{"Page": p.name, "Version": latest(versions), "Title": p.title, "Tab": p.tab, "About": p.about, "Address": address + p.path, "Moved": moved,
@@ -89,7 +89,7 @@ func write(out string) error {
 			return err
 		}
 		at := address + "changelog/"
-		md, err := markdown("<main><p><a href=\"#"+r.Version+"\">See it with pictures and clips</a></p>"+b.String()+"</main>", at)
+		md, err := markdown("<main><p><a href=\"#"+r.Version+"\">See it with pictures</a></p>"+b.String()+"</main>", at)
 		if err != nil {
 			return err
 		}

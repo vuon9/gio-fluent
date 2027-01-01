@@ -58,7 +58,7 @@ func releases() ([]published, error) {
 		}
 		t, err := template.New(file).Funcs(template.FuncMap{
 			"picture": func(name, alt string) (template.HTML, error) { return picture(r.Version, name, alt) },
-			"clip":    func(name, about string) template.HTML { return clip(r.Version, name, about) },
+			"video":   func(id, about string) template.HTML { return video(r.Version, id, about) },
 		}).Parse(notes)
 		if err != nil {
 			return nil, err
@@ -105,10 +105,11 @@ func picture(version, name, alt string) (template.HTML, error) {
 		at, at, size.Width, size.Height, html.EscapeString(alt))), nil
 }
 
-// clip is a short film of a version without sound, in dark and light. The page
-// plays it while it is in view.
-func clip(version, name, about string) template.HTML {
-	at := "/pictures/" + version + "/" + name
-	return template.HTML(fmt.Sprintf(`<video muted loop playsinline preload="metadata" aria-label="%s"><source media="(prefers-color-scheme: light)" src="%s-light.mp4" type="video/mp4"><source src="%s-dark.mp4" type="video/mp4"></video>`,
-		html.EscapeString(about), at, at))
+// video is a link to the video of a version on YouTube, under its picture. The
+// video-script plays it in its place.
+func video(version, id, about string) template.HTML {
+	return template.HTML(fmt.Sprintf(`<a class="video" data-track="play_video" href="https://www.youtube.com/watch?v=%s" aria-label="%s">
+		<img src="/pictures/%s/video.webp" width="1600" height="900" alt="">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>
+	</a>`, id, html.EscapeString(about), version))
 }
