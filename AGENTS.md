@@ -15,6 +15,7 @@ go test . ./cmd/... ./site/... ./internal/...
 GOOS=js GOARCH=wasm go vet ./cmd/gallery        # the web page
 (cd gio && go test ./text ./app ./gpu/headless ./widget/material)   # after a change in gio/
 (cd gio && WINDOW=1 go test -run TestFastKeys ./app)                # after a change to keys, on a Mac: it opens a window
+(cd gio && WINDOW=1 go test -run TestGlass ./app)                   # after a change to how Gio draws a Mac window: it opens one
 ```
 
 Then look at it. Tests check behavior, not looks:
