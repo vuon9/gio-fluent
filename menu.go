@@ -42,7 +42,8 @@ type MenuItem struct {
 	SegOn             int
 	Foot              bool // kept under the scrolling rows, after a separator (the last items only)
 
-	bare bool // no item of its menu has an icon: no room for one
+	bare   bool // no item of its menu has an icon: no room for one
+	beside bool // the hint is after the name, and not under it
 }
 
 // id is what it is picked as.
@@ -1217,7 +1218,7 @@ func (th *Theme) menuItem(gtx layout.Context, c *widget.Clickable, it MenuItem, 
 // menuIn is the room around what a row has.
 func menuIn(it MenuItem) layout.Inset {
 	in := layout.Inset{Left: SpaceMNudge, Right: SpaceMNudge}
-	if it.Hint != "" {
+	if it.Hint != "" && !it.beside {
 		in.Top, in.Bottom = SpaceS, SpaceS
 	}
 	return in
@@ -1261,6 +1262,11 @@ func (th *Theme) menuLead(gtx layout.Context, it MenuItem, fg color.NRGBA) layou
 }
 
 func (th *Theme) menuText(gtx layout.Context, it MenuItem, fg color.NRGBA) layout.Dimensions {
+	if it.beside {
+		return layout.Flex{Alignment: layout.Baseline, Gap: gtx.Dp(SpaceS)}.Layout(gtx,
+			layout.Rigid(th.Line(Body, fg, it.Label).Layout),
+			layout.Rigid(th.Line(Body, th.Fg3, it.Hint).Layout))
+	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(th.Line(Body, fg, it.Label).Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {

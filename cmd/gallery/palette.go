@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"runtime"
 	"time"
 
@@ -91,6 +92,41 @@ func (g *gallery) palettePage(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("open palette"), rime.Primary, "search", "Open the palette")
+				}))
+		})
+	})
+}
+
+// spotlightPage has the Spotlight in the page. Command spotlight has it in a window
+// of its own, as an app would.
+func (g *gallery) spotlightPage(gtx layout.Context) layout.Dimensions {
+	th := g.th
+	return g.pane(gtx, "Spotlight", func(gtx layout.Context) layout.Dimensions {
+		return layout.N.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(640))
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(layout.Spacer{Height: rime.SpaceXL}.Layout),
+				layout.Rigid(th.Text(rime.Body, th.Fg2, "Type the name of a page, or press Down to see all of them. On macOS, go run ./cmd/spotlight opens one over any app.").Layout),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					pages := g.pages()
+					items := make([]rime.MenuItem, len(pages))
+					group := ""
+					for i, p := range pages {
+						group = cmp.Or(p.group, group)
+						items[i] = rime.MenuItem{Icon: p.icon, Label: p.name, Key: group}
+					}
+					return th.Float(gtx, th.Frosted, layout.Inset{}, func(gtx layout.Context) layout.Dimensions {
+						d, at := th.Spotlight(gtx, &g.spot, items)
+						if at >= 0 {
+							g.open(pages[at].name)
+						}
+						if !g.spot.Open {
+							g.spot.Show()
+							gtx.Execute(op.InvalidateCmd{})
+						}
+						return d
+					})
 				}))
 		})
 	})

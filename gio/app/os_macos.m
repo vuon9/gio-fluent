@@ -12,56 +12,59 @@ __attribute__ ((visibility ("hidden"))) CALayer *gio_layerFactory(BOOL presentWi
 @interface GioAppDelegate : NSObject<NSApplicationDelegate>
 @end
 
+@class GioView;
 @interface GioWindowDelegate : NSObject<NSWindowDelegate>
+@property (weak) GioView *view;
 @end
 
 @interface GioView : NSView <CALayerDelegate,NSTextInputClient>
 @property uintptr_t handle;
 @property BOOL presentWithTrans;
 @property BOOL firstClick;
+@property (strong) GioWindowDelegate *windowDelegate;
 @end
 
 @implementation GioWindowDelegate
 - (BOOL)windowShouldClose:(NSWindow *)window {
-	GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	return gio_onCloseRequest(view.handle) != 0;
 }
 - (void)windowWillMiniaturize:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
-  GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	gio_onDraw(view.handle);
 }
 - (void)windowDidDeminiaturize:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
-  GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	gio_onDraw(view.handle);
 }
 - (void)windowWillEnterFullScreen:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
-  GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	gio_onDraw(view.handle);
 }
 - (void)windowWillExitFullScreen:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
-  GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	gio_onDraw(view.handle);
 }
 - (void)windowDidChangeScreen:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
 	CGDirectDisplayID dispID = [[[window screen] deviceDescription][@"NSScreenNumber"] unsignedIntValue];
-  GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	gio_onChangeScreen(view.handle, dispID);
 }
 - (void)windowDidBecomeKey:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
-	GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	if ([window firstResponder] == view) {
 		gio_onFocus(view.handle, 1);
 	}
 }
 - (void)windowDidResignKey:(NSNotification *)notification {
 	NSWindow *window = (NSWindow *)[notification object];
-	GioView *view = (GioView *)window.contentView;
+	GioView *view = self.view;
 	if ([window firstResponder] == view) {
 		gio_onFocus(view.handle, 0);
 	}
@@ -254,11 +257,6 @@ static void handleMouse(GioView *view, NSEvent *event, int typ, CGFloat dx, CGFl
 }
 @end
 
-// Delegates are weakly referenced from their peers. Nothing
-// else holds a strong reference to our window delegate, so
-// keep a single global reference instead.
-static GioWindowDelegate *globalWindowDel;
-
 static CVReturn displayLinkCallback(CVDisplayLinkRef dl, const CVTimeStamp *inNow, const CVTimeStamp *inOutputTime, CVOptionFlags flagsIn, CVOptionFlags *flagsOut, void *handle) {
 	gio_onFrameCallback(dl);
 	return kCVReturnSuccess;
@@ -422,9 +420,12 @@ CFTypeRef gio_createWindow(CFTypeRef viewRef, CGFloat width, CGFloat height) {
 														 backing:NSBackingStoreBuffered
 														   defer:NO];
 		[window setAcceptsMouseMovedEvents:YES];
-		NSView *view = (__bridge NSView *)viewRef;
+		GioView *view = (__bridge GioView *)viewRef;
 		[window setContentView:view];
-		window.delegate = globalWindowDel;
+		// A window does not keep its delegate, so the view does.
+		view.windowDelegate = [[GioWindowDelegate alloc] init];
+		view.windowDelegate.view = view;
+		window.delegate = view.windowDelegate;
 		return (__bridge_retained CFTypeRef)window;
 	}
 }
@@ -496,8 +497,6 @@ void gio_main() {
 		NSMenu *menuBar = [NSMenu new];
 		[menuBar addItem:mainMenu];
 		[NSApp setMainMenu:menuBar];
-
-		globalWindowDel = [[GioWindowDelegate alloc] init];
 
 		[NSApp run];
 	}

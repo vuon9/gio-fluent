@@ -77,7 +77,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 	p.rows = grown(p.rows, len(cmds))
 	found := p.found(cmds)
 	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading || cmds[i].Off })
-	run, esc := p.keys(gtx, can, th.onTop(p))
+	run, esc := p.keys(gtx, &p.search, can, th.onTop(p))
 	for _, i := range can {
 		if p.rows[i].Clicked(gtx) {
 			run = i
@@ -109,11 +109,10 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 	return -1
 }
 
-// keys takes the keys the search box does not need. It returns the command
-// to run, or -1, and whether to close, with Esc when it is on top.
-func (p *Palette) keys(gtx layout.Context, can []int, top bool) (run int, esc bool) {
+// keys takes the keys that the search box at tag does not need. It returns the
+// item to run, or -1, and whether to close, with Esc when it is on top.
+func (p *finder) keys(gtx layout.Context, tag event.Tag, can []int, top bool) (run int, esc bool) {
 	run = -1
-	tag := &p.search
 	filters := []event.Filter{key.Filter{Focus: tag, Name: key.NameUpArrow}, key.Filter{Focus: tag, Name: key.NameDownArrow},
 		key.Filter{Focus: tag, Name: key.NameReturn}, key.Filter{Focus: tag, Name: key.NameEnter}}
 	if top {

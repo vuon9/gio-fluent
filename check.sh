@@ -4,9 +4,9 @@
 # every page of the gallery there, to look at: ./check.sh /tmp/shots
 set -e
 cd "$(dirname "$0")"
-unformatted=$(gofmt -l *.go cmd site internal)
+unformatted=$(gofmt -l *.go cmd site internal spotlight)
 [ -z "$unformatted" ] || { echo "not formatted: $unformatted"; exit 1; }
-go vet . ./cmd/... ./site/... ./internal/...
+go vet . ./cmd/... ./site/... ./internal/... ./spotlight
 GOOS=js GOARCH=wasm go vet ./cmd/gallery
 go test . ./cmd/... ./site/... ./internal/...
 go test . -size=compact

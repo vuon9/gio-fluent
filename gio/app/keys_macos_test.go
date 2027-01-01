@@ -101,3 +101,72 @@ func TestFastKeys(t *testing.T) {
 		}
 	}
 }
+
+// An app can put the view inside one of its own: the window still says when it
+// gets the keys, and it still asks before it closes. It opens a window, so it runs
+// only with WINDOW set.
+func TestViewInAnother(t *testing.T) {
+	if os.Getenv("WINDOW") == "" {
+		t.Skip("WINDOW is not set")
+	}
+	var (
+		w       Window
+		views   = make(chan uintptr, 8)
+		focus   = make(chan bool, 8)
+		closing = make(chan bool, 8)
+	)
+	go func() {
+		w.Option(Size(300, 200), Title("TestViewInAnother"))
+		var ops op.Ops
+		focused := false
+		for {
+			switch ev := w.Event().(type) {
+			case AppKitViewEvent:
+				if ev.Valid() {
+					views <- ev.View
+				}
+			case ConfigEvent:
+				if ev.Config.Focused != focused {
+					focused = ev.Config.Focused
+					focus <- focused
+				}
+			case *ClosingEvent:
+				closing <- true
+			case DestroyEvent:
+				return
+			case FrameEvent:
+				ops.Reset()
+				ev.Frame(&ops)
+			}
+		}
+	}()
+	next := func(c chan bool, what string) bool {
+		select {
+		case v := <-c:
+			return v
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s did not come", what)
+		}
+		return false
+	}
+	var view uintptr
+	select {
+	case view = <-views:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no window")
+	}
+	presskeys.Wrap(view)
+	time.Sleep(300 * time.Millisecond) // what moving the view tells is over
+	presskeys.Focus(view, false)
+	for len(focus) > 0 {
+		<-focus
+	}
+	for _, on := range []bool{true, false} {
+		presskeys.Focus(view, on)
+		if got := next(focus, "the focus"); got != on {
+			t.Errorf("the focus is %v, want %v", got, on)
+		}
+	}
+	presskeys.Close(view)
+	next(closing, "the closing")
+}

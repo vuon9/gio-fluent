@@ -110,6 +110,7 @@ type gallery struct {
 	dialog       rime.Dialog
 	invite, find rime.Field // in dialogs of the Feedback page
 	palette      rime.Palette
+	spot         rime.Spotlight
 	then         func()        // what the dialog\'s action does
 	other        func()        // and its other button
 	body         layout.Widget // what is in it
@@ -182,6 +183,7 @@ func newGallery() *gallery {
 		rename:     rime.Field{Label: "Name"},
 		column:     rime.SideColumn{Title: "Pages"},
 		palette:    rime.Palette{Hint: "What do you want to do?"},
+		spot:       rime.Spotlight{Hint: "Go to a page", Open: true},
 	}
 	g.textSize = 14
 	g.retheme()
@@ -319,7 +321,7 @@ func (g *gallery) pages() []page {
 	group("Put together",
 		page{name: "Agent chat", icon: "chat", draw: g.agentPage}, page{name: "Form", icon: "document_edit", draw: g.formPage},
 		page{name: "Table", icon: "task_list_ltr", draw: g.runsPage}, page{name: "Code", icon: "document_text", draw: g.codePage},
-		page{name: "Command palette", icon: "search", draw: g.palettePage}, page{name: "Color schemes", icon: "image", draw: g.schemePage},
+		page{name: "Command palette", icon: "search", draw: g.palettePage}, page{name: "Spotlight", icon: "search", draw: g.spotlightPage}, page{name: "Color schemes", icon: "image", draw: g.schemePage},
 		page{name: "Code colors", icon: "document_text", draw: g.codeThemePage},
 		page{name: "Settings", icon: "settings", draw: g.settingsPage})
 	return all
