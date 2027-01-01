@@ -111,6 +111,8 @@ type drawState struct {
 	image imageOpData
 	// Current paint.ColorOp, if any.
 	color color.NRGBA
+	// ink is set when it is a paint.InkOp.
+	ink bool
 
 	// Current paint.LinearGradientOp.
 	stop1  f32.Point
@@ -180,6 +182,9 @@ type material struct {
 	opaque   bool
 	// For materialTypeColor.
 	color f32color.RGBA
+	// coats is how many times more a dark paint.InkOp is painted in its clip
+	// path. It fills in the edges, and changes nothing inside them.
+	coats int
 	// For materialTypeLinearGradient.
 	color1  f32color.RGBA
 	color2  f32color.RGBA
@@ -191,6 +196,14 @@ type material struct {
 	// blur is set for a backdrop: a texture made while drawing (backdrop.go).
 	blur float32
 }
+
+const (
+	// darkInk is the luminance under which a color is dark: by eye, halfway
+	// from black to white.
+	darkInk = 0.18
+	// darkCoats makes dark letters on light as strong as light ones on dark.
+	darkCoats = 2
+)
 
 const (
 	filterLinear  = 0
@@ -1083,6 +1096,7 @@ loop:
 		case ops.TypeColor:
 			state.matType = materialColor
 			state.color = decodeColorOp(encOp.Data)
+			state.ink = encOp.Data[5] != 0
 		case ops.TypeLinearGradient:
 			state.matType = materialLinearGradient
 			op := decodeLinearGradientOp(encOp.Data)
@@ -1202,6 +1216,9 @@ func (d *drawState) materialFor(rect f32.Rectangle, off f32.Point, partTrans f32
 		m.material = materialColor
 		m.color = f32color.LinearFromSRGB(d.color)
 		m.opaque = m.color.A == 1.0
+		if d.ink && m.opaque && m.color.Luminance() < darkInk {
+			m.coats = darkCoats
+		}
 	case materialLinearGradient:
 		m.material = materialLinearGradient
 
@@ -1326,6 +1343,9 @@ func (r *renderer) drawOp(with brush, isFBO bool, opOff, viewport image.Point, i
 	r.ctx.BindPipeline(p.pipeline)
 	r.ctx.BindVertexBuffer(r.blitter.quadVerts, 0)
 	with.cover(m.material, isFBO, m.color, m.color1, m.color2, scale, off, m.uvTrans, coverScale, coverOff)
+	for range m.coats {
+		r.ctx.DrawArrays(0, 4)
+	}
 }
 
 func (b *blitter) blit(mat materialType, fbo bool, col f32color.RGBA, col1, col2 f32color.RGBA, scale, off f32.Point, opacity float32, uvTrans f32.Affine2D) {

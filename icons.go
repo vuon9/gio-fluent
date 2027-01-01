@@ -13,7 +13,6 @@ import (
 	"gioui.org/f32"
 	"gioui.org/layout"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 )
 
@@ -50,7 +49,7 @@ func IconNames() []string { return slices.Sorted(maps.Keys(icons)) }
 // Icon draws the named Fluent System Icon, size dp square, in c.
 func Icon(gtx layout.Context, name string, size unit.Dp, c color.NRGBA) layout.Dimensions {
 	px := gtx.Dp(size)
-	paint.FillShape(gtx.Ops, c, clip.Outline{Path: icons[name].Spec(gtx, float32(px)/20)}.Op())
+	ink(gtx, c, clip.Outline{Path: icons[name].Spec(gtx, float32(px)/20)}.Op())
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
 

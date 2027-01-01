@@ -124,7 +124,7 @@ func Label(th *Theme, size unit.Sp, txt string) LabelStyle {
 
 func (l LabelStyle) Layout(gtx layout.Context) layout.Dimensions {
 	textColorMacro := op.Record(gtx.Ops)
-	paint.ColorOp{Color: l.Color}.Add(gtx.Ops)
+	paint.InkOp{Color: l.Color}.Add(gtx.Ops)
 	textColor := textColorMacro.Stop()
 	selectColorMacro := op.Record(gtx.Ops)
 	paint.ColorOp{Color: l.SelectionColor}.Add(gtx.Ops)
