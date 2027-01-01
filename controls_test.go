@@ -2,6 +2,7 @@ package rime
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"testing"
 
@@ -53,5 +54,35 @@ func TestRingOf(t *testing.T) {
 	}
 	if want := (layout.Constraints{Max: image.Pt(size-2*thick, size-2*thick)}); room != want {
 		t.Errorf("the room in it is %v, want %v", room, want)
+	}
+}
+
+// The edge of a Float shows over its tint, as it does on one that is Clear.
+func TestFloatEdge(t *testing.T) {
+	size := image.Pt(200, 100)
+	w, err := headless.NewWindow(size.X, size.Y)
+	if err != nil {
+		t.Skip("nothing to draw with: ", err)
+	}
+	defer w.Release()
+	for _, tc := range []struct {
+		name       string
+		dark, thin bool
+	}{{"dark", true, false}, {"light", false, false}, {"dark, thin", true, true}, {"light, thin", false, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			th, ops, tint := New(tc.dark, NewShaper(), Accent{}), new(op.Ops), rgb(0x808080)
+			th.Thin = tc.thin
+			th.Float(layout.Context{Ops: ops, Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}}, tint, layout.Inset{}, func(layout.Context) layout.Dimensions { return layout.Dimensions{Size: size} })
+			if err := w.Frame(ops); err != nil {
+				t.Fatal(err)
+			}
+			img := image.NewRGBA(image.Rectangle{Max: size})
+			if err := w.Screenshot(img); err != nil {
+				t.Fatal(err)
+			}
+			if got := contrast(color.NRGBA(img.RGBAAt(size.X/2, 0)), tint); got < 1.2 {
+				t.Errorf("its edge has a contrast of %.2f with the tint, want 1.2", got)
+			}
+		})
 	}
 }
