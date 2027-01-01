@@ -18,13 +18,21 @@
 <meta name="twitter:card" content="summary_large_image">
 <style>
 	html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2030; color: #f5f5f7; font: 15px/1.5 system-ui, sans-serif; }
-	header { position: fixed; z-index: 1; inset: 0 0 auto; height: 40px; box-sizing: border-box; background: #1c2030; display: flex; gap: 16px; padding: 9px 22px; } /* the gallery leaves 40px for it: page_js.go */
+	header { position: fixed; z-index: 1; inset: 0 0 auto; height: 40px; box-sizing: border-box; background: #1c2030; display: flex; gap: 16px; padding: 9px 22px; }
 	header span { flex: 1; color: #b8b8c2; }
 	a, header button { color: #b9c8ff; }
 	header button { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
 	:root { --analytics-bg: #1c2030; --analytics-ink: #f5f5f7; --analytics-line: #fff3; }
-	#giowindow:has(#status)::before { content: ""; position: absolute; inset: 40px 0 0; background: url(/pictures/page-agent-chat-dark.webp) 0 0 / cover; filter: blur(3px); transform: scale(1.03); } /* larger, as its edges fade */
-	#status { position: absolute; inset: 40px 0 0; margin: auto; width: fit-content; height: fit-content; padding: 28px 36px; border-radius: 24px; box-shadow: 0 0 0 1px #fff3, 0 16px 48px #0008; background: #1c1f2ee0; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); text-align: center; }
+	/* The gallery fills a small browser window, and is a window of its own in a large one. Gio sets the size of its canvas in the element. */
+	#giowindow canvas, #giowindow:has(#status)::before, #giowindow:has(#status)::after { content: ""; position: fixed; inset: 40px 0 0; margin: auto; width: 100% !important; height: calc(100% - 40px) !important; }
+	#giowindow::before { background: url(/pictures/page-agent-chat-dark.webp) 0 0 / cover; }
+	#giowindow::after { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+	@media (min-width: 1329px) {
+		header { padding-inline: calc(50% - 618px); }
+		#giowindow canvas, #giowindow:has(#status)::before, #giowindow:has(#status)::after { width: 1280px !important; height: calc(100% - 88px) !important; border-radius: 24px; }
+		#giowindow canvas, #giowindow::before { box-shadow: 0 16px 48px #0008; }
+	}
+	#status { position: absolute; z-index: 1; inset: 40px 0 0; margin: auto; width: fit-content; height: fit-content; padding: 28px 36px; border-radius: 24px; box-shadow: 0 0 0 1px #fff3, 0 16px 48px #0008; background: #1c1f2ee0; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); text-align: center; }
 	#status p { margin: 0; }
 	#start + p { margin-top: 14px; color: #b8b8c2; }
 	#start { padding: 12px 28px; border: 0; border-radius: 99px; background: #3a63d8; color: #fff; font: 600 17px/1.5 system-ui, sans-serif; cursor: pointer; }
