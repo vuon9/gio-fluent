@@ -42,8 +42,9 @@ type MenuItem struct {
 	SegOn             int
 	Foot              bool // kept under the scrolling rows, after a separator (the last items only)
 
-	bare   bool // no item of its menu has an icon: no room for one
-	beside bool // the hint is after the name, and not under it
+	bare   bool   // no item of its menu has an icon: no room for one
+	beside bool   // the hint is after the name, and not under it
+	within string // the names of the items that it is inside, before its own
 }
 
 // id is what it is picked as.
@@ -1262,13 +1263,19 @@ func (th *Theme) menuLead(gtx layout.Context, it MenuItem, fg color.NRGBA) layou
 }
 
 func (th *Theme) menuText(gtx layout.Context, it MenuItem, fg color.NRGBA) layout.Dimensions {
+	name := th.Line(Body, fg, it.Label).Layout
+	if it.within != "" {
+		name = func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Alignment: layout.Baseline}.Layout(gtx, layout.Rigid(th.Line(Body, th.Fg3, it.within).Layout), layout.Rigid(th.Line(Body, fg, it.Label).Layout))
+		}
+	}
 	if it.beside {
 		return layout.Flex{Alignment: layout.Baseline, Gap: gtx.Dp(SpaceS)}.Layout(gtx,
-			layout.Rigid(th.Line(Body, fg, it.Label).Layout),
+			layout.Rigid(name),
 			layout.Rigid(th.Line(Body, th.Fg3, it.Hint).Layout))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(th.Line(Body, fg, it.Label).Layout),
+		layout.Rigid(name),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if it.Hint == "" {
 				return layout.Dimensions{}

@@ -251,7 +251,7 @@ func TestMenuWords(t *testing.T) {
 		}
 	}
 	for typed, want := range map[string]bool{"trash": true, "bin": true, "delete bin": true, "tin": false} {
-		if got := items[1].has(typed); got != want {
+		if got := items[1].fits(typed, false) > 0; got != want {
 			t.Errorf("a search for %q finds it: %v, want %v", typed, got, want)
 		}
 	}

@@ -577,8 +577,9 @@ func TestPalette(t *testing.T) {
 	}{
 		{"goes to a page", "sett", 0, func(g *gallery) bool { return g.pages()[g.page].name == "Settings" }},
 		{"any words, any order", "runs FAILED", 0, func(g *gallery) bool { return g.runs.only == 3 && g.pages()[g.page].name == "Table" }},
-		{"down picks the next", "accent", 1, func(g *gallery) bool { return g.th.Brand == hues[1].c }},
-		{"down stops at the last", "theme", 9, func(g *gallery) bool { return !g.th.Dark }},
+		{"found in a list of its own", "green", 0, func(g *gallery) bool { return g.th.Brand == hues[1].c }},
+		{"down picks the next", "new", 1, func(g *gallery) bool { return g.pages()[g.page].name == "Form" }},
+		{"down stops at the last", "theme light", 9, func(g *gallery) bool { return !g.th.Dark }},
 		{"nothing found runs nothing", "zzz", 0, func(g *gallery) bool { return g.palette.Open && g.pages()[g.page].name == "Buttons" }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

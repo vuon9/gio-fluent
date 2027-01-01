@@ -25,8 +25,7 @@ var places = []rime.MenuItem{
 	{Icon: "document", Label: "Reading list", Hint: "12 books", Key: "Note"},
 	{Icon: "chat", Label: "Design team", Hint: "3 new", Key: "Chat"},
 	{Icon: "chat", Label: "Minh", Key: "Chat"},
-	{Icon: "settings", Label: "Display settings", Key: "Settings"},
-	{Icon: "settings", Label: "Sound settings", Key: "Settings"},
+	{Icon: "settings", Label: "Settings", Sub: []rime.MenuItem{{Label: "Display"}, {Label: "Sound"}, {Label: "Keyboard"}}},
 	{Icon: "calendar_ltr", Label: "Dentist", Hint: "Monday 9:00", Key: "Event"},
 	{Icon: "calendar_ltr", Label: "Team lunch", Hint: "Friday 12:00", Key: "Event"},
 	{Icon: "calendar_ltr", Label: "Flight to Đà Nẵng", Hint: "14 March", Key: "Event"},
@@ -47,7 +46,11 @@ func main() {
 			th.Backdrop(gtx, true)
 			d, at := th.Spotlight(gtx, &find, places)
 			if at >= 0 {
-				fmt.Println("You picked", places[at].Label)
+				it := places[at]
+				for _, i := range find.SubPath {
+					it = it.Sub[i]
+				}
+				fmt.Println("You picked", it.Label)
 			}
 			if !find.Open {
 				w.Hide()

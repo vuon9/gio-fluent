@@ -33,18 +33,22 @@ func (g *gallery) commands() []command {
 		command{rime.MenuItem{Icon: "alert", Label: "Send a test notification"}, func() {
 			g.toasts.Add(rime.Toast{Tone: rime.Success, Title: "It works", Text: "Sent from the command palette.", For: 5 * time.Second})
 		}}, head("Look"))
-	for i, t := range themes {
-		cmds = append(cmds, command{rime.MenuItem{Label: "Theme: " + t, Checked: i == g.look.dark}, func() { g.look.dark = i }})
+	// Each of these has its choices in a list of its own.
+	choose := func(name, icon string, names []string, at int, do func(i int)) {
+		it := rime.MenuItem{Icon: icon, Label: name}
+		for i, n := range names {
+			it.Sub = append(it.Sub, rime.MenuItem{Label: n, Checked: i == at})
+		}
+		cmds = append(cmds, command{it, func() { do(g.palette.SubPath[0]) }})
 	}
+	choose("Theme", "settings", themes, g.look.dark, func(i int) { g.look.dark = i })
+	accents := make([]string, len(hues))
 	for i, h := range hues {
-		cmds = append(cmds, command{rime.MenuItem{Label: "Accent: " + h.name, Checked: i == g.look.hue}, func() { g.look.hue = i }})
+		accents[i] = h.name
 	}
-	for i, name := range schemeNames() {
-		cmds = append(cmds, command{rime.MenuItem{Label: "Color scheme: " + name, Checked: i == g.look.scheme}, func() { g.setScheme(i) }})
-	}
-	for i, name := range codeThemeNames() {
-		cmds = append(cmds, command{rime.MenuItem{Label: "Code colors: " + name, Checked: i == g.look.code}, func() { g.look.code = i }})
-	}
+	choose("Accent", "image", accents, g.look.hue, func(i int) { g.look.hue = i })
+	choose("Color scheme", "image", schemeNames(), g.look.scheme, g.setScheme)
+	choose("Code theme", "document_text", codeThemeNames(), g.look.code, func(i int) { g.look.code = i })
 	return cmds
 }
 
@@ -71,6 +75,7 @@ func (g *gallery) paletteLayer(gtx layout.Context) {
 	for i, c := range cmds {
 		items[i] = c.MenuItem
 	}
+	g.palette.Flat = g.on["flat"]
 	if i := g.th.Palette(gtx, &g.palette, items); i >= 0 {
 		cmds[i].do()
 		gtx.Execute(op.InvalidateCmd{})
@@ -92,6 +97,11 @@ func (g *gallery) palettePage(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(layout.Spacer{Height: rime.SpaceL}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Button(gtx, g.btn("open palette"), rime.Primary, "search", "Open the palette")
+				}),
+				layout.Rigid(layout.Spacer{Height: rime.SpaceXL}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Alignment: layout.Middle, Gap: gtx.Dp(rime.SpaceM)}.Layout(gtx,
+						layout.Rigid(th.Text(rime.Body, th.Fg2, "All lists in one").Layout), layout.Rigid(g.flip("flat")))
 				}))
 		})
 	})

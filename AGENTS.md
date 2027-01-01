@@ -34,14 +34,14 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **`codetheme.go`**: the colors of code, apart from the schemes. A theme that is added needs its notice in `LICENSE-code-themes`, and a license that lets a closed app ship it.
 - **`size.go`**: every size: heights, the room in and between parts, the gap between panes, text sizes, and radii, for each of the sizes an app can pick.
 - **`corners.go`, `shape.go`, `glass.go`**: the choice of corners, the smooth corner curve, the panes, the blur, and the shadows.
-- **`controls.go`, `choice.go`, `field.go`, `autocomplete.go`, `combobox.go`, `codefield.go`, `listbox.go`, `match.go`, `form.go`, `readonly.go`, `number.go`, `menu.go`, `submenu.go`, `menubar.go`, `slider.go`, `toolbar.go`, `search.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
+- **`controls.go`, `choice.go`, `field.go`, `autocomplete.go`, `combobox.go`, `codefield.go`, `listbox.go`, `form.go`, `readonly.go`, `number.go`, `menu.go`, `submenu.go`, `menubar.go`, `slider.go`, `toolbar.go`, `search.go`**: what you press and type in. `press.go` gives each of them its label and focus ring.
 - **`calendar.go`, `clock.go`**: picking dates and times. **`color.go`, `colorspace.go`**: picking a color, and colors as numbers. **`popover.go`, `glide.go`**: the card a button opens, for anything in it.
 - **`pane.go`, `tablook.go`, `group.go`, `item.go`, `table.go`**: title bars, tabs, settings groups and their rows, and tables.
 - **`tree.go`**: rows in rows that open, such as files in folders.
 - **`sidecolumn.go`**: the column at the left of a window and the page beside it.
 - **`chart.go`**: bars and lines.
 - **`progress.go`**: how far some work is. **`avatar.go`**: people, in small round pictures.
-- **`dialog.go`, `drawer.go`, `alert.go`, `toast.go`, `note.go`, `palette.go`, `layer.go`**: what lies over the window.
+- **`dialog.go`, `drawer.go`, `alert.go`, `toast.go`, `note.go`, `palette.go`, `layer.go`**: what lies over the window. **`lookup.go`, `match.go`**: the search of the palette and the Spotlight, with the lists inside an item.
 - **`spotlight.go`**: the search bar that grows to what it finds. **`spotlight`**: its window on macOS, which opens over other apps. **`cmd/spotlight`**: both of them in an app.
 - **`chat.go`**: the parts of a chat. **`code.go`**: code to read, which draws its own text. **`selectable.go`**: other text that the mouse can select. **`find.go`**: finding in it with Cmd-F.
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.

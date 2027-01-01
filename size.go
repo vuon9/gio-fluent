@@ -304,6 +304,7 @@ const (
 	dialogWide    unit.Dp = 400
 	paletteWide   unit.Dp = 560
 	paletteHigh   unit.Dp = 478
+	crumbWide     unit.Dp = 160 // the most for the name of a list, before the search in it
 	toastWide     unit.Dp = 380 // the most
 	toastHeadWide unit.Dp = 260 // the least, with the line over more than one
 	findWide      unit.Dp = 380 // the bar of a Find
