@@ -1,0 +1,26 @@
+name: Idea
+description: Something your app needs and rime lacks
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Look through [the components](https://rimeui.dev/docs/components/) first. Many needs are an option on a part that is there.
+  - type: textarea
+    id: use
+    attributes:
+      label: The screen and its use
+      description: What does a person do there? Add a picture or a sketch if you have one.
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What is missing
+      description: Say what you tried with the parts there are.
+    validations:
+      required: true
+  - type: textarea
+    id: others
+    attributes:
+      label: Other apps that would use it
+      description: A part has to be useful to more than one app.
