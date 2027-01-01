@@ -18,6 +18,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 |---|---|---|
 | `app.FirstClick`: the click that brings a window to the front also presses what is under it (macOS) | `app/os.go`, `app/window.go`, `app/os_macos.go`, `app/os_macos.m` | Ready to split out |
 | A window that opens while no display is on, such as with the screen locked, does not crash, and animates once there is one (macOS) | `app/os_darwin.go`, `app/os_macos.go`, `app/os_macos.m`, `app/os_ios.go` | Has a test, `TestDisplayLinkLater` |
+| A window whose layer is not opaque mixes with what is behind it as in other Mac apps: the edges of shapes and text, and see-through fills, no longer come out too bright (macOS) | `app/metal_darwin.go`, `glassSource` | Has a test, `TestGlass`, which opens a window: `WINDOW=1 go test -run TestGlass ./app`. Goes with "A window can be see-through" below. Look at iOS too |
 | Up to 120 Hz on ProMotion screens | `app/metal_darwin.go`, `app/metal_macos.go`, `app/os_macos.m` | Check a live resize, on a 60 Hz screen too |
 | Tabs in a hidden title bar drag without moving the window (`mouseDownCanMoveWindow`) | `app/os_macos.m` | Ready to split out |
 | Text typed so soon after Return, an arrow or Cmd-A that no frame came between goes to where that put the caret, not to where it was before (macOS) | `app/os_macos.go` | Has a test, `TestFastKeys`, which opens a window: `WINDOW=1 go test -run TestFastKeys ./app`. Look at the other systems too |
