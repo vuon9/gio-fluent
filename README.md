@@ -87,6 +87,27 @@ On macOS, `go run ./cmd/spotlight` shows the Spotlight. Cmd-Shift-J opens and cl
 
 To see how many frames a second your computer draws, add `-speed` and keep its window in view. `-width` and `-height` set the window size.
 
+## How fast it is
+
+A screen of 60 frames a second leaves 16 ms for a frame, and one of 200 leaves 5 ms. This is what the CPU needs to lay out one frame of an example in [the docs](https://rimeui.dev/docs/components/), and of parts that hold or search a lot. The drawing of the GPU comes on top.
+
+| | A frame | The first one, with all its text new |
+|---|---|---|
+| Buttons <!-- Frame/buttons --> | 0.03 ms | 0.7 ms |
+| Text fields <!-- Frame/fields --> | 0.2 ms | 1.9 ms |
+| Select, open <!-- Frame/select --> | 0.2 ms | 2.8 ms |
+| Date picker, open <!-- Frame/dates --> | 0.3 ms | 3.7 ms |
+| Command palette <!-- Frame/palette --> | 0.09 ms | 1.6 ms |
+| Dialog <!-- Frame/dialog --> | 0.04 ms | 1.4 ms |
+| Table <!-- Frame/table --> | 0.07 ms | 1.8 ms |
+| Line chart <!-- Frame/lines --> | 0.08 ms | 2.4 ms |
+| Table with 50,000 rows <!-- Table --> | 0.2 ms | |
+| Tree with 10,000 rows <!-- Tree --> | 0.4 ms | |
+| Code with 20,000 lines <!-- CodeView --> | 0.03 ms | |
+| Fuzzy search in 5,000 items, for each letter typed <!-- Fuzzy --> | 2.7 ms | |
+
+Measured on a cloud computer with Linux and an Intel Xeon at 2.8 GHz. `./bench.sh` measures all 61 examples on yours.
+
 ## What to know before you use it
 
 - **It is new.** Names and sizes still change from one [release](https://github.com/vuon9/rime/releases) to the next.
