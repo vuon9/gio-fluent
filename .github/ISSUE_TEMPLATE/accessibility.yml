@@ -1,0 +1,27 @@
+name: Accessibility
+description: Something in rime keeps you from using an app
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: "[The accessibility page](https://github.com/vuon9/rime/blob/main/.github/ACCESSIBILITY.md) lists what does not work yet, such as screen readers."
+  - type: textarea
+    id: what
+    attributes:
+      label: What you wanted to do, and what stopped you
+    validations:
+      required: true
+  - type: input
+    id: with
+    attributes:
+      label: What you use
+      description: Such as only the keyboard, a screen reader, larger text, or less motion.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: The app or the page of the gallery, and your system
+      placeholder: The Table page of the gallery, on macOS 27.3
+    validations:
+      required: true

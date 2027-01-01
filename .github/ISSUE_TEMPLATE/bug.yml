@@ -1,0 +1,45 @@
+name: Bug
+description: Something in rime does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Report a security problem [in private](https://github.com/vuon9/rime/security/advisories/new), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: Say what you expected too. Add a picture or a clip if you can see it.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How to see it
+      description: The steps, or a small program. Say if it happens in the gallery too.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of rime
+      description: What `go list -m github.com/vuon9/rime` prints, or the commit.
+      placeholder: v0.4.1
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - The gallery in a browser
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: Version of the system or the browser
+      placeholder: macOS 27.3, or Chrome 150 on Windows 11
