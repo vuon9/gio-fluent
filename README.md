@@ -72,6 +72,7 @@ Or [give the work to your coding agent](https://rimeui.dev/docs/#agent) with a p
 - **Text:** what people read can be selected with the mouse and copied, such as a reply or the text of a dialog. Cmd-F, or Ctrl-F, finds in it and in code, also in the rows of a long list that are not in view.
 - **Code:** a block or a whole file to read, in colors, with line numbers, and text to select and copy.
 - **Command palette:** find a command by typing a part of its name.
+- **Spotlight:** a search bar that grows to what it finds. On macOS the package `spotlight` opens it in a window of its own, over any app.
 - **Icons:** a set from Microsoft's Fluent System Icons.
 
 ## Run the gallery as an app
@@ -81,6 +82,8 @@ git clone https://github.com/vuon9/rime
 cd rime
 go run ./cmd/gallery
 ```
+
+On macOS, `go run ./cmd/spotlight` shows the Spotlight. Cmd-Shift-J opens and closes it over any app.
 
 To see how many frames a second your computer draws, add `-speed` and keep its window in view. `-width` and `-height` set the window size.
 

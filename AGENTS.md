@@ -9,8 +9,8 @@ rime is a set of frosted glass controls for desktop apps written in Go with Gio.
 Run these before you finish:
 
 ```bash
-gofmt -l *.go cmd site internal                 # must print nothing
-go vet . ./cmd/... ./site/... ./internal/...
+gofmt -l *.go cmd site internal spotlight                 # must print nothing
+go vet . ./cmd/... ./site/... ./internal/... ./spotlight
 go test . ./cmd/... ./site/... ./internal/...
 GOOS=js GOARCH=wasm go vet ./cmd/gallery        # the web page
 (cd gio && go test ./text ./app ./gpu/headless ./widget/material)   # after a change in gio/
@@ -42,6 +42,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **`chart.go`**: bars and lines.
 - **`progress.go`**: how far some work is. **`avatar.go`**: people, in small round pictures.
 - **`dialog.go`, `drawer.go`, `alert.go`, `toast.go`, `note.go`, `palette.go`, `layer.go`**: what lies over the window.
+- **`spotlight.go`**: the search bar that grows to what it finds. **`spotlight`**: its window on macOS, which opens over other apps. **`cmd/spotlight`**: both of them in an app.
 - **`chat.go`**: the parts of a chat. **`code.go`**: code to read, which draws its own text. **`selectable.go`**: other text that the mouse can select. **`find.go`**: finding in it with Cmd-F.
 - **`icons.txt`, `icons.go`**: the icons, one to a line. Add one from Fluent System Icons, 20 px regular.
 - **`scroll.go`**: the bar of a long list, which drags. **`scrollarea.go`**: a part of something larger, which scrolls both ways.

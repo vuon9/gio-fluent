@@ -70,6 +70,7 @@ var groups = []group{
 			size: image.Pt(640, 200), draw: preview, hover: image.Pt(80, 58)},
 		{id: "navigation", title: "Navigation menus", about: "This is no part of its own: a <a href=\"#toolbar\">Toolbar</a> with a <a href=\"#popover\">Popover</a> for each group, and <a href=\"#list\">list items</a> on its card.", size: image.Pt(640, 246), draw: navigation, hover: image.Pt(150, 46), click: true},
 		{id: "palette", title: "Command palette", names: "Palette Theme.Palette", size: image.Pt(640, 400), draw: palette, window: true},
+		{id: "spotlight", title: "Spotlight", names: "Spotlight Theme.Spotlight", size: image.Pt(640, 220), draw: spotlightBar, window: true, types: "no"},
 	}},
 	{"layout", "Layout", []example{
 		{id: "glass", title: "Glass", names: "Theme.Backdrop Theme.Glass Theme.Float Theme.SetRoom Theme.SetOpacity Room Corners Theme.CornerTiles Theme.CornerTile", size: image.Pt(640, 250), draw: glass, window: true},
@@ -536,6 +537,26 @@ func codeBlock(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 	return th.Code(gtx, "greet.go", greet, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		return th.SmallIconButton(gtx, &copyIt, "copy", "Copy", true)
 	}))
+}
+
+//doc:end
+
+//doc:spotlight
+var spot = rime.Spotlight{Hint: "Find a note", Open: true}
+
+func spotlightBar(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	notes := []rime.MenuItem{
+		{Icon: "document", Label: "Meeting notes", Hint: "Yesterday", Key: "Work"},
+		{Icon: "document", Label: "Notes from the trip", Hint: "4 days", Key: "Home"},
+		{Icon: "document", Label: "Reading list", Hint: "12 books", Key: "Home"},
+	}
+	// On macOS, rime/spotlight.Window makes a window for it that opens over
+	// other apps and is as high as what it shows. go run ./cmd/spotlight is one.
+	d, at := th.Spotlight(gtx, &spot, notes)
+	if at >= 0 {
+		// open notes[at]
+	}
+	return d
 }
 
 //doc:end

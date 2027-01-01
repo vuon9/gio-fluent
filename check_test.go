@@ -51,6 +51,7 @@ func TestManyItems(t *testing.T) {
 		one, several  = Listbox{}, Listbox{Several: true, Ticks: true, Picked: all}
 		combo, chips  = Combobox{}, Combobox{Several: true, Picked: all[:1000]}
 		palette       Palette
+		spot          = Spotlight{all: true, Open: true}
 		plain, fitted Table
 		code          Code
 		line          = Chart{Series: []Series{{Name: "a", Values: make([]float64, n)}}, Height: 300}
@@ -70,6 +71,7 @@ func TestManyItems(t *testing.T) {
 		{"Combobox", func(gtx layout.Context, th *Theme) { th.Combobox(gtx, &combo, items) }},
 		{"Combobox, 1,000 picked", func(gtx layout.Context, th *Theme) { th.Combobox(gtx, &chips, items) }},
 		{"Command palette", func(gtx layout.Context, th *Theme) { th.Palette(gtx, &palette, items) }},
+		{"Spotlight", func(gtx layout.Context, th *Theme) { th.Spotlight(gtx, &spot, items) }},
 		{"Tree", func(gtx layout.Context, th *Theme) { th.Tree(gtx, &tree) }},
 		{"Code", func(gtx layout.Context, th *Theme) { th.CodeView(gtx, &code) }},
 		{"Line chart", func(gtx layout.Context, th *Theme) { th.LineChart(gtx, &line) }},
