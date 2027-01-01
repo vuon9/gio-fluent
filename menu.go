@@ -1181,8 +1181,7 @@ func (th *Theme) Float(gtx layout.Context, tint color.NRGBA, in layout.Inset, w 
 		glides.drawIn(gtx, th, d.Size, call)
 		return d
 	}
-	th.Frost(gtx, d.Size, RadiusL)
-	Fill(gtx, d.Size, RadiusL, tint)
+	th.frost(gtx, d.Size, RadiusL, tint)
 	call.Add(gtx.Ops)
 	return d
 }
