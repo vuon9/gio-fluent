@@ -1,0 +1,33 @@
+draft A Spotlight, and lists inside the command palette
+		<p class="lead">An app can have a search bar like that of macOS, which opens over any other app. The command palette opens a list inside a command, and see-through Mac windows have clean edges.</p>
+		{{picture "spotlight" "A search bar with four results under it"}}
+
+		<h3>New</h3>
+		<ul>
+			<li><b><code>Spotlight</code>:</b> a search bar that grows to what it finds. On macOS, the package <code>rime/spotlight</code> opens it in a window of its own, over full-screen apps too.</li>
+			<li><b>Lists in the command palette:</b> a command with a <code>Sub</code> opens its list in the same card. Backspace or Esc goes back. With <code>Flat</code>, all lists are one long list.</li>
+			<li><b><code>Field.Inline</code></b> puts the label in the box, before the text, for a slim bar of options.</li>
+			<li><b><code>Field.Colors</code> and <code>Selectable.Colors</code></b> give a text the colors of code.</li>
+			<li><b><code>Theme.Window</code></b> is for an app that colors a see-through window itself, and puts controls straight on it. Hints can be read there, and controls that are off can be seen.</li>
+		</ul>
+
+		<h3>Better</h3>
+		<ul>
+			<li>The command palette is as high as what it found. When nothing has the words you type, it finds names with those letters in order: "clsc" finds "Color schemes".</li>
+			<li>The wheel scrolls past the picked row in the command palette, an <code>Autocomplete</code> and a <code>Combobox</code>.</li>
+			<li>The eye of a password field says "Show" or "Hide" with the label of the field. A long text ends a little before it.</li>
+			<li>The gallery on the web is 3 MB to download, from 4.5 MB, and only after a click.</li>
+		</ul>
+
+		<h3>Fixed</h3>
+		<ul>
+			<li><b>See-through windows on macOS:</b> round edges have no bright rim, and light glass is no longer almost white.</li>
+		</ul>
+
+		<div class="change"><h3>What to change in your app</h3>
+			<p>Most apps have to change nothing. In a see-through window on macOS, colors now mix with what is behind it as in other Mac apps, so look at yours if it has one:</p>
+			<ul>
+				<li>If the app changes its colors to make up for the bright edges, such as a lower alpha for its glass, take that out. Else the glass is too clear.</li>
+				<li>If its controls lie straight on the window, with no <code>Backdrop</code> or pane under them, set <code>Theme.Window</code>. Give <code>Hover</code>, <code>Control</code>, <code>Picked</code> and <code>Pressed</code> solid colors too, or a button hardly shows in the dark theme.</li>
+			</ul>
+			<p>In tests, the button "Show password" has the label of its field now, such as "Show Secret".</p></div>
