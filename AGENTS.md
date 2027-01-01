@@ -49,7 +49,7 @@ Pull requests have no CI. A release publishes `site/` and the gallery to https:/
 - **`scroll.go`**: the bar of a long list, which drags. **`scrollarea.go`**: a part of something larger, which scrolls both ways.
 - **`ease.go`**: how things glide and fade.
 - **`cmd/gallery`**: every part on its own, and the examples made of them.
-- **`site`**: rimeui.dev, with an intro, the docs, and the gallery one click away.
+- **`site`**: rimeui.dev, with an intro, the docs, and the gallery on the home page, one click away.
 - **`internal/gocode`**: colors for Go code, for the gallery only.
 - **`gio`**: our copy of Gio, a module of its own.
 

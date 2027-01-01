@@ -1,5 +1,5 @@
-// Google Analytics for the home page, the docs and the gallery.
-// Visitors in Europe are asked first. The answer ("yes" or "no") is saved as "analytics" and covers all three pages.
+// Google Analytics for the home page and the docs.
+// Visitors in Europe are asked first. The answer ("yes" or "no") is saved as "analytics" and covers them all.
 (() => {
   if (location.hostname !== 'rimeui.dev') return;
   const id = 'G-79DT0WQN9L', key = 'analytics', title = document.currentScript.dataset.title;

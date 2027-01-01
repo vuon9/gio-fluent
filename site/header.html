@@ -25,7 +25,7 @@
 	<button class="button" type="button" aria-expanded="false" aria-controls="contents">Menu</button>
 </header>{{end}}
 
-{{define "pages"}}<a href="/docs/"{{if eq .Page "start"}} aria-current="page"{{end}}>Start</a><a href="/docs/window/"{{if eq .Page "window"}} aria-current="page"{{end}}>A whole window</a><a href="/docs/look/"{{if eq .Page "look"}} aria-current="page"{{end}}>Look and size</a><a href="/docs/components/"{{if eq .Page "components"}} aria-current="page"{{end}}>Components</a><a href="/docs/examples/"{{if eq .Page "examples"}} aria-current="page"{{end}}>Examples</a><a target="_blank" href="/gallery/">Gallery</a><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime">Reference</a>{{end}}
+{{define "pages"}}<a href="/docs/"{{if eq .Page "start"}} aria-current="page"{{end}}>Start</a><a href="/docs/window/"{{if eq .Page "window"}} aria-current="page"{{end}}>A whole window</a><a href="/docs/look/"{{if eq .Page "look"}} aria-current="page"{{end}}>Look and size</a><a href="/docs/components/"{{if eq .Page "components"}} aria-current="page"{{end}}>Components</a><a href="/docs/examples/"{{if eq .Page "examples"}} aria-current="page"{{end}}>Examples</a><a href="/#gallery">Gallery</a><a target="_blank" href="https://pkg.go.dev/github.com/vuon9/rime">Reference</a>{{end}}
 
 {{define "menu-pages"}}	<div class="links pages">{{template "pages" .}}<a href="/changelog/"{{if eq .Page "changelog"}} aria-current="page"{{end}}>Changelog</a></div>{{end}}
 
