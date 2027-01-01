@@ -9,21 +9,10 @@
 	<p class="say">Frosted glass for Go desktop apps.</p>
 	<p class="ways"><a class="button main" data-track="get_started" href="/docs/">{{icon "document_text"}}Get started</a><a class="button" data-track="open_gallery" href="/gallery/">{{icon "flash"}}Try it in the browser</a>{{template "star"}}</p>
 	{{with index .Releases 0}}<p class="news"><a data-track="open_changelog" href="/changelog/"><b>New in {{.Version}}</b> {{.Title}}</a></p>{{end}}
-	<a class="video" data-track="play_video" href="https://www.youtube.com/watch?v=srIl6v8Ubss" aria-label="Play the video, 48 seconds, with music">
-		<img src="/pictures/video.webp" width="1600" height="900" alt="">
-		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>
-	</a>
+	{{video "v0.3.0" "srIl6v8Ubss" "Play the video, 48 seconds, with music"}}
 	<p class="small">The gallery downloads about 3 MB. rime is new, and tested on macOS only.</p>
 </main>
 {{template "foot"}}
-<script>
-	// YouTube loads only once the video is played.
-	document.querySelector(".video").onclick = (e) => {
-		if (e.metaKey || e.ctrlKey) return; // in a new tab, as any link
-		e.preventDefault();
-		e.currentTarget.replaceWith(Object.assign(document.createElement("iframe"), {
-			className: "video", src: "https://www.youtube-nocookie.com/embed/srIl6v8Ubss?autoplay=1&rel=0", allow: "autoplay; fullscreen; picture-in-picture", title: "rime in 48 seconds" }));
-	};
-</script>
+{{template "video-script"}}
 </body>
 </html>

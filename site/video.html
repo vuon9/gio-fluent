@@ -1,0 +1,9 @@
+{{define "video-script"}}<script>
+	// YouTube loads only once the video is played.
+	for (const link of document.querySelectorAll(".video")) link.onclick = (e) => {
+		if (e.metaKey || e.ctrlKey) return; // in a new tab, as any link
+		e.preventDefault();
+		link.replaceWith(Object.assign(document.createElement("iframe"), {
+			className: "video", src: `https://www.youtube-nocookie.com/embed/${new URL(link.href).searchParams.get("v")}?autoplay=1&rel=0`, allow: "autoplay; fullscreen; picture-in-picture", title: "A video of rime" }));
+	};
+</script>{{end}}

@@ -1,40 +1,33 @@
 2026-12-31 Colors for a whole app, and for its code
 		<p class="lead">One line of code gives an app a color scheme, and there are 18 to pick from, each in dark and light. Code has 20 themes of its own, from the most installed ones of VS Code. Tables, tags and notifications look more finished without extra work.</p>
-		<div class="views">
-			<figure data-name="Hoi An">{{picture "hoi-an" "A table of runs in the colors of Hoi An"}}</figure>
-			<figure data-name="Dreamy">{{picture "dreamy" "The same table in the colors of Dreamy"}}</figure>
-			<figure data-name="Dracula">{{picture "dracula" "The same table in the colors of Dracula"}}</figure>
-			<figure data-name="Synthwave">{{picture "synthwave" "The same table in the colors of Synthwave"}}</figure>
-		</div>
-		<h3>18 color schemes</h3>
-		<p>They are moods, places, famous themes and pop culture. <code>th.SetScheme(rime.SchemeHoiAn)</code> sets the accent, the glass, the text and the light behind the glass, and an app can make a scheme of its own. The <a target="_blank" href="/gallery/">gallery</a> shows them all.</p>
+		{{picture "hoi-an" "A table of runs in the colors of Hoi An"}}
 
-		<article>{{picture "code" "The same few lines of code in four themes"}}
-			<div><h3>Code in the colors you know</h3><p>GitHub, Dracula, Catppuccin, Tokyo Night and 16 more, with any color scheme. A color that is hard to read on the glass gets lighter or darker by itself.</p></div></article>
-		<article>{{picture "tags" "Tags in five colors, one for each kind"}}
-			<div><h3>A color for each kind of thing</h3><p><code>Theme.Hue</code> gives a tag, a dot or a meter one of the 8 colors that charts have, and its text can be read in dark and light.</p></div></article>
-		<article>{{picture "form" "A dialog with a form to invite somebody"}}
-			<div><h3>A form in a dialog</h3><p>Give a <code>Dialog</code> its <code>Form</code>. While a field is wrong, the main button goes to that field and the dialog stays open.</p></div></article>
+		<h3>New</h3>
+		<ul>
+			<li><b>18 color schemes:</b> <code>th.SetScheme(rime.SchemeHoiAn)</code> sets the accent, the glass, the text and the light behind the glass. An app can make its own. The <a target="_blank" href="/gallery/">gallery</a> shows them all.</li>
+			<li><b>20 themes for code:</b> GitHub, Dracula, Catppuccin, Tokyo Night and 16 more, with any color scheme.</li>
+			<li><b><code>Theme.Hue</code></b> gives a tag, a dot or a meter one of the 8 colors that charts have.</li>
+			<li><b>A form in a dialog:</b> give a <code>Dialog</code> its <code>Form</code>. While a field is wrong, the main button goes to it and the dialog stays open.</li>
+			<li><b><code>Theme.RingOf</code></b> draws a ring around something, such as the time that is left.</li>
+			<li><b><code>Theme.PictureButton</code></b> is a picture to press, one of a few to choose from.</li>
+		</ul>
 
-		<div class="two">
-			<div><h3>Better</h3>
-				<ul>
-					<li>A table column with <code>Fit</code> is as wide as its text, for dates, sums and states.</li>
-					<li><code>Theme.RingOf</code> draws a ring around something, such as the time that is left.</li>
-					<li><code>Theme.PictureButton</code> is a picture to press, one of a few to choose from.</li>
-					<li>A mouse wheel glides in a browser too. In Safari, in Firefox on macOS, and on a zoomed page it still jumps at times.</li>
-					<li>The docs have one page of Markdown for each component, for coding agents, and say how to make a Mac app that opens with a double click.</li>
-				</ul></div>
-			<div><h3>Fixed</h3>
-				<ul>
-					<li>Emoji show on macOS, and no longer as empty boxes.</li>
-					<li>Vietnamese letters in code on macOS come from one font, the Mac's own code font.</li>
-					<li>Notes, menus and popovers stay in the window when a shortcut opens them.</li>
-					<li><code>SetCorners("rounded")</code> and <code>SetSize("roomy")</code> work, as the docs say.</li>
-					<li>A form that was sent and cleared no longer shows errors at once.</li>
-					<li>A list searched by a field is no longer one frame late.</li>
-				</ul></div>
-		</div>
+		<h3>Better</h3>
+		<ul>
+			<li>A table column with <code>Fit</code> is as wide as its text, for dates, sums and states.</li>
+			<li>A mouse wheel glides in a browser too. In Safari, in Firefox on macOS, and on a zoomed page it still jumps at times.</li>
+			<li>The docs have one page of Markdown for each component, for coding agents.</li>
+		</ul>
+
+		<h3>Fixed</h3>
+		<ul>
+			<li>Emoji show on macOS, and no longer as empty boxes.</li>
+			<li>Vietnamese letters in code on macOS come from one font, the Mac's own code font.</li>
+			<li>Notes, menus and popovers stay in the window when a shortcut opens them.</li>
+			<li><code>SetCorners("rounded")</code> and <code>SetSize("roomy")</code> work, as the docs say.</li>
+			<li>A form that was sent and cleared no longer shows errors at once.</li>
+			<li>A list searched by a field is no longer one frame late.</li>
+		</ul>
 
 		<div class="change"><h3>What looks different in your app</h3>
 			<p>No name is gone, so an app builds as before. These look different after the update:</p>
