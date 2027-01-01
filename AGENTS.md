@@ -134,6 +134,8 @@ site/notes.sh v0.3.0
 - **What moves goes in a video on YouTube**, never in a file here. `{{video "srIl6v8Ubss" "Play the video, 48 seconds, with music"}}` takes its id, and shows `site/pictures/v0.3.0/video.webp` until it is played. The home page has the newest one, in `site/intro.html`.
 - **Leave the dark pictures of a version that is out.** Its release on GitHub shows them from rimeui.dev.
 
+Do not ask Go for a version before its tags are there, such as with `go get`. Go's proxy then keeps "not found" for up to 30 minutes, and the release waits for that.
+
 If it fails on the way, run its failed jobs again, not a new run: the tags that are there stay.
 
 ## The artifact of a pull request
