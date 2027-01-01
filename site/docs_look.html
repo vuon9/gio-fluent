@@ -11,6 +11,7 @@
 {{template "picture" (example "sizes")}}
 	<p>This switch lets a person pick:</p>
 	<pre><code>{{code .SizeSwitch}}</code></pre>
+	<p>A table can have a size of its own, for many rows in an app that is roomy: <code>rime.Table{Size: "compact"}</code>. Its rows are 42 high in roomy, 30 in compact and 26 in dense, and its text stays as large as the app's.</p>
 	<p>For your own layout, use the steps from <code>rime.SpaceXXS</code> to <code>rime.SpaceXL</code>, heights such as <code>rime.RowHeight</code>, and text sizes such as <code>rime.Body</code>. They follow the size. They are variables, so read them in each frame, and do not keep a copy.</p>
 
 	<h2 id="gap">The gap between panes</h2>

@@ -45,10 +45,8 @@ var (
 	RowHeight      unit.Dp // a Row
 	TitleBarHeight unit.Dp // a TitleBar, and the side column's top row
 
-	twoLines   unit.Dp // a row of a Group, and a ListItem with something under its name
-	rowHeight  unit.Dp // of a Table
-	headHeight unit.Dp // the titles of a Table
-	dayCell    unit.Dp // a day of a calendar, as wide as high
+	twoLines unit.Dp // a row of a Group, and a ListItem with something under its name
+	dayCell  unit.Dp // a day of a calendar, as wide as high
 )
 
 // The sizes of text, of the Fluent type ramp.
@@ -103,7 +101,7 @@ var sizes = map[Size]sizeSet{
 	"dense": {
 		space:   [8]unit.Dp{2, 2, 2, 4, 4, 6, 8, 12},
 		control: 22, small: 20, row: 24, title: 32,
-		twoLines: 34, tableRow: 24, tableHead: 24, day: 28,
+		twoLines: 34, tableRow: 26, tableHead: 26, day: 28,
 		caption: 11, list: 12, body: 13, subtitle: 15, heading: 18, codeHeight: 17,
 		round: .5, gap: "none",
 	},
@@ -157,7 +155,7 @@ func measure() {
 	SpaceXXS, SpaceXS, SpaceSNudge, SpaceS = s.space[0], s.space[1], s.space[2], s.space[3]
 	SpaceMNudge, SpaceM, SpaceL, SpaceXL = s.space[4], s.space[5], s.space[6], s.space[7]
 	ControlHeight, SmallHeight, RowHeight, TitleBarHeight = s.control, s.small, s.row, s.title
-	twoLines, rowHeight, headHeight, dayCell = s.twoLines, s.tableRow, s.tableHead, s.day
+	twoLines, dayCell = s.twoLines, s.day
 	Caption, List, Body, Subtitle, Title, codeHeight = s.caption, s.list, s.body, s.subtitle, s.heading, s.codeHeight
 
 	gap := gaps[picked.gap]
