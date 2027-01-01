@@ -570,10 +570,13 @@ func palette(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		{Label: "Go to", Heading: true},
 		{Icon: "chat", Label: "Sessions"},
 		{Icon: "settings", Label: "Settings", Key: "⌘,"},
+		{Icon: "image", Label: "Theme", Sub: []rime.MenuItem{{Label: "Dark"}, {Label: "Light"}}},
 	}
 	switch th.Palette(gtx, &find, commands) {
 	case 1:
 		// show the sessions
+	case 3:
+		// use the theme find.SubPath[0]
 	}
 	return layout.Dimensions{Size: gtx.Constraints.Max}
 }

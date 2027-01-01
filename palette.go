@@ -3,7 +3,6 @@ package rime
 import (
 	"image"
 	"slices"
-	"strings"
 	"time"
 
 	"gioui.org/io/event"
@@ -15,20 +14,32 @@ import (
 	"gioui.org/widget"
 )
 
-// Palette finds a command by typing a part of its name, over the whole window.
-// Up and Down move, Enter runs, and Esc or a click beside it closes.
+// Palette finds a command by typing a part of its name, or some of its letters in
+// order, over the whole window. It is as high as what it found. Up and Down move,
+// Enter runs, and Esc or a click beside it closes.
+//
+// A command with a Sub opens the list of those instead, in the same card. Its name
+// then stands before what is typed. Backspace with nothing typed, Esc, or a click
+// on that name goes back. Typing finds what is in those lists from outside too.
 type Palette struct {
 	Hint string // in the empty search box
 	Open bool
 
-	finder
-	search   widget.Editor
-	scrim    widget.Clickable
-	shown    bool
-	fence    fence
-	since    time.Time
-	searched string
-	back     event.Tag // what had the keys before
+	// Flat shows the items in all lists as one long list, with the names of the lists
+	// before them. Without it, each list opens on its own.
+	Flat bool
+
+	// SubPath is the item picked in the list inside the returned one, its Sub, then
+	// the one in the list inside that, and so on. It is empty for one with no list.
+	SubPath []int
+
+	lookup
+	scrim widget.Clickable
+	shown bool
+	fence fence
+	since time.Time
+	back  event.Tag // what had the keys before
+	high  Ease      // of the card, which glides to what was found
 }
 
 // finder is a list of the items that were found, and the picked one of them.
@@ -38,29 +49,18 @@ type finder struct {
 	at   int                // the picked one of those that can be, or -1
 	ptr  image.Point
 	cols int // how many are in a row, 0 for one
+
+	// As the last frame left it. After a turn of the wheel the picked one is that
+	// under the pointer, and it does not hold the list where it is.
+	was    int
+	pos    layout.Position
+	turned bool
 }
 
 // Show opens it, with nothing typed.
 func (p *Palette) Show() {
-	p.Open, p.shown, p.at, p.searched = true, false, 0, ""
-	p.search.SetText("")
-	p.list.Position = layout.Position{}
-}
-
-// found is the commands that have every word of what is typed, in their name
-// or their hint. Headings are only there while nothing is typed.
-func (p *Palette) found(cmds []MenuItem) []int {
-	typed := p.search.Text()
-	var out []int
-	for i, c := range cmds {
-		if strings.TrimSpace(typed) != "" && c.Heading {
-			continue
-		}
-		if c.has(typed) {
-			out = append(out, i)
-		}
-	}
-	return out
+	p.Open, p.shown = true, false
+	p.clear()
 }
 
 // Palette lays out p, last in the window. It returns the command run in this
@@ -74,21 +74,18 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 		gtx.Execute(key.FocusCmd{Tag: &p.search})
 	}
 	p.search.SingleLine = true
-	p.rows = grown(p.rows, len(cmds))
-	found := p.found(cmds)
-	can := slices.DeleteFunc(slices.Clone(found), func(i int) bool { return cmds[i].Heading || cmds[i].Off })
-	run, esc := p.keys(gtx, &p.search, can, th.onTop(p))
-	for _, i := range can {
-		if p.rows[i].Clicked(gtx) {
-			run = i
-		}
-	}
-	if run >= 0 || esc || p.scrim.Clicked(gtx) {
+	path, closes := p.take(gtx, p.look(cmds, false, p.Flat), th.onTop(p))
+	if closes || p.scrim.Clicked(gtx) {
 		p.Open = false
 		th.giveBack(gtx, p.back)
 		gtx.Execute(op.InvalidateCmd{})
-		return run
+		if path == nil {
+			return -1
+		}
+		p.SubPath = path[1:]
+		return path[0]
 	}
+	s := p.look(cmds, false, p.Flat)
 	th.l.last = p
 	size := gtx.Constraints.Max
 	g := gtx
@@ -100,7 +97,7 @@ func (th *Theme) Palette(gtx layout.Context, p *Palette, cmds []MenuItem) int {
 	defer p.fence.open(gtx, &p.search, &p.search)()
 	gtx.Constraints = layout.Constraints{Max: image.Pt(min(size.X-gtx.Dp(2*windowRoom), gtx.Dp(paletteWide)), min(size.Y*3/4, gtx.Dp(paletteHigh)))}
 	defer op.Offset(image.Pt((size.X-gtx.Constraints.Max.X)/2, size.Y/8)).Push(gtx.Ops).Pop()
-	Appear(gtx, p.since, func(gtx layout.Context) layout.Dimensions { return th.paletteCard(gtx, p, cmds, found, can) })
+	Appear(gtx, p.since, func(gtx layout.Context) layout.Dimensions { return th.paletteCard(gtx, p, s) })
 	if p.search.Text() != p.searched {
 		p.searched, p.at = p.search.Text(), 0
 		p.list.Position = layout.Position{}
@@ -142,47 +139,65 @@ func (p *finder) keys(gtx layout.Context, tag event.Tag, can []int, top bool) (r
 	}
 }
 
-func (th *Theme) paletteCard(gtx layout.Context, p *Palette, cmds []MenuItem, found, can []int) layout.Dimensions {
+func (th *Theme) paletteCard(gtx layout.Context, p *Palette, s sight) layout.Dimensions {
+	esc := "Esc to close"
+	if len(p.steps) > 0 {
+		esc = "Esc to go back"
+	}
 	m := op.Record(gtx.Ops)
-	size := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+	g := gtx
+	g.Constraints.Min = image.Point{}
+	foot := layout.Flex{Axis: layout.Vertical}.Layout(g,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: SpaceS, Bottom: SpaceMNudge, Left: SpaceXL}.Layout(gtx, th.Line(Caption, th.Fg3, "Up and Down to move, Enter to run, "+esc).Layout)
+		})).Size.Y
+	drawFoot := m.Stop()
+	m = op.Record(gtx.Ops)
+	g.Constraints.Max.Y -= foot
+	size := layout.Flex{Axis: layout.Vertical}.Layout(g,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: SpaceL, Bottom: SpaceL, Left: SpaceXL, Right: SpaceXL}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return Icon(gtx, "search", icon20, th.Fg3) }),
 					layout.Rigid(layout.Spacer{Width: SpaceM}.Layout),
-					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						e := th.Editor(&p.search, p.Hint)
-						e.TextSize = Subtitle
-						return e.Layout(gtx)
-					}))
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.box(gtx, &p.lookup, s, p.Hint, Subtitle) }))
 			})
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Min = gtx.Constraints.Max
+			gtx.Constraints.Min.Y = 0
 			return layout.Inset{Top: SpaceS, Bottom: SpaceS, Left: SpaceS, Right: SpaceXS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				if len(found) == 0 {
+				if len(s.found) == 0 {
+					gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, 4*gtx.Dp(RowHeight))
 					return th.Empty(gtx, "search", "Nothing found", "Try another word.")
 				}
-				return th.found(gtx, &p.finder, cmds, found, can)
+				return th.found(gtx, &p.finder, s.all, s.found, s.can)
 			})
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Divider(gtx, false) }),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: SpaceS, Bottom: SpaceMNudge, Left: SpaceXL}.Layout(gtx, th.Line(Caption, th.Fg3, "Up and Down to move, Enter to run, Esc to close").Layout)
 		})).Size
 	call := m.Stop()
+	if p.since == gtx.Now { // it opens as high as it is
+		p.high.From(float32(size.Y+foot), gtx.Now)
+	}
+	size.Y = int(p.high.Step(gtx, float32(size.Y+foot), appearFor/3) + .5)
 	th.Frost(gtx, size, RadiusX)
 	defer clip.Rect{Max: size}.Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, p) // takes the clicks beside its rows
+	rows := clip.Rect{Max: image.Pt(size.X, size.Y-foot)}.Push(gtx.Ops)
 	call.Add(gtx.Ops)
+	rows.Pop()
+	defer op.Offset(image.Pt(0, size.Y-foot)).Push(gtx.Ops).Pop()
+	drawFoot.Add(gtx.Ops)
 	return layout.Dimensions{Size: size}
 }
 
 // found lists the items that were found, of which can can be picked.
 func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, can []int) layout.Dimensions {
 	p.list.Axis = layout.Vertical
-	if ptr := th.Pointer(); ptr != p.ptr { // the pointer picks when it moves, not when the list does under it
+	if p.at != p.was || p.list.Position != p.pos { // by a key, or as it opened or what is typed changed
+		p.turned = false
+	}
+	if ptr := th.Pointer(); ptr != p.ptr || p.turned { // not when a key moves the list under it
 		p.ptr = ptr
 		if i := slices.IndexFunc(can, func(i int) bool { return p.rows[i].Hovered() }); i >= 0 {
 			p.at = i
@@ -193,9 +208,10 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 		picked = can[p.at]
 	}
 	rows := inRows(cmds, found, p.cols)
-	if row := slices.IndexFunc(rows, func(r []int) bool { return slices.Contains(r, picked) }); picked >= 0 && row >= 0 {
+	if row := slices.IndexFunc(rows, func(r []int) bool { return slices.Contains(r, picked) }); picked >= 0 && row >= 0 && !p.turned {
 		intoView(&p.list.List, row, p.at == 0)
 	}
+	was := p.list.Position
 	one := func(gtx layout.Context, i int) layout.Dimensions {
 		if cmds[i].Heading {
 			return th.menuItem(gtx, &p.rows[i], cmds[i], false)
@@ -234,6 +250,10 @@ func (th *Theme) found(gtx layout.Context, p *finder, cmds []MenuItem, found, ca
 	})
 	d.Size.X = gtx.Constraints.Max.X
 	th.scrollThumb(gtx, &p.list.List, len(rows), d.Size)
+	if now := p.list.Position; was.First == p.pos.First && was.Offset == p.pos.Offset && (now.First != was.First || now.Offset != was.Offset) {
+		p.turned = true
+	}
+	p.was, p.pos = p.at, p.list.Position
 	return d
 }
 
