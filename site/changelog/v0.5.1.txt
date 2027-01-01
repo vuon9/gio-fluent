@@ -1,0 +1,4 @@
+Code can close its blocks (#138)
+The gallery runs on the home page of rimeui.dev (#137)
+A card with a tint keeps its edge (#135)
+Dark text on light is as strong as light text on dark (#136)
