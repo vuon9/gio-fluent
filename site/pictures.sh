@@ -15,4 +15,8 @@ done
 for f in "$tmp"/*-dark.png "$tmp"/*-light.png; do
 	cwebp -quiet -q 82 "$f" -o "site/pictures/$(basename "$f" .png).webp"
 done
+START=$tmp go test -count=1 -run TestStartPicture ./cmd/gallery
+for f in start start-phone; do
+	cwebp -quiet -q 82 "$tmp/$f.png" -o "site/pictures/$f.webp"
+done
 rm -r "$tmp"

@@ -48,7 +48,7 @@ func TestPages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if m := regexp.MustCompile(`<a href="(?:https://|/gallery/)[^"]*"`).FindString(string(b)); m != "" {
+		if m := regexp.MustCompile(`<a href="https://[^"]*"`).FindString(string(b)); m != "" {
 			t.Errorf("%s: %s does not say that it opens another page, with target=_blank", page, m)
 		}
 		if !strings.Contains(string(b), style) {
@@ -64,7 +64,7 @@ func TestPages(t *testing.T) {
 		for _, m := range regexp.MustCompile(`(?:href|src|srcset)="([^"]+)"`).FindAllStringSubmatch(string(b), -1) {
 			to := m[1]
 			switch {
-			case strings.HasPrefix(to, "https://"), to == "/gallery/":
+			case strings.HasPrefix(to, "https://"):
 			case strings.HasPrefix(to, "#"):
 				if !strings.Contains(string(b), `id="`+to[1:]+`"`) {
 					t.Errorf("%s: nothing is at %s", page, to)
@@ -106,13 +106,6 @@ func TestLinkPreview(t *testing.T) {
 	if err := write(out); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile("../cmd/gallery/web/index.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := put(out, "gallery/index.html", b); err != nil {
-		t.Fatal(err)
-	}
 	for path, title := range map[string]string{
 		"":                 "rime: UI components for Go desktop apps",
 		"docs/":            "Get started: rime docs for Go desktop apps",
@@ -121,7 +114,6 @@ func TestLinkPreview(t *testing.T) {
 		"docs/components/": "Components: rime docs",
 		"docs/examples/":   "Examples: rime docs",
 		"changelog/":       "Changelog: what's new in rime for Go",
-		"gallery/":         "Gallery: try rime's Go UI components in the browser",
 	} {
 		t.Run("/"+path, func(t *testing.T) {
 			b, err := os.ReadFile(filepath.Join(out, path, "index.html"))
@@ -195,7 +187,7 @@ func TestAllNames(t *testing.T) {
 	}
 }
 
-// Search engines find every page, and the gallery.
+// Search engines find every page.
 func TestSearchFiles(t *testing.T) {
 	root = os.DirFS("..")
 	out := t.TempDir()
@@ -218,7 +210,6 @@ Sitemap: https://rimeui.dev/sitemap.xml
 	<url><loc>https://rimeui.dev/docs/components/</loc></url>
 	<url><loc>https://rimeui.dev/docs/examples/</loc></url>
 	<url><loc>https://rimeui.dev/changelog/</loc></url>
-	<url><loc>https://rimeui.dev/gallery/</loc></url>
 </urlset>
 `,
 	} {
@@ -251,10 +242,8 @@ func TestLLMs(t *testing.T) {
 		}
 	}
 	for _, m := range regexp.MustCompile(`\]\(`+address+`([^)]*)\)`).FindAllStringSubmatch(string(b), -1) {
-		if m[1] == "gallery/" { // built apart
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(out, m[1])); err != nil {
+		file, _, _ := strings.Cut(m[1], "#")
+		if _, err := os.Stat(filepath.Join(out, file)); err != nil {
 			t.Errorf("%s is not there", m[1])
 		}
 	}
