@@ -138,7 +138,7 @@ const (
 	TypeRedrawLen           = 1 + 8
 	TypeImageLen            = 1 + 1
 	TypePaintLen            = 1
-	TypeColorLen            = 1 + 4
+	TypeColorLen            = 1 + 4 + 1
 	TypeLinearGradientLen   = 1 + 8*2 + 4*2
 	TypePassLen             = 1
 	TypePopPassLen          = 1

@@ -43,6 +43,13 @@ type ColorOp struct {
 	Color color.NRGBA
 }
 
+// InkOp sets the brush to the color of a text or an icon, which the clip area
+// is the outline of. Edges blend in linear light, which makes dark letters
+// look thinner than light ones, so those of a dark color get stronger.
+type InkOp struct {
+	Color color.NRGBA
+}
+
 // LinearGradientOp sets the brush to a gradient starting at stop1 with color1 and
 // ending at stop2 with color2.
 type LinearGradientOp struct {
@@ -125,13 +132,18 @@ func (i ImageOp) Add(o *op.Ops) {
 	data[1] = byte(i.Filter)
 }
 
-func (c ColorOp) Add(o *op.Ops) {
+func (c ColorOp) Add(o *op.Ops) { addColor(o, c.Color, 0) }
+
+func (i InkOp) Add(o *op.Ops) { addColor(o, i.Color, 1) }
+
+func addColor(o *op.Ops, c color.NRGBA, ink byte) {
 	data := ops.Write(&o.Internal, ops.TypeColorLen)
 	data[0] = byte(ops.TypeColor)
-	data[1] = c.Color.R
-	data[2] = c.Color.G
-	data[3] = c.Color.B
-	data[4] = c.Color.A
+	data[1] = c.R
+	data[2] = c.G
+	data[3] = c.B
+	data[4] = c.A
+	data[5] = ink
 }
 
 func (c LinearGradientOp) Add(o *op.Ops) {
