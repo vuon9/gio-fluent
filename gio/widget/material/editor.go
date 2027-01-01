@@ -55,10 +55,10 @@ func Editor(th *Theme, editor *widget.Editor, hint string) EditorStyle {
 func (e EditorStyle) Layout(gtx layout.Context) layout.Dimensions {
 	// Choose colors.
 	textColorMacro := op.Record(gtx.Ops)
-	paint.ColorOp{Color: e.Color}.Add(gtx.Ops)
+	paint.InkOp{Color: e.Color}.Add(gtx.Ops)
 	textColor := textColorMacro.Stop()
 	hintColorMacro := op.Record(gtx.Ops)
-	paint.ColorOp{Color: e.HintColor}.Add(gtx.Ops)
+	paint.InkOp{Color: e.HintColor}.Add(gtx.Ops)
 	hintColor := hintColorMacro.Stop()
 	selectionColorMacro := op.Record(gtx.Ops)
 	paint.ColorOp{Color: blendDisabledColor(!gtx.Enabled(), e.SelectionColor)}.Add(gtx.Ops)

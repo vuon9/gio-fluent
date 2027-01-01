@@ -399,7 +399,7 @@ func (e *textView) PaintText(gtx layout.Context, material op.CallOp) {
 			return material
 		}
 		m := op.Record(gtx.Ops)
-		paint.ColorOp{Color: spans[0].Color}.Add(gtx.Ops)
+		paint.InkOp{Color: spans[0].Color}.Add(gtx.Ops)
 		return m.Stop()
 	}
 	it.material = next()

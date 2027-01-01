@@ -321,7 +321,7 @@ func (l codeLook) ink(gtx layout.Context, r codeRow, at image.Point, colorAt fun
 		g := r.glyphs[i:j]
 		base := (l.height-(g[0].Ascent+g[0].Descent).Ceil())/2 + g[0].Ascent.Ceil()
 		off := op.Affine(f32.AffineId().Offset(f32.Pt(float32(at.X)+float32(g[0].X)/64, float32(at.Y+base)))).Push(gtx.Ops)
-		paint.FillShape(gtx.Ops, c, clip.Outline{Path: l.shaper.Shape(g)}.Op())
+		ink(gtx, c, clip.Outline{Path: l.shaper.Shape(g)}.Op())
 		if call := l.shaper.Bitmaps(g); call != (op.CallOp{}) {
 			call.Add(gtx.Ops)
 		}

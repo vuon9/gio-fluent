@@ -33,6 +33,13 @@ func Fill(gtx layout.Context, size image.Point, r unit.Dp, c color.NRGBA) {
 	paint.FillShape(gtx.Ops, c, Shape(gtx, size, r))
 }
 
+// ink paints a text or an icon, as strong on light as on dark.
+func ink(gtx layout.Context, c color.NRGBA, shape clip.Op) {
+	defer shape.Push(gtx.Ops).Pop()
+	paint.InkOp{Color: c}.Add(gtx.Ops)
+	paint.PaintOp{}.Add(gtx.Ops)
+}
+
 // Border draws a rounded rectangle's edge, 1dp wide, inside size.
 func Border(gtx layout.Context, size image.Point, r unit.Dp, c color.NRGBA) {
 	paint.FillShape(gtx.Ops, c, ring(gtx, size, r, 1))
