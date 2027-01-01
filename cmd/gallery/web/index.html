@@ -23,33 +23,59 @@
 	a, header button { color: #b9c8ff; }
 	header button { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
 	:root { --analytics-bg: #1c2030; --analytics-ink: #f5f5f7; --analytics-line: #fff3; }
-	#status { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+	#giowindow:has(#status) { height: 100%; background: url(/pictures/page-agent-chat-dark.webp) 0 40px / cover no-repeat; }
+	#status { position: absolute; inset: 40px 0 0; margin: auto; width: fit-content; height: fit-content; padding: 28px 36px; border-radius: 24px; box-shadow: 0 0 0 1px #fff3, 0 16px 48px #0008; background: #1c1f2ee0; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); text-align: center; }
+	#status p { margin: 0; }
+	#start + p { margin-top: 14px; color: #b8b8c2; }
+	#start { padding: 12px 28px; border: 0; border-radius: 99px; background: #3a63d8; color: #fff; font: 600 17px/1.5 system-ui, sans-serif; cursor: pointer; }
+	#start:hover { background: #3154b8; }
+	#start:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 </style>
 <script src="/analytics.js" defer></script>
 </head>
 <body>
 <header><a href="/"><strong>rime</strong></a><span>This gallery is a Go program.</span><button type="button" data-analytics-choice hidden>Cookies</button><a href="/docs/">Docs</a><a href="https://github.com/vuon9/rime">GitHub</a></header>
-<div id="giowindow"><p id="status">Loading the gallery, about 4 MB</p></div>
+<div id="giowindow"><div id="status"><button type="button" id="start" data-track="start_gallery">Start the gallery</button><p role="status">It downloads about 3 MB, and your browser keeps it for the next time.</p></div></div>
 <script src="wasm_exec.js"></script>
+<script src="xz-decompress.min.js"></script>
 <script>
-	const status = document.getElementById("status");
+	const status = document.getElementById("status"), start = document.getElementById("start"), say = status.querySelector("p");
 	const failed = (err) => {
 		console.error(err);
-		status.textContent = "The gallery could not start in this browser. It needs WebAssembly and WebGL.";
+		say.textContent = "The gallery could not start in this browser. It needs WebAssembly and WebGL.";
 	};
 	// Gio hears the keys in its hidden textarea, which has them only while something is typed in.
 	addEventListener("keydown", (e) => {
-		if (e.key === "k" && (e.metaKey || e.ctrlKey)) e.preventDefault(); // not the browser's own search
 		const gio = document.querySelector("textarea");
-		if (e.target !== document.body || !gio) return;
+		if (!gio) return;
+		if (e.key === "k" && (e.metaKey || e.ctrlKey)) e.preventDefault(); // not the browser's own search
+		if (e.target !== document.body) return;
 		gio.focus();
 		gio.dispatchEvent(new KeyboardEvent("keydown", e));
 	});
-	const go = new Go();
-	WebAssembly.instantiateStreaming(fetch("gallery.wasm"), go.importObject).then(({ instance }) => {
-		status.remove();
-		return go.run(instance);
-	}).catch(failed);
+	// xz makes it a quarter smaller than GitHub Pages and Cloudflare do, but no browser unpacks xz itself.
+	const file = "gallery.wasm.xz"; // build.sh adds its version
+	async function wasm() {
+		const kept = await window.caches?.open("gallery").catch(() => {}); // none where the browser blocks storage
+		const last = await kept?.match(file);
+		if (last) return last;
+		const { body } = await fetch(file);
+		const unpacked = new Response(new window["xz-decompress"].XzReadableStream(body), { headers: { "Content-Type": "application/wasm" } });
+		if (kept) {
+			for (const old of await kept.keys()) await kept.delete(old);
+			kept.put(file, unpacked.clone()).catch(console.warn);
+		}
+		return unpacked;
+	}
+	start.onclick = () => {
+		start.remove();
+		say.textContent = "Loading the gallery";
+		const go = new Go();
+		WebAssembly.instantiateStreaming(wasm(), go.importObject).then(({ instance }) => {
+			status.remove();
+			return go.run(instance);
+		}).catch(failed);
+	};
 </script>
 </body>
 </html>
