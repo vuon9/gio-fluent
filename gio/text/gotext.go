@@ -356,9 +356,55 @@ func (s *shaperImpl) vary(face *font.Face) *font.Face {
 	return v
 }
 
+// use makes f the font that ResolveFace looks for.
+func (s *shaperImpl) use(f giofont.Font) {
+	s.weight = f.Weight
+	families := s.defaultFaces
+	if f.Typeface != "" {
+		parsed, err := s.parser.parse(string(f.Typeface))
+		if err != nil {
+			s.logger.Printf("Unable to parse typeface %q: %v", f.Typeface, err)
+		} else {
+			families = parsed
+		}
+	}
+	s.fontMap.SetQuery(fontscan.Query{
+		Families: families,
+		Aspect:   opentype.FontToDescription(f).Aspect,
+	})
+}
+
+// splitByFont cuts inputs where the font changes, and gives each part its own. The
+// inputs come from the whole text, so that the direction of a part does not
+// depend on where the fonts change.
+func (s *shaperImpl) splitByFont(inputs []shaping.Input, params Parameters) (all []shaping.Input) {
+	fonts, from := params.Fonts, 0 // from is where the first one starts
+	for _, in := range inputs {
+		for in.RunStart < in.RunEnd {
+			for len(fonts) > 0 && from+fonts[0].Runes <= in.RunStart {
+				from += fonts[0].Runes
+				fonts = fonts[1:]
+			}
+			part, now := in, FontSpan{Font: params.Font, PxPerEm: params.PxPerEm}
+			if len(fonts) > 0 {
+				now = fonts[0]
+				part.RunEnd = min(in.RunEnd, from+now.Runes)
+			}
+			s.use(now.Font)
+			part.Face, part.Size = nil, now.PxPerEm
+			all = append(all, shaping.SplitByFace(part, s)...)
+			in.RunStart = part.RunEnd
+		}
+	}
+	return all
+}
+
 // shapeText invokes the text shaper and returns the raw text data in the shaper's native
-// format. It does not wrap lines.
-func (s *shaperImpl) shapeText(ppem fixed.Int26_6, lc system.Locale, txt []rune) []shaping.Output {
+// format. It does not wrap lines. It takes the font, the size, the language and the Fonts
+// of params.
+func (s *shaperImpl) shapeText(params Parameters, txt []rune) []shaping.Output {
+	s.use(params.Font)
+	ppem, lc := params.PxPerEm, params.Locale
 	lcfg := langConfig{
 		Language:  language.NewLanguage(lc.Language),
 		Direction: mapDirection(lc.Direction),
@@ -372,6 +418,9 @@ func (s *shaperImpl) shapeText(ppem fixed.Int26_6, lc system.Locale, txt []rune)
 		input.Face = s.faces[0]
 	}
 	inputs := s.segmenter.Split(input, s)
+	if len(params.Fonts) > 0 && len(txt) > 0 {
+		inputs = s.splitByFont(inputs, params)
+	}
 	// Shape all inputs.
 	if needed := len(inputs) - len(s.outScratchBuf); needed > 0 {
 		s.outScratchBuf = slices.Grow(s.outScratchBuf, needed)
@@ -443,30 +492,16 @@ func (s *shaperImpl) shapeAndWrapText(params Parameters, txt []rune) (_ []shapin
 		BreakPolicy:                   wrapPolicyToGoText(params.WrapPolicy),
 		DisableTrailingWhitespaceTrim: params.DisableSpaceTrim,
 	}
-	s.weight = params.Font.Weight
-	families := s.defaultFaces
-	if params.Font.Typeface != "" {
-		parsed, err := s.parser.parse(string(params.Font.Typeface))
-		if err != nil {
-			s.logger.Printf("Unable to parse typeface %q: %v", params.Font.Typeface, err)
-		} else {
-			families = parsed
-		}
-	}
-	s.fontMap.SetQuery(fontscan.Query{
-		Families: families,
-		Aspect:   opentype.FontToDescription(params.Font).Aspect,
-	})
 	if wc.TruncateAfterLines > 0 {
 		if len(params.Truncator) == 0 {
 			params.Truncator = "…"
 		}
 		// We only permit a single run as the truncator, regardless of whether more were generated.
 		// Just use the first one.
-		wc.Truncator = s.shapeText(params.PxPerEm, params.Locale, []rune(params.Truncator))[0]
+		wc.Truncator = s.shapeText(Parameters{Font: params.Font, PxPerEm: params.PxPerEm, Locale: params.Locale}, []rune(params.Truncator))[0]
 	}
 	// Wrap outputs into lines.
-	return s.wrapper.WrapParagraph(wc, params.MaxWidth, txt, shaping.NewSliceIterator(s.shapeText(params.PxPerEm, params.Locale, txt)))
+	return s.wrapper.WrapParagraph(wc, params.MaxWidth, txt, shaping.NewSliceIterator(s.shapeText(params, txt)))
 }
 
 // replaceControlCharacters replaces problematic unicode

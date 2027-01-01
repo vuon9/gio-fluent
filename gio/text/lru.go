@@ -161,6 +161,7 @@ type layoutKey struct {
 	wrapPolicy         WrapPolicy
 	lineHeight         fixed.Int26_6
 	lineHeightScale    float32
+	fonts              string // the Fonts, as a key cannot have a slice
 }
 
 const maxSize = 3000

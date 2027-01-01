@@ -80,6 +80,8 @@ type textView struct {
 	Unshaped bool
 	// Spans are the colors of parts of the text. See Editor.Spans.
 	Spans []Span
+	// Fonts are the fonts and sizes of parts of the text. See Selectable.Fonts.
+	Fonts []text.FontSpan
 
 	params     text.Parameters
 	shaper     *text.Shaper
@@ -335,6 +337,10 @@ func (e *textView) Layout(gtx layout.Context, lt *text.Shaper, font font.Font, s
 		e.params.LineHeightScale = e.LineHeightScale
 		e.invalidate()
 	}
+	if !slices.Equal(e.Fonts, e.params.Fonts) {
+		e.params.Fonts = slices.Clone(e.Fonts)
+		e.invalidate()
+	}
 	if e.DisableSpaceTrim != e.params.DisableSpaceTrim {
 		e.params.DisableSpaceTrim = e.DisableSpaceTrim
 		e.invalidate()
@@ -552,11 +558,13 @@ func (e *textView) layoutText(lt *text.Shaper) {
 	e.Seek(0, io.SeekStart)
 	var r io.Reader = e
 	var tabMap []int
+	params := e.params
 	if e.Mask == 0 && lt != nil {
 		src := string(e.Text(nil))
 		if expanded, m := expandTabs(src); m != nil {
 			tabMap = m
 			r = strings.NewReader(expanded)
+			params.Fonts = expandFonts(e.Fonts, []rune(src))
 		}
 		e.Seek(0, io.SeekStart)
 	}
@@ -567,7 +575,7 @@ func (e *textView) layoutText(lt *text.Shaper) {
 	e.index.reset()
 	it := textIterator{viewport: image.Rectangle{Max: image.Point{X: math.MaxInt, Y: math.MaxInt}}}
 	if lt != nil {
-		lt.Layout(e.params, r)
+		lt.Layout(params, r)
 		tabs := tabJoiner{runes: tabMap}
 		for {
 			g, ok := lt.NextGlyph()
@@ -647,6 +655,21 @@ func expandTabs(src string) (string, []int) {
 		orig++
 	}
 	return b.String(), m
+}
+
+// expandFonts is fonts for src with its tabs expanded.
+func expandFonts(fonts []text.FontSpan, src []rune) []text.FontSpan {
+	fonts = slices.Clone(fonts)
+	for i := range fonts {
+		n := min(fonts[i].Runes, len(src))
+		for _, r := range src[:n] {
+			if r == '\t' {
+				fonts[i].Runes += 3
+			}
+		}
+		src = src[n:]
+	}
+	return fonts
 }
 
 // tabJoiner makes one glyph of the spaces a tab was expanded to, so there is

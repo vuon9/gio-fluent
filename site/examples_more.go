@@ -84,6 +84,30 @@ func texts(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 
 //doc:end
 
+//doc:text-styles
+var reply rime.Selectable // a text with more than one font, such as a chat reply. All of it is selected, copied and found as one
+
+func styles(gtx layout.Context, th *rime.Theme) layout.Dimensions {
+	l := th.Text(rime.Body, th.Fg1, "")
+	reply.Styles = nil
+	add := func(s string, style rime.TextStyle) {
+		style.Len = len(s)
+		l.Text, reply.Styles = l.Text+s, append(reply.Styles, style)
+	}
+	add("Two tests failed.", rime.TextStyle{Bold: true})
+	add(" Run ", rime.TextStyle{})
+	add("go test", rime.TextStyle{Code: true})
+	add(" again, and read ", rime.TextStyle{})
+	add("all", rime.TextStyle{Italic: true})
+	add(" of what it prints. The ", rime.TextStyle{})
+	add("old", rime.TextStyle{Strike: true})
+	add(" log is in ", rime.TextStyle{})
+	add("the last run", rime.TextStyle{Color: th.BrandFg, Underline: true})
+	return th.Selectable(gtx, &reply, l)
+}
+
+//doc:end
+
 //doc:small
 var create, more, open, clone, pin, wrap widget.Clickable
 var pinned, wrapped = true, true

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	nsareg "eliasnaur.com/font/noto/sans/arabic/regular"
 	"gioui.org/font"
@@ -579,5 +580,87 @@ func TestShapeStringRuneAccounting(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// Each part of a text with Fonts is as it is alone in its font and size, and what
+// is after the last one is in those of the text.
+func TestFonts(t *testing.T) {
+	shaper := NewShaper(NoSystemFonts(), WithCollection(gofont.Collection()))
+	shape := func(txt string, width int, f font.Font, px int, fonts ...FontSpan) (all []Glyph) {
+		shaper.LayoutString(Parameters{Font: f, PxPerEm: fixed.I(px), MaxWidth: width, Fonts: fonts}, txt)
+		for g, ok := shaper.NextGlyph(); ok; g, ok = shaper.NextGlyph() {
+			all = append(all, g)
+		}
+		return all
+	}
+	plain, bold, mono := font.Font{}, font.Font{Weight: font.Bold}, font.Font{Typeface: "Go Mono"}
+	type part struct {
+		txt string
+		f   font.Font
+		px  int
+	}
+	for _, tt := range []struct {
+		name  string
+		parts []part
+	}{
+		{"bold in a line", []part{{"One ", plain, 20}, {"bold", bold, 20}, {" word", plain, 20}}},
+		{"other sizes", []part{{"a", mono, 12}, {"b", plain, 30}, {"c", bold, 20}, {"", plain, 20}}},
+		{"in a word", []part{{"wo", plain, 20}, {"rd", bold, 20}, {"s", plain, 20}}},
+		{"only spaces", []part{{"a", plain, 20}, {"   ", mono, 20}, {"b", plain, 20}}},
+		{"more than one byte", []part{{"é", bold, 20}, {"éé", mono, 20}, {"é", plain, 20}}},
+		{"over lines", []part{{"a\nb", bold, 20}, {"c\n", mono, 20}, {"\nd", plain, 20}}},
+		{"nothing", []part{{"", bold, 20}, {"", plain, 20}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var txt string
+			var fonts []FontSpan
+			var want []GlyphID
+			for i, p := range tt.parts {
+				txt += p.txt
+				if i < len(tt.parts)-1 { // the last one is after the Fonts
+					fonts = append(fonts, FontSpan{utf8.RuneCountInString(p.txt), p.f, fixed.I(p.px)})
+				}
+				for _, g := range shape(strings.ReplaceAll(p.txt, "\n", ""), 1000, p.f, p.px) {
+					if g.ID != 0 && p.txt != "" {
+						want = append(want, g.ID)
+					}
+				}
+			}
+			for range 2 { // the second one is from the cache
+				var got []GlyphID
+				runes := 0
+				for _, g := range shape(txt, 1000, plain, 20, fonts...) {
+					if runes += int(g.Runes); g.ID != 0 {
+						got = append(got, g.ID)
+					}
+				}
+				if !slices.Equal(got, want) || runes != utf8.RuneCountInString(txt) {
+					t.Errorf("%d runes in the glyphs %v, want %v", runes, got, want)
+				}
+			}
+		})
+	}
+
+	width := func(all []Glyph) fixed.Int26_6 { return all[len(all)-1].X + all[len(all)-1].Advance }
+	if a, b := width(shape("same", 1000, plain, 20)), width(shape("same", 1000, plain, 20, FontSpan{4, bold, fixed.I(20)})); a >= b {
+		t.Errorf("the text is %v wide and %v in bold, from the cache", a, b)
+	}
+
+	// Words of a text from right to left stay in that order.
+	rtl := shape("שלום עולם", 1000, plain, 20, FontSpan{5, bold, fixed.I(20)})
+	if first, last := rtl[0], rtl[len(rtl)-1]; first.X <= last.X {
+		t.Errorf("the first letter is at %v, the last one at %v", first.X, last.X)
+	}
+
+	// A line can end between two parts.
+	lines := 0
+	for _, g := range shape("aaaa bbbb", 60, plain, 20, FontSpan{5, bold, fixed.I(20)}) {
+		if g.Flags&FlagLineBreak != 0 {
+			lines++
+		}
+	}
+	if lines != 2 {
+		t.Errorf("%d lines, want 2", lines)
 	}
 }

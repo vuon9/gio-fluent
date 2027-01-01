@@ -105,6 +105,7 @@ var groups = []group{
 	}},
 	{"content", "Content", []example{
 		{id: "text", title: "Text", names: "Theme.Text Selectable Theme.Selectable Theme.Strong Theme.Line Theme.Label", size: image.Pt(640, 234), draw: texts},
+		{id: "text-styles", names: "TextStyle", size: image.Pt(640, 124), draw: styles},
 		{id: "find-text", title: "Find in the window", names: "Find Theme.Find Findable", size: image.Pt(640, 260), draw: findText, window: true, types: "glass"},
 		{id: "code", title: "Code", names: "Code Theme.Code Theme.CodeView CodeToken CodeKind", size: image.Pt(640, 212), draw: codeBlock},
 		{id: "messages", title: "Messages", names: "Theme.Message Theme.Step", size: image.Pt(640, 212), draw: messages},
@@ -129,6 +130,7 @@ var finds = []struct{ Name, Part, ID string }{
 	{"Navigation menu", "Toolbar and Popover", "navigation"},
 	{"One-time code, PIN", "CodeField", "code-field"},
 	{"Password", "Field with Password", "fields"},
+	{"Rich text, bold, italic", "Selectable with Styles", "text-styles"},
 	{"Select, dropdown list", "Menu with Field", "select"},
 	{"Separator", "Divider", "cards"},
 	{"Sheet, side panel", "Drawer", "drawer"},

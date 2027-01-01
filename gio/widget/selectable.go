@@ -73,7 +73,10 @@ type Selectable struct {
 	// SkipTab makes Tab go past it. It still gets the focus from a press.
 	SkipTab bool
 	// Spans are the colors of parts of the text, as in an Editor.
-	Spans       []Span
+	Spans []Span
+	// Fonts are the fonts and sizes of parts of the text, one after the other from its
+	// start. What is after the last one is in the font of the text.
+	Fonts       []text.FontSpan
 	initialized bool
 	source      stringSource
 	// scratch is a buffer reused to efficiently read text out of the
@@ -197,7 +200,7 @@ func (l *Selectable) Layout(gtx layout.Context, lt *text.Shaper, font font.Font,
 	l.text.MaxLines = l.MaxLines
 	l.text.Truncator = l.Truncator
 	l.text.WrapPolicy = l.WrapPolicy
-	l.text.Spans = l.Spans
+	l.text.Spans, l.text.Fonts = l.Spans, l.Fonts
 	l.text.Layout(gtx, lt, font, size)
 	dims := l.text.Dimensions()
 	defer clip.Rect(image.Rectangle{Max: dims.Size}).Push(gtx.Ops).Pop()
