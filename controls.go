@@ -406,6 +406,9 @@ func (th *Theme) tipFor(gtx layout.Context, c *widget.Clickable, d layout.Dimens
 	if h := c.History(); len(h) > 0 && l.tip == title && !h[len(h)-1].Start.Before(l.tipOver) {
 		l.tipShut = title // it was pressed since the pointer came
 	}
+	if l.tipOf == c && l.tipShut != "" {
+		l.tipShut = title // the press can change it, such as Show to Hide
+	}
 	if l.tipShut == title && title != "" {
 		l.tipKept = true
 		return

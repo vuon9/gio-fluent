@@ -34,7 +34,7 @@ type Field struct {
 	Mono             bool   // what is typed is in the theme's font for code: JSON, a key, a path
 	Inline           bool   // the Label is in the box, before the text, with a thin line after it: for a slim bar of options. The Hint is in its font, also with Mono
 	Submit, Required bool   // Enter submits (widget.SubmitEvent); the label says it is needed
-	Password         bool   // dots in place of the text, which can not be copied, and an eye button to show it
+	Password         bool   // dots in place of the text, which can not be copied, and an eye button to show it: "Show" and the Label
 	Shown            bool   // the text of a Password is shown. A Form that is sent hides it again
 
 	// Colors gives the text the colors of code, such as a pattern or a query: it
@@ -51,7 +51,8 @@ type Field struct {
 	known, focused, typed, tried, take bool   // take is whether to take the keys
 	eye                                widget.Clickable
 	drag                               *gesture.Drag                                        // takes a drag of the label
-	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box, stepRoom wide
+	end                                func(gtx layout.Context, box image.Point, r unit.Dp) // draws over the end of the box: a fieldButton, unless endWide is set
+	endWide                            unit.Dp                                              // how much of the box end takes, with the room before it
 	lead                               unit.Dp                                              // from the edge of the box to the icon, 0 for the usual
 	face                               func(gtx layout.Context) layout.Dimensions           // the box, when it is not the usual one
 	whole                              int                                                  // how long the text has to be, 0 for any length
@@ -180,22 +181,26 @@ func (th *Theme) fieldLabel(gtx layout.Context, f *Field, l material.LabelStyle)
 
 // fieldEye is the button that shows a password.
 func (th *Theme) fieldEye(gtx layout.Context, f *Field, box image.Point, r unit.Dp) {
-	icon := "eye"
+	icon, title := "eye", "Show "
 	if f.Shown {
-		icon = "eye_off"
+		icon, title = "eye_off", "Hide "
 	}
-	th.fieldButton(gtx, &f.eye, box, r, icon, "Show password", f.Shown)
+	title += cmp.Or(f.Label, "password")
+	at, d := th.fieldButton(gtx, &f.eye, box, r, icon, title, false)
+	defer op.Offset(at).Push(gtx.Ops).Pop()
+	th.TipFor(gtx, &f.eye, d, title, true)
 }
 
-// fieldButton is a button over the end of a field's box.
-func (th *Theme) fieldButton(gtx layout.Context, c *widget.Clickable, box image.Point, r unit.Dp, icon, name string, on bool) {
+// fieldButton is a button over the end of a field's box. It returns where it is.
+func (th *Theme) fieldButton(gtx layout.Context, c *widget.Clickable, box image.Point, r unit.Dp, icon, name string, on bool) (image.Point, layout.Dimensions) {
 	defer th.tight()()
 	gap := gtx.Dp(SpaceXXS)
 	side := box.Y - 2*gap
 	round := max(min(r, gtx.Metric.PxToDp(box.Y/2))-SpaceXXS, 0)
-	defer op.Offset(image.Pt(box.X-gap-side, gap)).Push(gtx.Ops).Pop()
+	at := image.Pt(box.X-gap-side, gap)
+	defer op.Offset(at).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(side, side))
-	th.press(gtx, c, semantic.Button, name, round, func(gtx layout.Context) layout.Dimensions {
+	return at, th.press(gtx, c, semantic.Button, name, round, func(gtx layout.Context) layout.Dimensions {
 		semantic.SelectedOp(on).Add(gtx.Ops)
 		bg, fg := th.buttonPaint(gtx, c, Subtle)
 		Fill(gtx, gtx.Constraints.Max, round, bg)
@@ -216,7 +221,7 @@ func (th *Theme) fieldBox(gtx layout.Context, f *Field) layout.Dimensions {
 		in = layout.Inset{Top: SpaceXS, Bottom: SpaceXS, Left: SpaceMNudge, Right: SpaceMNudge}
 	}
 	if f.end != nil {
-		in.Right = stepRoom + SpaceXXS
+		in.Right = cmp.Or(f.endWide, least-SpaceXXS+SpaceS) // the button is as high as the box less SpaceXXS at each side
 	}
 	if f.lead > 0 {
 		in.Left = f.lead

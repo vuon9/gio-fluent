@@ -69,6 +69,7 @@ func (th *Theme) NumberField(gtx layout.Context, n *NumberField) (layout.Dimensi
 	lo, hi := n.limits()
 	n.past = func() string { return n.pastLimit(lo, hi) }
 	n.drag = &n.label
+	n.endWide = stepRoom + SpaceXXS
 	n.end = func(gtx layout.Context, box image.Point, r unit.Dp) {
 		th.stepArrows(gtx, box, r, &n.arrows, [2]string{strings.TrimSpace("More " + n.Label), strings.TrimSpace("Less " + n.Label)},
 			[2]bool{n.Empty || n.Value < hi, n.Empty || n.Value > lo})
