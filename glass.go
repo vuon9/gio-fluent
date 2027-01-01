@@ -180,10 +180,16 @@ func (th *Theme) Sheet(gtx layout.Context, size image.Point, tint color.NRGBA) {
 // Frost is a pane of size that blurs what is already drawn under it, with a
 // tint, an edge and a soft shadow.
 func (th *Theme) Frost(gtx layout.Context, size image.Point, r unit.Dp) {
+	th.frost(gtx, size, r, Clear)
+}
+
+// frost is Frost with one more tint, under its edge.
+func (th *Theme) frost(gtx layout.Context, size image.Point, r unit.Dp, tint color.NRGBA) {
 	th.Shadow(gtx, size, r, cardShadow)
 	area := Shape(gtx, size, r).Push(gtx.Ops)
 	Blur(gtx, frostBlur)
 	th.Tint(gtx)
+	paint.Fill(gtx.Ops, tint)
 	area.Pop()
 	if th.Thin {
 		Border(gtx, size, r, th.Stroke1)
