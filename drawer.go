@@ -364,6 +364,7 @@ func (d *Drawer) drag(gtx layout.Context, th *Theme) {
 }
 
 func (th *Theme) drawerCard(gtx layout.Context, d *Drawer, w layout.Widget) {
+	defer th.inCard()()
 	size := gtx.Constraints.Max
 	th.Frost(gtx, size, th.Corner())
 	defer Shape(gtx, size, th.Corner()).Push(gtx.Ops).Pop()

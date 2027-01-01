@@ -297,6 +297,7 @@ func (f *Find) close(gtx layout.Context, th *Theme) {
 }
 
 func (f *Find) bar(gtx layout.Context, th *Theme) {
+	defer th.inCard()()
 	f.field.Icon, f.field.Hint, f.field.Small, f.field.Note = "search", "Find in this window", true, ""
 	switch {
 	case f.of > 0:

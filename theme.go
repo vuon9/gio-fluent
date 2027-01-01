@@ -44,7 +44,13 @@ type Theme struct {
 	Page          color.NRGBA // behind what you read, over the room
 	Veil          color.NRGBA // over a pane not in use
 	Edge          color.NRGBA // around a pane
-	tints         [4]uint8    // how solid Haze, Pane, Frosted and Page are at DefaultOpacity
+	// Window is the color of a see-through window that the app colors itself, where
+	// its controls lie on that and on no pane of rime: as it looks over white in the
+	// dark theme, and over black in the light one. It makes hints that can be read
+	// there, and keeps what is off from getting too faint. Leave it empty in an
+	// opaque window, and with Backdrop.
+	Window color.NRGBA
+	tints  [4]uint8 // how solid Haze, Pane, Frosted and Page are at DefaultOpacity
 
 	FirstDay time.Weekday // of a week in a calendar, Monday unless set
 	AmPm     bool         // times are in 12 hours with AM and PM, not in 24

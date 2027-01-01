@@ -38,6 +38,7 @@ th.SetCodeTheme(rime.CodeThemeDracula)</code></pre>
 
 	<h2 id="room">What is behind the glass</h2>
 	<p><code>th.SetRoom</code> picks the light behind the panes: <code>RoomSky</code>, <code>RoomDusk</code>, <code>RoomAurora</code>, or <code>RoomPlain</code> for none. <code>th.SetOpacity</code> sets how solid the panes are, from 20 to 100 percent. <code>RoomDesktop</code> shows the desktop, blurred. It works on macOS only, and needs a window that is see-through.</p>
+	<p>An app can also color a see-through window itself, and put controls straight on it, without <code>th.Backdrop</code> or a pane. Set <code>th.Window</code> to the color of that window then, so that hints can be read and controls that are off can be seen. Give <code>th.Hover</code>, <code>th.Control</code>, <code>th.Picked</code> and <code>th.Pressed</code> solid colors: those of rime are see-through and made for a pane, so a button would hardly show there in the dark theme.</p>
 
 	<h2 id="corners">Corners</h2>
 	<p><code>rime.SetCorners</code> takes <code>"square"</code>, <code>"subtle"</code>, <code>"rounded"</code> or <code>"round"</code>. An app starts with rounded. To let a person pick, lay out <a href="/docs/components/#glass"><code>th.CornerTiles</code></a>.</p>

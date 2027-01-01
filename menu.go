@@ -1166,6 +1166,7 @@ func (th *Theme) popup(gtx layout.Context, w layout.Widget) layout.Dimensions {
 // Float is a card that floats over the window: w on frosted glass, tinted
 // unless Clear.
 func (th *Theme) Float(gtx layout.Context, tint color.NRGBA, in layout.Inset, w layout.Widget) layout.Dimensions {
+	defer th.inCard()()
 	bar := th.l.bar
 	th.l.bar = barIn{} // what opens from a Toolbar is not in it
 	within := th.l.within
