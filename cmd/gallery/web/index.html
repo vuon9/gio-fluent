@@ -2,55 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=1000">
-<title>Gallery: try rime's Go UI components in the browser</title>
-<link rel="icon" href="/rime.svg">
-<meta name="description" content="Try rime's controls in the browser: an agent chat, a form, a table and settings, all drawn by Go code.">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="rime">
-<meta property="og:title" content="Gallery: try rime's Go UI components in the browser">
-<meta property="og:description" content="Try rime's controls in the browser: an agent chat, a form, a table and settings, all drawn by Go code.">
-<meta property="og:url" content="https://rimeui.dev/gallery/">
-<meta property="og:image" content="https://rimeui.dev/pictures/link.jpg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A window made with rime, in many color schemes">
-<meta name="twitter:card" content="summary_large_image">
+<title>The gallery of rime</title>
+<meta name="robots" content="noindex">
+<script>
+	// The home page shows the gallery in a frame. This address was a page of its own before.
+	if (self === top) location.replace("/#gallery");
+</script>
 <style>
-	html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2030; color: #f5f5f7; font: 15px/1.5 system-ui, sans-serif; }
-	header { position: fixed; z-index: 1; inset: 0 0 auto; height: 40px; box-sizing: border-box; background: #1c2030; display: flex; gap: 16px; padding: 9px 22px; }
-	header span { flex: 1; color: #b8b8c2; }
-	a, header button { color: #b9c8ff; }
-	header button { padding: 0; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
-	:root { --analytics-bg: #1c2030; --analytics-ink: #f5f5f7; --analytics-line: #fff3; }
-	/* The gallery fills a small browser window, and is a window of its own in a large one. Gio sets the size of its canvas in the element. */
-	#giowindow canvas, #giowindow:has(#status)::before, #giowindow:has(#status)::after { content: ""; position: fixed; inset: 40px 0 0; margin: auto; width: 100% !important; height: calc(100% - 40px) !important; }
-	#giowindow::before { background: url(/pictures/page-agent-chat-dark.webp) 0 0 / cover; }
-	#giowindow::after { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
-	@media (min-width: 1329px) {
-		header { padding-inline: calc(50% - 618px); }
-		#giowindow canvas, #giowindow:has(#status)::before, #giowindow:has(#status)::after { width: 1280px !important; height: min(100% - 88px, 800px) !important; border-radius: 24px; }
-		#giowindow canvas, #giowindow::before { box-shadow: 0 16px 48px #0008; }
-	}
-	#status { position: absolute; z-index: 1; inset: 40px 0 0; margin: auto; width: fit-content; height: fit-content; padding: 28px 36px; border-radius: 24px; box-shadow: 0 0 0 1px #fff3, 0 16px 48px #0008; background: #1c1f2ee0; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); text-align: center; }
-	#status p { margin: 0; }
-	#start + p { margin-top: 14px; color: #b8b8c2; }
-	#start { padding: 12px 28px; border: 0; border-radius: 99px; background: #3a63d8; color: #fff; font: 600 17px/1.5 system-ui, sans-serif; cursor: pointer; }
-	#start:hover { background: #3154b8; }
-	#start:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+	:root { color-scheme: light dark; } /* as the home page, or the frame is not see-through */
+	html, body { margin: 0; height: 100%; overflow: hidden; }
+	/* Gio sets the size of its canvas in the element. */
+	#giowindow canvas { position: fixed; inset: 0; width: 100% !important; height: 100% !important; }
+	#failed { position: fixed; inset: 0; margin: auto; width: fit-content; height: fit-content; padding: 28px 36px; border-radius: 24px; box-shadow: 0 0 0 1px #fff3, 0 16px 48px #0008; background: #1c1f2ef2; color: #f5f5f7; font: 15px/1.5 system-ui, sans-serif; }
 </style>
-<script src="/analytics.js" defer></script>
 </head>
 <body>
-<header><a href="/"><strong>rime</strong></a><span>This gallery is a Go program.</span><button type="button" data-analytics-choice hidden>Cookies</button><a href="/docs/">Docs</a><a href="https://github.com/vuon9/rime">GitHub</a></header>
-<div id="giowindow"><div id="status"><button type="button" id="start" data-track="start_gallery">Start the gallery</button><p role="status">It downloads about 3 MB, and your browser keeps it for the next time.</p></div></div>
+<div id="giowindow"></div>
+<p id="failed" role="status" hidden>The gallery could not start in this browser. It needs WebAssembly and WebGL.</p>
 <script src="wasm_exec.js"></script>
 <script src="xz-decompress.min.js"></script>
 <script>
-	const status = document.getElementById("status"), start = document.getElementById("start"), say = status.querySelector("p");
+	// The home page shows the frame once there is something to see.
+	const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => frameElement.dispatchEvent(new Event("ready"))));
 	const failed = (err) => {
 		console.error(err);
-		say.textContent = "The gallery could not start in this browser. It needs WebAssembly and WebGL.";
+		document.getElementById("failed").hidden = false;
+		ready();
 	};
 	// Gio hears the keys in its hidden textarea, which has them only while something is typed in.
 	addEventListener("keydown", (e) => {
@@ -75,15 +52,13 @@
 		}
 		return unpacked;
 	}
-	start.onclick = () => {
-		start.remove();
-		say.textContent = "Loading the gallery";
+	if (self !== top) {
 		const go = new Go();
 		WebAssembly.instantiateStreaming(wasm(), go.importObject).then(({ instance }) => {
-			status.remove();
-			return go.run(instance);
+			go.run(instance).catch(failed);
+			ready();
 		}).catch(failed);
-	};
+	}
 </script>
 </body>
 </html>

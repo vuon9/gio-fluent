@@ -23,13 +23,13 @@
 	<p>For what you draw yourself, take the colors from the theme: <code>th.Fg1</code> to <code>th.Fg3</code> for text, from the strongest to the quietest, and <code>th.Success</code>, <code>th.Warning</code> and <code>th.Danger</code> for how something is. For kinds of things, such as categories, <a href="/docs/components/#badges"><code>th.Hue</code></a> has 8 colors.</p>
 
 	<h2 id="schemes">Color schemes</h2>
-	<p>A <code>Scheme</code> is the colors of a whole app: the accent, the glass, the text, and what is behind the glass, in dark and in light. <code>rime.Schemes</code> has 18 that are ready: moods such as <code>rime.SchemeCalm</code>, places such as <code>rime.SchemeHoiAn</code>, famous themes such as <code>rime.SchemeNord</code>, and pop culture such as <code>rime.SchemeSynthwave</code>. The Color schemes page of the <a target="_blank" href="/gallery/">gallery</a> has a drawing for each, and a window in its colors under the pointer. Click one, and the whole gallery wears it.</p>
+	<p>A <code>Scheme</code> is the colors of a whole app: the accent, the glass, the text, and what is behind the glass, in dark and in light. <code>rime.Schemes</code> has 18 that are ready: moods such as <code>rime.SchemeCalm</code>, places such as <code>rime.SchemeHoiAn</code>, famous themes such as <code>rime.SchemeNord</code>, and pop culture such as <code>rime.SchemeSynthwave</code>. The Color schemes page of the <a href="/#gallery">gallery</a> has a drawing for each, and a window in its colors under the pointer. Click one, and the whole gallery wears it.</p>
 	<pre><code>th := rime.New(dark, shaper, rime.Accent{})
 th.SetScheme(rime.SchemeHoiAn)</code></pre>
 	<p>Or fill in a <code>rime.Scheme</code> of your own. You pick the hues, and <code>SetScheme</code> makes the quieter text, and text in the accent, strong enough to read on your glass. Call <code>th.SetRoom</code> or <code>th.SetOpacity</code> after it to change these on their own.</p>
 
 	<h2 id="code">Code colors</h2>
-	<p>Code has colors of its own, which go with any color scheme. <code>rime.CodeThemes</code> has 20 that are ready, from the most installed open source themes of VS Code, such as <code>rime.CodeThemeGitHub</code>, <code>rime.CodeThemeDracula</code> and <code>rime.CodeThemeCatppuccin</code>. The Code colors page of the <a target="_blank" href="/gallery/">gallery</a> shows them all.</p>
+	<p>Code has colors of its own, which go with any color scheme. <code>rime.CodeThemes</code> has 20 that are ready, from the most installed open source themes of VS Code, such as <code>rime.CodeThemeGitHub</code>, <code>rime.CodeThemeDracula</code> and <code>rime.CodeThemeCatppuccin</code>. The Code colors page of the <a href="/#gallery">gallery</a> shows them all.</p>
 	<pre><code>th.SetScheme(rime.SchemeHoiAn)
 th.SetCodeTheme(rime.CodeThemeDracula)</code></pre>
 	<p>Call <code>SetCodeTheme</code> after <code>SetScheme</code>: it makes a color stronger where it is hard to read on your glass. Ten of the 20 are only for the dark, and in the light it makes theirs darker in the same hue. An app can fill in a <code>rime.CodeTheme</code> of its own, or set <code>th.CodeColors</code>, which stay just as they are:</p>
@@ -52,7 +52,7 @@ th.SetCodeTheme(rime.CodeThemeDracula)</code></pre>
 	</ul>
 
 	<h2 id="icons">Icons and fonts</h2>
-	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a target="_blank" href="/gallery/">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. There is no icon with another name. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
+	<p>A part that has an icon takes its name, such as <code>"copy"</code>. The Icons page of the <a href="/#gallery">gallery</a> shows them all, and <code>rime.IconNames</code> lists them. There is no icon with another name. <code>rime.AddIcons</code> adds your own, from the path of an SVG in a box of 20 by 20.</p>
 	<details><summary>The names of all {{len .IconNames}} icons</summary><p>{{range $i, $n := .IconNames}}{{if $i}}, {{end}}<code>{{$n}}</code>{{end}}</p></details>
 	<p>rime uses the font of the system. <code>th.SetFonts</code> sets another one for text and for code.</p>
 

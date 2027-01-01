@@ -163,14 +163,14 @@ func skillIndex() ([]byte, error) {
 
 const address = "https://rimeui.dev/"
 
-// sitemap lists the pages and the gallery for search engines.
+// sitemap lists the pages for search engines.
 func sitemap() string {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
 	for _, p := range pages {
 		b.WriteString("\t<url><loc>" + address + p.path + "</loc></url>\n")
 	}
-	b.WriteString("\t<url><loc>" + address + "gallery/</loc></url>\n</urlset>\n")
+	b.WriteString("</urlset>\n")
 	return b.String()
 }
 
@@ -199,7 +199,7 @@ func llms() string {
 
 - [All components on one page](` + address + `docs/components/all.md): Everything the list links to. It is long.
 - [Skill](` + address + `.well-known/agent-skills/rime-ui/SKILL.md): The steps and rules for a coding agent that adds rime to an app.
-- [Gallery](` + address + `gallery/): Every component to try in the browser. It is drawn on a canvas, so it has no text to read.
+- [Gallery](` + address + `#gallery): Every component to try in the browser, on the home page. It is drawn on a canvas, so it has no text to read.
 - [Reference](https://pkg.go.dev/github.com/vuon9/rime): Every name of the Go package.
 - [Source](https://github.com/vuon9/rime): The code, under the MIT License.
 `)

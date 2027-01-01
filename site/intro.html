@@ -7,12 +7,31 @@
 <main class="intro">
 	<h1><img src="/rime.svg" width="48" height="48" alt="">rime</h1>
 	<p class="say">Frosted glass for Go desktop apps.</p>
-	<p class="ways"><a class="button main" data-track="get_started" href="/docs/">{{icon "document_text"}}Get started</a><a class="button" data-track="open_gallery" href="/gallery/">{{icon "flash"}}Try it in the browser</a>{{template "star"}}</p>
+	<p class="ways"><a class="button main" data-track="get_started" href="/docs/">{{icon "document_text"}}Get started</a>{{template "star"}}</p>
 	{{with index .Releases 0}}<p class="news"><a data-track="open_changelog" href="/changelog/"><b>New in {{.Version}}</b> {{.Title}}</a></p>{{end}}
-	{{video "v0.3.0" "srIl6v8Ubss" "Play the video, 48 seconds, with music"}}
-	<p class="small">The gallery downloads about 3 MB. rime is new, and tested on macOS only.</p>
+	<div class="try" id="gallery">
+		<picture><source media="(max-width: 600px)" srcset="/pictures/start-phone.webp" width="780" height="1160"><img src="/pictures/start.webp" width="2400" height="1350" alt="The gallery of rime, on the page with all its buttons"></picture>
+		<button class="button" type="button" data-track="start_gallery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13l11-6.500z"/></svg>Start the gallery</button>
+	</div>
+	<p class="small">The gallery is a Go program. It downloads about 3 MB, and your browser keeps it for the next time.</p>
+	<p class="small">rime is new, and tested on macOS only.</p>
 </main>
 {{template "foot"}}
-{{template "video-script"}}
+<script>
+	const start = document.querySelector(".try button");
+	start.onclick = () => {
+		if (start.role) return; // it is loading
+		start.role = "status";
+		start.textContent = "Loading the gallery";
+		const gallery = Object.assign(document.createElement("iframe"), { src: "/gallery/", title: "The gallery of rime" });
+		gallery.addEventListener("ready", () => { // from the gallery, with something to see
+			start.parentElement.classList.add("on");
+			gallery.focus({ preventScroll: true });
+			setTimeout(() => start.remove(), 700);
+		});
+		start.before(gallery);
+		gallery.scrollIntoView({ block: "center" }); // the wheel over it is for the gallery, not the page
+	};
+</script>
 </body>
 </html>
