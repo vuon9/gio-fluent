@@ -10,9 +10,6 @@ import (
 	"gioui.org/text"
 )
 
-// header is as high as the one in web/index.html, which is over the canvas.
-const header = 40
-
 // title is that of web/index.html. The window would put its own over it.
 var title = js.Global().Get("document").Get("title").String()
 
