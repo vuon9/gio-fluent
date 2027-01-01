@@ -163,10 +163,10 @@ func TestTableSize(t *testing.T) {
 	}{
 		{"", "", 34, 42},
 		{"", "compact", 28, 30},
-		{"", "dense", 24, 24},
+		{"", "dense", 26, 26},
 		{"compact", "", 28, 30},
-		{"compact", "dense", 24, 24},
-		{"dense", "", 24, 24},
+		{"compact", "dense", 26, 26},
+		{"dense", "", 26, 26},
 		{"dense", "roomy", 34, 42},
 	} {
 		t.Run(fmt.Sprintf("%q in %q", tc.own, tc.app), func(t *testing.T) {

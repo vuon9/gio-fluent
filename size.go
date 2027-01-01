@@ -101,7 +101,7 @@ var sizes = map[Size]sizeSet{
 	"dense": {
 		space:   [8]unit.Dp{2, 2, 2, 4, 4, 6, 8, 12},
 		control: 22, small: 20, row: 24, title: 32,
-		twoLines: 34, tableRow: 24, tableHead: 24, day: 28,
+		twoLines: 34, tableRow: 26, tableHead: 26, day: 28,
 		caption: 11, list: 12, body: 13, subtitle: 15, heading: 18, codeHeight: 17,
 		round: .5, gap: "none",
 	},
