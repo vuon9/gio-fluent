@@ -6,9 +6,9 @@ import (
 	"syscall/js"
 
 	"gioui.org/font"
-	"gioui.org/font/gofont"
 	"gioui.org/font/opentype"
 	"gioui.org/text"
+	"golang.org/x/image/font/gofont/gomono"
 )
 
 // header is as high as the one in web/index.html, which is over the canvas.
@@ -17,7 +17,8 @@ const header = 40
 // title is that of web/index.html. The window would put its own over it.
 var title = js.Global().Get("document").Get("title").String()
 
-// A browser gives no access to the system fonts, so the page brings Inter.
+// A browser gives no access to the system fonts, so the page brings Inter,
+// and Go Mono for code.
 //
 //go:embed web/fonts/*.ttf
 var fonts embed.FS
@@ -38,5 +39,9 @@ func newShaper() *text.Shaper {
 		}
 		faces = append(faces, font.FontFace{Font: font.Font{Typeface: "Inter", Weight: f.weight}, Face: face})
 	}
-	return text.NewShaper(text.NoSystemFonts(), text.WithCollection(append(faces, gofont.Collection()...)))
+	code, err := opentype.ParseCollection(gomono.TTF)
+	if err != nil {
+		panic(err)
+	}
+	return text.NewShaper(text.NoSystemFonts(), text.WithCollection(append(faces, code...)))
 }
