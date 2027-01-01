@@ -29,13 +29,18 @@ type Column struct {
 	Goes  int  // with too little room for all columns, those with a number are not shown, the lowest one first; 0 stays
 }
 
+// Unsorted is the SortBy of a Table whose rows are in an order of their own. No
+// title has an arrow until one is clicked.
+const Unsorted = -1
+
 // Table keeps a table's clicks, its scroll and how it is sorted. Its rows are
 // the app's: it asks for each cell in view, so there can be many thousands.
 // The arrows, Page Up, Page Down, Home and End go to another row from the one
 // that has the keys or was clicked.
 type Table struct {
-	SortBy int
+	SortBy int // the column the rows are sorted by, or Unsorted
 	Desc   bool
+	Size   Size      // how high its rows and titles are, such as "compact" for many rows in an app that is roomy; "" goes with the app
 	Boxes  bool      // a box before each row, to pick it, and one over them for all
 	Picked int       // how many of the rows are picked, for the box over them
 	Resize bool      // the lines between the titles drag, to make a column wider and the next one narrower
@@ -73,6 +78,12 @@ func (r *tableRow) tag(box bool) event.Tag {
 type grip struct {
 	hover, held bool
 	by          float32 // from the line to where the pointer holds it
+}
+
+// heights are those of a row and of the titles.
+func (t *Table) heights() (row, head unit.Dp) {
+	s := sizes[cmp.Or(t.Size, picked.size)]
+	return s.tableRow, s.tableHead
 }
 
 func grown(cs []widget.Clickable, n int) []widget.Clickable {
@@ -138,6 +149,7 @@ func (t *Table) Sorted(gtx layout.Context, cols []Column) bool {
 // picked says which rows are, and cell draws one.
 func (th *Theme) Table(gtx layout.Context, t *Table, cols []Column, n int, picked func(row int) bool, cell func(gtx layout.Context, row, col int) layout.Dimensions) layout.Dimensions {
 	defer th.tight()()
+	rowHeight, headHeight := t.heights()
 	t.heads = grown(t.heads, len(cols))
 	t.list.Axis, t.list.Even = layout.Vertical, true
 	left := 0
@@ -275,6 +287,7 @@ func (t *Table) keys(gtx layout.Context, n int) {
 	if at < 0 || at >= n {
 		return
 	}
+	rowHeight, _ := t.heights()
 	was, row, glide := at, gtx.Dp(rowHeight), false
 	for {
 		ev, ok := gtx.Event(rowKeys(on)...)

@@ -392,7 +392,7 @@ func list(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 //doc:end
 
 //doc:table
-var runs = rime.Table{Boxes: true, Picked: 1, Resize: true}
+var runs = rime.Table{SortBy: rime.Unsorted, Boxes: true, Picked: 1, Resize: true}
 var columns = []rime.Column{{Title: "Task", Sort: true}, {Title: "Time", Fit: true, End: true, Sort: true}} // Fit: as wide as its text
 var tasks = [][]string{{"Fix the sign-in", "4:12"}, {"Write the notes", "1:35"}, {"Sort the list", "2:22"}}
 var pickedTasks = map[string]bool{"Write the notes": true}
@@ -412,6 +412,7 @@ func table(gtx layout.Context, th *rime.Theme) layout.Dimensions {
 		}
 	}
 	runs.Picked = len(pickedTasks)
+	// runs.Size = "compact" makes the rows lower in an app that is roomy.
 	// Only the cells in view are asked for, so there can be 500,000 rows.
 	return th.Table(gtx, &runs, columns, len(tasks), picked, func(gtx layout.Context, row, col int) layout.Dimensions {
 		return th.Line(rime.Body, th.Fg1, tasks[row][col]).Layout(gtx)

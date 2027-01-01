@@ -34,6 +34,7 @@ type runs struct {
 	only   int
 	picked []bool // by id
 	picks  int    // how many of them are
+	size   int    // of the table, in rime.AllSizes
 
 	rows []*job // what the search and the filter leave of all, sorted
 	of   view   // what rows were made for
@@ -52,6 +53,7 @@ type view struct {
 
 var (
 	filters = []string{"All", "Running", "Done", "Failed"}
+	heights = []string{"Rows as the app", "Compact rows", "Dense rows"} // rime.AllSizes, for the table alone
 	columns = []rime.Column{
 		{Title: "Task", Sort: true}, {Title: "Status", Width: 120, Sort: true},
 		{Title: "Started", Width: 170, Sort: true, Goes: 1}, {Title: "Time", Fit: true, End: true, Sort: true, Goes: 2}, {Title: "Cost", Fit: true, End: true, Sort: true, Goes: 3},
@@ -253,6 +255,7 @@ func (g *gallery) pace(gtx layout.Context) layout.Dimensions {
 func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 	th, r := g.th, &g.runs
 	bs := g.choice(gtx, "filter", &r.only, filters)
+	r.table.Size = rime.AllSizes[r.size]
 	r.table.Sorted(gtx, columns)
 	rows := r.shown()
 	start, first := time.Now(), len(rows)
@@ -272,6 +275,10 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 			g.toasts.Add(rime.Toast{Text: "Deleted " + what + ".", Action: "Undo", For: 8 * time.Second, Do: func() { r.all = was }})
 		})
 		gtx.Execute(op.InvalidateCmd{})
+	}
+	acts := []layout.FlexChild{layout.Rigid(g.pace)}
+	if gtx.Constraints.Max.X >= gtx.Dp(720) { // or the title has no room
+		acts = append(acts, layout.Rigid(layout.Spacer{Width: rime.SpaceL}.Layout), layout.Rigid(g.pick("rows", &r.size, heights)))
 	}
 	d := g.pane(gtx, "Runs", func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: rime.SpaceM, Left: rime.SpaceL, Right: rime.SpaceL, Bottom: rime.SpaceS}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -309,7 +316,7 @@ func (g *gallery) runsPage(gtx layout.Context) layout.Dimensions {
 					})
 				}))
 		})
-	}, layout.Rigid(g.pace))
+	}, acts...)
 	r.pace.frame(gtx, first, time.Since(start))
 	return d
 }
