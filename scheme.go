@@ -171,12 +171,19 @@ func contrast(a, b color.NRGBA) float64 {
 }
 
 func luminance(c color.NRGBA) float64 {
-	l := func(v uint8) float64 {
+	return .2126*linear[c.R] + .7152*linear[c.G] + .0722*linear[c.B]
+}
+
+// linear is how bright each number of a color is, worked out once: a field asks
+// for the contrast of its hint in every frame.
+var linear = func() (all [256]float64) {
+	for v := range all {
 		f := float64(v) / 255
 		if f <= .04045 {
-			return f / 12.92
+			all[v] = f / 12.92
+		} else {
+			all[v] = math.Pow((f+.055)/1.055, 2.4)
 		}
-		return math.Pow((f+.055)/1.055, 2.4)
 	}
-	return .2126*l(c.R) + .7152*l(c.G) + .0722*l(c.B)
-}
+	return all
+}()

@@ -664,3 +664,22 @@ func TestFonts(t *testing.T) {
 		t.Errorf("%d lines, want 2", lines)
 	}
 }
+
+// A font is looked for once, not again for each text in it.
+func TestSameFont(t *testing.T) {
+	s := NewShaper(NoSystemFonts(), WithCollection(gofont.Collection())).shaper
+	plain, bold := font.Font{Typeface: "Go"}, font.Font{Typeface: "Go", Weight: font.Bold}
+	find := func(fs ...font.Font) float64 {
+		letter := 'a'
+		return testing.AllocsPerRun(10, func() {
+			for _, f := range fs {
+				s.use(f)
+				s.ResolveFace(letter) // a letter it had is in a cache
+				letter++
+			}
+		})
+	}
+	if same, other := find(plain, plain), find(plain, bold); same >= other/2 {
+		t.Errorf("the same font again takes %v allocations, and another one %v", same, other)
+	}
+}
