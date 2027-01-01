@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gioui.org/f32"
+	"gioui.org/font"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
@@ -198,5 +199,90 @@ func TestSelectableInPopover(t *testing.T) {
 	s.keys(key.NameEscape)
 	if p.Open {
 		t.Error("Esc does not close it from there")
+	}
+}
+
+// A part with a style takes the room that it takes alone in that font, what is
+// after it stays plain, and all of it is still one text to select and copy.
+func TestStyles(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	strong, slanted, code := th.Strong(Body, th.Fg1, ""), th.Text(Body, th.Fg1, ""), th.Text(Body-1, th.Fg1, "")
+	slanted.Font.Style, code.Font = font.Italic, th.Mono
+	both := strong
+	both.Font.Style = font.Italic
+	for _, tt := range []struct {
+		id    string
+		style TextStyle
+		as    material.LabelStyle // the same look for all of a text
+	}{
+		{"bold", TextStyle{Bold: true}, strong},
+		{"italic", TextStyle{Italic: true}, slanted},
+		{"bold and italic", TextStyle{Bold: true, Italic: true}, both},
+		{"code", TextStyle{Code: true}, code},
+		{"strike", TextStyle{Strike: true}, th.Text(Body, th.Fg1, "")},
+		{"underline", TextStyle{Underline: true}, th.Text(Body, th.Fg1, "")},
+		{"a color", TextStyle{Color: th.BrandFg}, th.Text(Body, th.Fg1, "")},
+	} {
+		const before, part, after = "Tiếng ", "Wim日", " word"
+		var s Selectable
+		tt.style.Len = len(part)
+		s.Styles = []TextStyle{{Len: len(before)}, tt.style}
+		w := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+			return th.Selectable(gtx, &s, th.Text(Body, th.Fg1, before+part+after))
+		}}
+		w.frame()
+		w.frame()
+		wide := func(l material.LabelStyle, text string) int {
+			l.Text = text
+			return l.Layout(layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(2000, 200)}}).Size.X
+		}
+		from, n := len([]rune(before)), len([]rune(part))
+		for _, r := range []struct {
+			name     string
+			from, to int
+			want     int
+		}{{"it", from, from + n, wide(tt.as, part)}, {"what is after it", from + n, from + n + len(after), wide(th.Text(Body, th.Fg1, ""), after)}} {
+			if got := s.Regions(r.from, r.to, nil); len(got) != 1 || got[0].Bounds.Dx() < r.want-1 || got[0].Bounds.Dx() > r.want+1 {
+				t.Errorf("%s: %s is at %v, and %d wide alone", tt.id, r.name, got, r.want)
+			}
+		}
+		if w.across(t, before+part+after); w.copied() != before+part+after {
+			t.Errorf("%s: %q was copied", tt.id, w.copied())
+		}
+	}
+}
+
+// Styles can be longer or shorter than the text, and the text can be cut off.
+func TestStylesFit(t *testing.T) {
+	th := New(true, NewShaper(), Accent{})
+	const long = "A text that goes on\tin the next line\nwhen there is no more room for it"
+	for _, tt := range []struct {
+		id     string
+		styles []TextStyle
+	}{
+		{"none", nil},
+		{"short", []TextStyle{{Len: 4, Code: true}}},
+		{"over lines and a tab", []TextStyle{{Len: 10}, {Len: 40, Code: true, Underline: true}}},
+		{"too long", []TextStyle{{Len: 10}, {Len: 4000, Code: true, Strike: true}, {Len: 5, Bold: true}}},
+		{"empty", []TextStyle{{}, {Bold: true}}},
+	} {
+		for _, lines := range []int{0, 1, 2} {
+			for _, text := range []string{long, ""} {
+				l, s := th.Text(Body, th.Fg1, text), Selectable{Styles: tt.styles}
+				l.MaxLines = lines
+				gtx := layout.Context{Ops: new(op.Ops), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Constraints{Max: image.Pt(120, 1000)}}
+				d := th.Selectable(gtx, &s, l)
+				if d.Size.X > 120 || d.Size.Y == 0 || s.Text() != text {
+					t.Errorf("%s in %d lines: %v with the text %q", tt.id, lines, d, s.Text())
+				}
+				if n := len([]rune(text)); lines == 0 {
+					for _, r := range s.Regions(0, n, nil) {
+						if !r.Bounds.In(image.Rectangle{Max: d.Size}) {
+							t.Errorf("%s: a line at %v is not in %v", tt.id, r.Bounds, d.Size)
+						}
+					}
+				}
+			}
+		}
 	}
 }

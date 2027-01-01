@@ -178,6 +178,7 @@ const (
 	roundBar  unit.Dp = 4   // the most for a bar of a chart
 
 	focusLine unit.Dp = 2 // around what has the keys
+	lineLow   unit.Dp = 2 // from the letters to the line under a text
 	ringOut   unit.Dp = 2 // how far a focus ring reaches out of its control
 	ringWide  unit.Dp = 3
 	caretWide unit.Dp = 2 // of a CodeField

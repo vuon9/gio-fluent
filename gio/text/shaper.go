@@ -4,8 +4,10 @@ package text
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"iter"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -82,6 +84,30 @@ type Parameters struct {
 	// This is desirable for text editors (so that the whitespace can be selected), but is undesirable
 	// for ordinary display text.
 	DisableSpaceTrim bool
+
+	// Fonts are parts of the text in a font and a size of their own, one after the other
+	// from its start. What is after the last one has Font and PxPerEm.
+	Fonts []FontSpan
+}
+
+// FontSpan is a part of a text in a font and a size of its own.
+type FontSpan struct {
+	Runes   int // how long it is
+	Font    giofont.Font
+	PxPerEm fixed.Int26_6
+}
+
+// cutFonts is all for the first so many runes, and for those after them.
+func cutFonts(all []FontSpan, runes int) (in, rest []FontSpan) {
+	for i, s := range all {
+		if s.Runes > runes {
+			in, rest = slices.Clone(all[:i+1]), slices.Clone(all[i:])
+			in[i].Runes, rest[0].Runes = runes, s.Runes-runes
+			return in, rest
+		}
+		runes -= s.Runes
+	}
+	return all, nil
 }
 
 type FontFace = giofont.FontFace
@@ -398,13 +424,16 @@ func (l *Shaper) countUnreadByString() int {
 // This allows the shaping results to be cached independently by paragraph.
 func (l *Shaper) layoutText(params Parameters, str string, txt io.Reader) {
 	l.reset(params.Alignment)
-	truncating := params.MaxLines > 0
+	truncating, fonts := params.MaxLines > 0, params.Fonts
 	// IMPORTANT: Keep these two loop bodies in sync. If we try to unify them by making the
 	// iterator implementation dynamic, Go fails to inline the whole loop and we add tons of
 	// unnecessary allocs.
 	if txt == nil {
 		for paragraph, isLast := range l.iterateParagraphByString(str) {
 			params.forceTruncate = truncating && !isLast
+			if len(params.Fonts) > 0 {
+				params.Fonts, fonts = cutFonts(fonts, utf8.RuneCountInString(paragraph))
+			}
 			lines := l.layoutParagraph(params, paragraph)
 			l.txt.append(lines)
 			if truncating {
@@ -420,6 +449,9 @@ func (l *Shaper) layoutText(params Parameters, str string, txt io.Reader) {
 	} else {
 		for paragraph, isLast := range l.iterateParagraphByReader(txt) {
 			params.forceTruncate = truncating && !isLast
+			if len(params.Fonts) > 0 {
+				params.Fonts, fonts = cutFonts(fonts, utf8.RuneCountInString(paragraph))
+			}
 			lines := l.layoutParagraph(params, paragraph)
 			l.txt.append(lines)
 			if truncating {
@@ -451,6 +483,9 @@ func (l *Shaper) layoutParagraph(params Parameters, asStr string) document {
 		str:             asStr,
 		lineHeight:      params.LineHeight,
 		lineHeightScale: params.LineHeightScale,
+	}
+	if len(params.Fonts) > 0 {
+		lk.fonts = fmt.Sprint(params.Fonts)
 	}
 	if l, ok := l.layoutCache.Get(lk); ok {
 		return l

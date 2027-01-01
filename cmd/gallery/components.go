@@ -12,6 +12,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 
 	"github.com/vuon9/rime"
 	"github.com/vuon9/rime/internal/gocode"
@@ -61,6 +62,7 @@ type parts struct {
 	tree                       rime.Tree
 	remembers                  rime.CheckGroup
 	surface, passage, goLine   rime.Selectable
+	styled, heading            rime.Selectable // in several fonts
 }
 
 // swatches are the colors to pick with a click.
@@ -372,6 +374,31 @@ func (g *gallery) colors() []row {
 	}
 }
 
+// styledText is a heading and a text with parts in another font, as in a chat reply.
+func (g *gallery) styledText(gtx layout.Context) layout.Dimensions {
+	th := g.th
+	type part struct {
+		text  string
+		style rime.TextStyle
+	}
+	read := func(s *rime.Selectable, l material.LabelStyle, parts ...part) layout.FlexChild {
+		s.Styles = s.Styles[:0]
+		for _, p := range parts {
+			p.style.Len = len(p.text)
+			l.Text, s.Styles = l.Text+p.text, append(s.Styles, p.style)
+		}
+		return layout.Rigid(g.reads(s, l))
+	}
+	plain := rime.TextStyle{}
+	return layout.Flex{Axis: layout.Vertical, Gap: gtx.Dp(rime.SpaceS)}.Layout(gtx,
+		read(&g.parts.heading, th.Strong(rime.Subtitle, th.Fg1, ""), part{"Run ", plain}, part{"go test", rime.TextStyle{Code: true}}, part{" first", plain}),
+		read(&g.parts.styled, th.Text(rime.Body, th.Fg1, ""),
+			part{"One text can have ", plain}, part{"bold", rime.TextStyle{Bold: true}}, part{", ", plain}, part{"italic", rime.TextStyle{Italic: true}}, part{", ", plain},
+			part{"both", rime.TextStyle{Bold: true, Italic: true}}, part{", ", plain}, part{"some code", rime.TextStyle{Code: true}}, part{", ", plain},
+			part{"old", rime.TextStyle{Strike: true}}, part{" words and ", plain}, part{"another color", rime.TextStyle{Underline: true, Color: th.BrandFg}},
+			part{". It still wraps, and a drag selects all of it.", plain}))
+}
+
 func (g *gallery) text() []row {
 	th := g.th
 	return []row{
@@ -380,6 +407,7 @@ func (g *gallery) text() []row {
 			th.Text(rime.Subtitle, th.Fg1, "Subtitle").Layout, th.Text(rime.Title, th.Fg1, "Title").Layout,
 		}},
 		{name: "Selectable", states: []layout.Widget{wide(420, g.reads(&g.parts.passage, th.Text(rime.Body, th.Fg1, "Drag over this text to select a part of it. Two clicks select a word, and three a line. Cmd-C or Ctrl-C copies it.")))}},
+		{name: "In several fonts", under: true, states: []layout.Widget{wide(420, g.styledText)}},
 		{name: "In the colors of code", under: true, states: []layout.Widget{func(gtx layout.Context) layout.Dimensions {
 			l := th.Text(rime.Body, th.Fg1, `greet("nora", 3) // says hello`)
 			l.Font = th.Mono
