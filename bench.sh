@@ -16,10 +16,13 @@ build() {
 	mkdir "$tmp/$1"
 	(cd "$2" && go test -c -o "$tmp/$1/" . ./site)
 }
+bench() { "$tmp/$1.test" -test.run '^$' -test.bench "$2" -test.benchtime "$3" -test.benchmem; }
 run() {
-	for t in site rime; do
-		"$tmp/$1/$t.test" -test.run '^$' -test.bench . -test.benchtime 10ms -test.benchmem >>"$tmp/$1.txt"
-	done
+	{
+		bench "$1/rime" . 10ms
+		bench "$1/site" '/./again' 10ms
+		bench "$1/site" '/./first' 3x # each reads the fonts again, which is slow on a Mac
+	} >>"$tmp/$1.txt"
 }
 
 build new .
