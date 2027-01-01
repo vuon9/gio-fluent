@@ -93,20 +93,20 @@ A screen of 60 frames a second leaves 16 ms for a frame, and one of 200 leaves 5
 
 | | A frame | The first one, with all its text new |
 |---|---|---|
-| Buttons <!-- Frame/buttons --> | 0.03 ms | 0.7 ms |
-| Text fields <!-- Frame/fields --> | 0.2 ms | 1.9 ms |
-| Select, open <!-- Frame/select --> | 0.2 ms | 2.8 ms |
-| Date picker, open <!-- Frame/dates --> | 0.3 ms | 3.7 ms |
-| Command palette <!-- Frame/palette --> | 0.09 ms | 1.6 ms |
-| Dialog <!-- Frame/dialog --> | 0.04 ms | 1.4 ms |
-| Table <!-- Frame/table --> | 0.07 ms | 1.8 ms |
-| Line chart <!-- Frame/lines --> | 0.08 ms | 2.4 ms |
-| Table with 50,000 rows <!-- Table --> | 0.2 ms | |
-| Tree with 10,000 rows <!-- Tree --> | 0.4 ms | |
-| Code with 20,000 lines <!-- CodeView --> | 0.03 ms | |
-| Fuzzy search in 5,000 items, for each letter typed <!-- Fuzzy --> | 2.7 ms | |
+| Buttons <!-- Frame/buttons --> | 0.02 ms | 0.4 ms |
+| Text fields <!-- Frame/fields --> | 0.07 ms | 1.2 ms |
+| Select, open <!-- Frame/select --> | 0.06 ms | 1.9 ms |
+| Date picker, open <!-- Frame/dates --> | 0.1 ms | 2.9 ms |
+| Command palette <!-- Frame/palette --> | 0.03 ms | 1.1 ms |
+| Dialog <!-- Frame/dialog --> | 0.02 ms | 0.7 ms |
+| Table <!-- Frame/table --> | 0.03 ms | 1.2 ms |
+| Line chart <!-- Frame/lines --> | 0.03 ms | 2.0 ms |
+| Table with 50,000 rows <!-- Table --> | 0.06 ms | |
+| Tree with 10,000 rows <!-- Tree --> | 0.2 ms | |
+| Code with 20,000 lines <!-- CodeView --> | 0.01 ms | |
+| Fuzzy search in 5,000 items, for each letter typed <!-- Fuzzy --> | 1.1 ms | |
 
-Measured on a cloud computer with Linux and an Intel Xeon at 2.8 GHz. `./bench.sh` measures all 61 examples on yours.
+Measured on a Mac with an M4. `./bench.sh` measures all 61 examples on yours.
 
 ## What to know before you use it
 
