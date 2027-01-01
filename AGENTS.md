@@ -129,8 +129,9 @@ site/notes.sh v0.3.0
 - **It makes `site/changelog/v0.3.0.html`**, with a title and a few headings to fill in. Leave out what the version does not have. A few lines are enough.
 - **It lists every change since the last version in `site/changelog/v0.3.0.txt`.** Run it again before the release, and it adds the new ones.
 - **Change `draft` in the first line to the date of the release**, such as `2027-01-15`, just before it.
-- **Pictures are for the highlights of a large version**, as in `v0.3.0.html`. `{{picture "charts" "What it shows"}}` takes `charts-dark.webp` and `charts-light.webp` from `site/pictures/v0.3.0/`. They stay as rime looked in that version. Keep them small, because an app downloads them with rime.
+- **A large version gets one picture or one video at the top, and the rest is short lists**, as in `v0.4.0.html` and `v0.3.0.html`. `{{picture "hoi-an" "What it shows"}}` takes `hoi-an-dark.webp` and `hoi-an-light.webp` from `site/pictures/v0.4.0/`. They stay as rime looked in that version. Keep them small, because an app downloads them with rime.
 - **What moves goes in a video on YouTube**, never in a file here. `{{video "srIl6v8Ubss" "Play the video, 48 seconds, with music"}}` takes its id, and shows `site/pictures/v0.3.0/video.webp` until it is played. The home page has the newest one, in `site/intro.html`.
+- **Leave the dark pictures of a version that is out.** Its release on GitHub shows them from rimeui.dev.
 
 If it fails on the way, run its failed jobs again, not a new run: the tags that are there stay.
 
