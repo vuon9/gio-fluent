@@ -4,12 +4,14 @@ import (
 	"image"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"gioui.org/f32"
 	"gioui.org/gpu/headless"
 	"gioui.org/io/input"
 	"gioui.org/io/key"
+	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/paint"
@@ -159,7 +161,7 @@ func TestColors(t *testing.T) {
 func TestPasswordField(t *testing.T) {
 	th, f := New(true, NewShaper(), Accent{}), &Field{Password: true}
 	f.Editor.SetText("open sesame")
-	s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+	s := &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = 200
 		return th.Field(gtx, f)
 	}}
@@ -183,7 +185,7 @@ func TestPasswordField(t *testing.T) {
 	is("at first", false)
 	s.click(t, "Show password")
 	is("after a click", true)
-	s.click(t, "Show password")
+	s.click(t, "Hide password")
 	is("after another", false)
 	s.keys(key.NameTab, key.NameSpace)
 	s.r.Queue(key.Event{Name: key.NameSpace, State: key.Release})
@@ -191,5 +193,84 @@ func TestPasswordField(t *testing.T) {
 	s.frame()
 	if !f.Shown {
 		t.Error("Tab and Space did not show it")
+	}
+}
+
+// The title of the eye says what it does. A press sends it away, though it changes.
+func TestEyeTip(t *testing.T) {
+	th, f := New(true, NewShaper(), Accent{}), &Field{Label: "Secret", Password: true}
+	s := &tipTest{window: &window{th: th, now: time.Unix(1000, 0), w: func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Max.X = 200
+		return th.Field(gtx, f)
+	}}}
+	s.frame()
+	r := s.bounds(t, "Show Secret")
+	eye, away := r.Min.Add(r.Size().Div(2)), image.Pt(600, 400)
+	is := func(what, want string) {
+		t.Helper()
+		got := ""
+		for _, n := range s.r.AppendSemantics(nil) {
+			if n.Desc.Class == 0 && strings.HasSuffix(n.Desc.Label, " Secret") {
+				got = n.Desc.Label
+			}
+		}
+		if got != want {
+			t.Errorf("%s: %q shows, want %q", what, got, want)
+		}
+	}
+	s.to(eye, tipRest)
+	is("after a rest", "Show Secret")
+	for _, k := range []pointer.Kind{pointer.Press, pointer.Release} {
+		s.r.Queue(pointer.Event{Kind: k, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: layout.FPt(eye)})
+		s.wait(tipDelay / 5)
+	}
+	s.wait(tipRest)
+	is("after a click", "")
+	s.to(away, 2*tipWarm)
+	s.to(eye, tipRest)
+	is("back after the click", "Hide Secret")
+}
+
+// A button at the end of a field says what it does, and a long text ends before it.
+func TestFieldButtons(t *testing.T) {
+	defer SetSize("")
+	long := strings.Repeat("open sesame ", 20)
+	for _, size := range AllSizes {
+		SetSize(size)
+		for _, tt := range []struct {
+			id, button string
+			f          *Field
+			clear      bool
+		}{
+			{id: "password", button: "Show Secret", f: &Field{Label: "Secret", Password: true}},
+			{id: "password that shows", button: "Hide Secret", f: &Field{Label: "Secret", Password: true, Shown: true}},
+			{id: "password with its label inside", button: "Show Secret", f: &Field{Label: "Secret", Password: true, Inline: true}},
+			{id: "small password", button: "Show password", f: &Field{Password: true, Small: true}},
+			{id: "one to clear", button: "Clear", f: &Field{Label: "City"}, clear: true},
+		} {
+			t.Run(tt.id+" "+string(size), func(t *testing.T) {
+				th := New(true, NewShaper(), Accent{})
+				a := &Autocomplete{Field: *tt.f, Clear: true}
+				f := tt.f
+				if tt.clear {
+					f = &a.Field
+				}
+				f.Editor.SetText(long)
+				s := &window{th: th, w: func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Max.X = 300
+					if tt.clear {
+						d, _ := th.Autocomplete(gtx, a, nil)
+						return d
+					}
+					return th.Field(gtx, f)
+				}}
+				s.frame()
+				s.frame()
+				room := s.bounds(t, tt.button).Min.X - s.r.Source().Bounds(&f.Editor).Max.X
+				if want := int(SpaceS); room != want {
+					t.Errorf("the text ends %d before the button, want %d", room, want)
+				}
+			})
+		}
 	}
 }

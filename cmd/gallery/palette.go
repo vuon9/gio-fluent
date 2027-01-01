@@ -113,7 +113,7 @@ func (g *gallery) spotlightPage(gtx layout.Context) layout.Dimensions {
 	th := g.th
 	return g.pane(gtx, "Spotlight", func(gtx layout.Context) layout.Dimensions {
 		return layout.N.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(640))
+			gtx.Constraints.Max.X = min(gtx.Constraints.Max.X-2*gtx.Dp(rime.SpaceXL), gtx.Dp(640))
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(layout.Spacer{Height: rime.SpaceXL}.Layout),
 				layout.Rigid(th.Text(rime.Body, th.Fg2, "Type the name of a page, or press Down to see all of them. On macOS, go run ./cmd/spotlight opens one over any app.").Layout),

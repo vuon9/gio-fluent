@@ -49,11 +49,8 @@ func run(w *app.Window) error {
 			return e.Err
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
-			top := image.Pt(0, gtx.Dp(header))
-			gtx.Constraints = layout.Exact(e.Size.Sub(top))
-			below := op.Offset(top).Push(&ops)
+			gtx.Constraints = layout.Exact(e.Size) // on the web, Gio takes a canvas to be as large as the page
 			g.layout(gtx)
-			below.Pop()
 			e.Frame(&ops)
 		}
 	}

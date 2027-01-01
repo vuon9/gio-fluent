@@ -64,7 +64,10 @@ func (th *Theme) dim(gtx layout.Context) func() {
 	}
 	th.l.dim = true
 	by := float32(.6)
-	if th.Dark { // Gio blends light itself, so the same share of white is far stronger
+	switch {
+	case th.Window != (color.NRGBA{}) && !th.l.card: // macOS blends it with the window, by the numbers of the colors
+		by = .45
+	case th.Dark: // Gio blends light itself, so the same share of white is far stronger
 		by = .22
 	}
 	fade := paint.PushOpacity(gtx.Ops, by)
@@ -72,6 +75,14 @@ func (th *Theme) dim(gtx layout.Context) func() {
 		fade.Pop()
 		th.l.dim = false
 	}
+}
+
+// inCard says that what is laid out lies on a pane of its own over the window,
+// until the func it returns is called.
+func (th *Theme) inCard() func() {
+	was := th.l.card
+	th.l.card = true
+	return func() { th.l.card = was }
 }
 
 // step is where the arrow keys go from at, one of n, by 1 or -1.

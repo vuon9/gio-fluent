@@ -140,6 +140,7 @@ func (p *finder) keys(gtx layout.Context, tag event.Tag, can []int, top bool) (r
 }
 
 func (th *Theme) paletteCard(gtx layout.Context, p *Palette, s sight) layout.Dimensions {
+	defer th.inCard()()
 	esc := "Esc to close"
 	if len(p.steps) > 0 {
 		esc = "Esc to go back"

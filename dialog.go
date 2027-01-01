@@ -184,6 +184,7 @@ func (f *fence) open(gtx layout.Context, first, last event.Tag) func() {
 }
 
 func (th *Theme) dialogCard(gtx layout.Context, d *Dialog, w layout.Widget) layout.Dimensions {
+	defer th.inCard()()
 	m := op.Record(gtx.Ops)
 	size := layout.UniformInset(SpaceXL).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, 0)

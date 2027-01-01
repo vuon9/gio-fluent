@@ -52,6 +52,7 @@ type layer struct {
 	lists            bool              // a field had its list open in the last frame
 	list             bool              // and in this one
 	dim              bool              // what is laid out is dim already
+	card             bool              // it lies on a pane that floats over the window
 	morph            *morph            // how the next Float is drawn, nil for as it is
 	tipGlide         glide             // of the title that shows
 	fixed            bool              // it is in a ReadOnly
