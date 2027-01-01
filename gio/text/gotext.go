@@ -218,6 +218,9 @@ type shaperImpl struct {
 	// set to a weight, nil for a font that is not variable.
 	weight giofont.Weight
 	varied map[variedKey]*font.Face
+	// font is the one that ResolveFace looks for, once it is used.
+	font giofont.Font
+	used bool
 	// emoji is the font at emojiAt, once there is one to show.
 	emoji   *font.Face
 	emojiAt fontscan.Location
@@ -356,8 +359,13 @@ func (s *shaperImpl) vary(face *font.Face) *font.Face {
 	return v
 }
 
-// use makes f the font that ResolveFace looks for.
+// use makes f the font that ResolveFace looks for. Asking for the same one again
+// would match it with every font there is again.
 func (s *shaperImpl) use(f giofont.Font) {
+	if s.used && f == s.font {
+		return
+	}
+	s.used, s.font = true, f
 	s.weight = f.Weight
 	families := s.defaultFaces
 	if f.Typeface != "" {

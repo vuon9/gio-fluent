@@ -25,6 +25,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | An app can put the view inside a view of its own: the window still tells of its focus, and closing it does not crash (macOS) | `app/os_macos.m`, `GioWindowDelegate` | Has a test, `TestViewInAnother`, which opens a window: `WINDOW=1 go test -run TestViewInAnother ./app` |
 | A tab character is four spaces wide | `widget/text.go` | Has a test, `widget/tab_test.go` |
 | Long text lays out faster: only new lines get their place | `text/gotext.go`, `document.append` | Add a benchmark |
+| A text in the same font as the one before it does not look for the font again | `text/gotext.go`, `use` | Has a test, `TestSameFont` |
 | 3,000 texts stay shaped, not 1,000: a window with more texts than that shaped all of them again in every frame | `text/lru.go`, `maxSize` | Bring numbers: a table of 12 columns on a 4K screen takes 1 ms a frame, not 39 |
 | `List.Even`: a far scroll goes there without a layout of every child it passes | `layout/list.go`, `skip` | Has a test, `TestListEven` |
 | `Clickable.SkipTab`: Tab goes past one of a group, where the arrow keys go from one to the next | `widget/button.go` | Has a test, `TestClickableSkipTab` |
