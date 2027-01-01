@@ -29,10 +29,12 @@ jobs:
       # with an old gio. So rime gets its tag once Go's proxy lists the new gio.
       - name: Tag gio
         run: git push origin "HEAD:refs/tags/gio/$VERSION"
+      # If someone asked the proxy for it before the tag, the proxy can say "not
+      # found" for 30 more minutes.
       - name: Wait for Go's proxy to list it
         run: |
           proxy=https://proxy.golang.org/github.com/vuon9/rime/gio/@v
-          curl -sS --retry 5 --retry-all-errors --fail "$proxy/$VERSION.info"
+          until curl -sS --fail "$proxy/$VERSION.info"; do sleep 30; done
           until curl -sS "$proxy/list" | grep -Fqx "$VERSION"; do sleep 30; done
       - name: Tag rime
         run: git push origin "HEAD:refs/tags/$VERSION"
@@ -52,15 +54,28 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.page.outputs.page_url }}
+      url: ${{ steps.page.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - run: ./site/build.sh _site
+      # Each attempt has its own name: GitHub refuses two of one name in a run.
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: _site
+      # GitHub may not find yet what it just stored, so this tries twice.
       - id: page
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+      - if: steps.page.outcome == 'failure'
+        run: sleep 60
+      - id: again
+        if: steps.page.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
