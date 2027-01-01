@@ -215,6 +215,7 @@ const (
 	chartBar  unit.Dp = 24  // the widest bar
 	chartLine unit.Dp = 2
 
+	foldWide    unit.Dp = 20 // the "…" after a closed block of code
 	stepRoom    unit.Dp = 30 // at the end of a box, for its two small arrows
 	stepperWide unit.Dp = 44 // the value of a Stepper
 	clockWide   unit.Dp = 28 // the hour, and the minute
