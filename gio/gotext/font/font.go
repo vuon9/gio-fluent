@@ -304,8 +304,7 @@ func NewFont(ld *ot.Loader) (*Font, error) {
 		out.mvar, _ = newMvar(mvar, axisCount)
 
 		raw, _ = ld.RawTable(ot.MustNewTag("gvar"))
-		gvar, _, _ := tables.ParseGvar(raw)
-		out.gvar, _ = newGvar(gvar, out.glyf)
+		out.gvar, _ = newGvar(raw, len(out.glyf), axisCount)
 
 		raw, _ = ld.RawTable(ot.MustNewTag("HVAR"))
 		hvar, _, err := tables.ParseHVAR(raw)

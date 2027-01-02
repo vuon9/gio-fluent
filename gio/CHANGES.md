@@ -66,6 +66,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 
 ## Drop at the next update
 
+- **Our copy of go-text**, which shapes text for Gio, in `gotext`. It is 13 packages of [v0.3.5](https://github.com/go-text/typesetting/tree/v0.3.5) without their tests, and one change, in `gotext/font/variations.go` and `gotext/font/font.go`: a font with variations, such as the Mac's own, no longer unpacks those of every letter when it loads. Has a test, `gotext/font/gvar_test.go`. It is sent as [go-text/typesetting#343](https://github.com/go-text/typesetting/pull/343). Until then, look for fixes of go-text when you update Gio. Once Gio uses a version with the change, delete `gotext`, and change `gioui.org/gotext` back to `github.com/go-text/typesetting` in the imports.
 - **A web page crashed with many controls in a frame**, such as a list scrolled fast: Go 1.26 and 1.27 crash there when they look for `nil` in a large map ([go.dev/issue/83042](https://go.dev/issue/83042)). `handlerFor` in `io/input/router.go` avoids it. Drop it when rime needs Go 1.28.
 - **The back and forward mouse buttons** on macOS and X11. Gio has them since 22 October 2026.
 

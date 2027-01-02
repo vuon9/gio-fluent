@@ -122,4 +122,4 @@ Bugs and ideas are welcome as [issues](https://github.com/vuon9/rime/issues). Pu
 
 ## License
 
-[MIT](LICENSE). Three parts keep their own: Gio in [`gio`](gio/LICENSE), Microsoft's icons in [`icons.txt`](icons.txt), and the Inter font in the gallery's [web page](cmd/gallery/web/fonts/OFL.txt).
+[MIT](LICENSE). Four parts keep their own: Gio in [`gio`](gio/LICENSE), go-text in [`gio/gotext`](gio/gotext/LICENSE), Microsoft's icons in [`icons.txt`](icons.txt), and the Inter font in the gallery's [web page](cmd/gallery/web/fonts/OFL.txt).
