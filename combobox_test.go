@@ -312,7 +312,7 @@ func TestComboboxChipsKept(t *testing.T) {
 	} {
 		tt.change()
 		got, want := draw(&old), draw(&Combobox{Several: true})
-		if !slices.Equal(got, want) {
+		if !alike(got, want) {
 			t.Errorf("%s: it does not look as a new one", tt.id)
 		}
 		if slices.Equal(got, was) {

@@ -45,6 +45,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Enter in an `Editor` with `SingleLine` adds no space to the text | `widget/editor.go`, `command` | Has a test, `TestEditorEnter` |
 | No private AppKit cursors, which the App Store does not allow: a corner's resize cursor is the public one since macOS 15, and `CursorWait` and `CursorProgress` are the arrow | `app/os_macos.m`, `cornerCursor` | Say that it needs the macOS 15 SDK to build |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
+| A line of new text costs a fraction of what it did: each letter is read from the font once, all lines share it, and its points are only worked out when the GPU draws them for the first time. 3,000 kept lines took 30 MB | `text/glyphs.go`, `op/clip/clip.go`, `OutlineSpec`, `internal/ops/reader.go`, `Outline`, `gpu/gpu.go` | Has tests, `TestLettersOnce` and `TestLinesInOneWindow` |
 
 ## To ask about first
 

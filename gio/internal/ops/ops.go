@@ -81,6 +81,7 @@ const (
 	TypeSemanticEnabled
 	TypeActionInput
 	TypeBackdrop
+	TypeOutline
 )
 
 type StackID struct {
@@ -159,6 +160,7 @@ const (
 	TypeSemanticEnabledLen  = 2
 	TypeActionInputLen      = 1 + 1
 	TypeBackdropLen         = 1 + 4
+	TypeOutlineLen          = 1 + 8
 )
 
 func (op *ClipOp) Decode(data []byte) {
@@ -452,6 +454,7 @@ var opProps = [0x100]opProp{
 	TypeSemanticEnabled:  {Size: TypeSemanticEnabledLen, NumRefs: 0},
 	TypeActionInput:      {Size: TypeActionInputLen, NumRefs: 0},
 	TypeBackdrop:         {Size: TypeBackdropLen, NumRefs: 0},
+	TypeOutline:          {Size: TypeOutlineLen, NumRefs: 1},
 }
 
 func (t OpType) props() (size, numRefs uint32) {
