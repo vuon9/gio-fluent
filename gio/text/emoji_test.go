@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/go-text/typesetting/font"
+	"gioui.org/gotext/font"
 	"golang.org/x/image/math/fixed"
 
 	"gioui.org/font/gofont"

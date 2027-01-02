@@ -9,8 +9,8 @@ import (
 	"math"
 	"sort"
 
+	"gioui.org/gotext/segmenter"
 	"gioui.org/text"
-	"github.com/go-text/typesetting/segmenter"
 	"golang.org/x/image/math/fixed"
 )
 

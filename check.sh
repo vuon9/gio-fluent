@@ -11,7 +11,7 @@ GOOS=js GOARCH=wasm go vet ./cmd/gallery
 go test . ./cmd/... ./site/... ./internal/...
 go test . -size=compact
 go test . -size=dense
-(cd gio && go test ./text ./app ./gpu/headless ./widget/material)
+(cd gio && go test ./text ./gotext/font ./app ./gpu/headless ./widget/material)
 
 # one after the other, so that nothing else slows what is timed
 CHECK=1 go test -count=1 -v -run TestManyItems .

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	nsareg "eliasnaur.com/font/noto/sans/arabic/regular"
-	"github.com/go-text/typesetting/font"
-	"github.com/go-text/typesetting/shaping"
+	"gioui.org/gotext/font"
+	"gioui.org/gotext/shaping"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/math/fixed"
 
