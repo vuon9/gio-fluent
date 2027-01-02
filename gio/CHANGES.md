@@ -46,6 +46,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | No private AppKit cursors, which the App Store does not allow: a corner's resize cursor is the public one since macOS 15, and `CursorWait` and `CursorProgress` are the arrow | `app/os_macos.m`, `cornerCursor` | Say that it needs the macOS 15 SDK to build |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
 | A window that draws takes about 50 MB less memory on a Mac with an Apple chip, until about 2 seconds after its last frame, when macOS takes that memory back anyway: buffers and pictures are written where the GPU reads them, and it does not copy them first. A picture of more than 256 x 256 pixels still needs the GPU, for its smaller versions | `gpu/internal/metal/metal_darwin.go`, `gpu/internal/metal/halve_darwin.go` | Has a test, `TestSmallPicture`. Look at iOS too |
+| The fonts, and on macOS the GPU's driver, load beside the rest of the start | `text/shaper.go`, `load`, `app/metal_darwin.go`, `init` | Look at the other systems too |
 
 ## To ask about first
 
