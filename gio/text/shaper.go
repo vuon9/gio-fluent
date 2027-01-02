@@ -245,6 +245,7 @@ type Shaper struct {
 		disableSystemFonts bool
 		collection         []FontFace
 	}
+	loaded           chan struct{} // closed once shaper is there
 	initialized      bool
 	shaper           shaperImpl
 	pathCache        pathCache
@@ -292,7 +293,7 @@ func NewShaper(options ...ShaperOption) *Shaper {
 	for _, opt := range options {
 		opt(l)
 	}
-	l.init()
+	l.load()
 	return l
 }
 
@@ -300,9 +301,22 @@ func (l *Shaper) init() {
 	if l.initialized {
 		return
 	}
+	if l.loaded == nil {
+		l.load()
+	}
+	<-l.loaded
 	l.initialized = true
-	l.reader = bufio.NewReader(nil)
-	l.shaper = *newShaperImpl(!l.config.disableSystemFonts, l.config.collection)
+}
+
+// load finds the fonts beside what the app does before its first text, such as
+// opening a window: on a Mac it takes about 40 ms.
+func (l *Shaper) load() {
+	l.loaded = make(chan struct{})
+	go func() {
+		defer close(l.loaded)
+		l.reader = bufio.NewReader(nil)
+		l.shaper = *newShaperImpl(!l.config.disableSystemFonts, l.config.collection)
+	}()
 }
 
 // Layout text from an io.Reader according to a set of options. Results can be retrieved by
@@ -675,8 +689,7 @@ func (l *Shaper) Shape(gs []Glyph) clip.PathSpec {
 	if ok {
 		return shape
 	}
-	pathOps := new(op.Ops)
-	shape = l.shaper.Shape(pathOps, gs)
+	shape = l.shaper.Shape(gs)
 	l.pathCache.Put(key, gs, shape)
 	return shape
 }
@@ -692,8 +705,7 @@ func (l *Shaper) Bitmaps(gs []Glyph) op.CallOp {
 	if ok {
 		return call
 	}
-	callOps := new(op.Ops)
-	call = l.shaper.Bitmaps(callOps, gs)
+	call = l.shaper.Bitmaps(gs)
 	l.bitmapShapeCache.Put(key, gs, call)
 	return call
 }

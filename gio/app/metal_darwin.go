@@ -158,6 +158,16 @@ type mtlContext struct {
 	glassFrame    C.CFTypeRef
 }
 
+// The first device loads the driver of the GPU, which takes longer than all else
+// until the first frame. The app starts at the same time.
+func init() {
+	go func() {
+		if dev := C.createMetalDevice(); dev != 0 {
+			C.CFRelease(dev)
+		}
+	}()
+}
+
 func newMtlContext(w *window) (*mtlContext, error) {
 	dev := C.createMetalDevice()
 	if dev == 0 {

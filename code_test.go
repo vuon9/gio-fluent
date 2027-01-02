@@ -251,7 +251,7 @@ func TestCodeLongLineShows(t *testing.T) {
 		return img.Pix[:len(img.Pix)/9*8] // the bar at the side is the same too
 	}
 	for _, row := range []int{0, 1, 300, len(rows) - 12} {
-		if !slices.Equal(draw(one, row), draw(many, row)) {
+		if !alike(draw(one, row), draw(many, row)) {
 			t.Errorf("scrolled to row %d of %d, it looks different", row, len(rows))
 		}
 	}

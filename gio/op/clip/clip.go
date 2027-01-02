@@ -70,7 +70,11 @@ func (p Op) add(o *op.Ops) {
 		}
 	}
 	bo := binary.LittleEndian
-	if hasSegments {
+	if path.outline != nil {
+		data := ops.Write1(&o.Internal, ops.TypeOutlineLen, path.outline)
+		data[0] = byte(ops.TypeOutline)
+		bo.PutUint64(data[1:], path.hash)
+	} else if hasSegments {
 		data := ops.Write(&o.Internal, ops.TypePathLen)
 		data[0] = byte(ops.TypePath)
 		bo.PutUint64(data[1:], path.hash)
@@ -116,6 +120,13 @@ type PathSpec struct {
 	bounds      image.Rectangle
 	shape       ops.Shape
 	hash        uint64
+	outline     ops.Outline // in place of spec
+}
+
+// OutlineSpec is the path of an outline, for package text. Outlines with the same
+// hash look the same.
+func OutlineSpec(outline ops.Outline, bounds image.Rectangle, hash uint64) PathSpec {
+	return PathSpec{outline: outline, hasSegments: true, bounds: bounds, hash: hash}
 }
 
 // Path constructs a Op clip path described by lines and
