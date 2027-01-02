@@ -45,6 +45,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | Enter in an `Editor` with `SingleLine` adds no space to the text | `widget/editor.go`, `command` | Has a test, `TestEditorEnter` |
 | No private AppKit cursors, which the App Store does not allow: a corner's resize cursor is the public one since macOS 15, and `CursorWait` and `CursorProgress` are the arrow | `app/os_macos.m`, `cornerCursor` | Say that it needs the macOS 15 SDK to build |
 | A crash shows its own cause, not "unbalanced operation" | `internal/ops/ops.go`, `PopOp` | Ask first: Gio's own tests expect the panic |
+| The fonts, and on macOS the GPU's driver, load beside the rest of the start | `text/shaper.go`, `load`, `app/metal_darwin.go`, `init` | Look at the other systems too |
 
 ## To ask about first
 
