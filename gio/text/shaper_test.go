@@ -667,7 +667,9 @@ func TestFonts(t *testing.T) {
 
 // A font is looked for once, not again for each text in it.
 func TestSameFont(t *testing.T) {
-	s := NewShaper(NoSystemFonts(), WithCollection(gofont.Collection())).shaper
+	l := NewShaper(NoSystemFonts(), WithCollection(gofont.Collection()))
+	l.init()
+	s := l.shaper
 	plain, bold := font.Font{Typeface: "Go"}, font.Font{Typeface: "Go", Weight: font.Bold}
 	find := func(fs ...font.Font) float64 {
 		letter := 'a'
