@@ -8,9 +8,9 @@ import (
 	"math"
 	"os"
 
-	"github.com/go-text/typesetting/font"
-	gotextot "github.com/go-text/typesetting/font/opentype"
-	"github.com/go-text/typesetting/fontscan"
+	"gioui.org/gotext/font"
+	gotextot "gioui.org/gotext/font/opentype"
+	"gioui.org/gotext/fontscan"
 
 	giofont "gioui.org/font"
 )

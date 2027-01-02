@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"weak"
 
-	"github.com/go-text/typesetting/font"
-	gotextot "github.com/go-text/typesetting/font/opentype"
+	"gioui.org/gotext/font"
+	gotextot "gioui.org/gotext/font/opentype"
 
 	"gioui.org/f32"
 	f32internal "gioui.org/internal/f32"

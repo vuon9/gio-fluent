@@ -12,12 +12,12 @@ import (
 	"slices"
 	"weak"
 
-	"github.com/go-text/typesetting/di"
-	"github.com/go-text/typesetting/font"
-	gotextot "github.com/go-text/typesetting/font/opentype"
-	"github.com/go-text/typesetting/fontscan"
-	"github.com/go-text/typesetting/language"
-	"github.com/go-text/typesetting/shaping"
+	"gioui.org/gotext/di"
+	"gioui.org/gotext/font"
+	gotextot "gioui.org/gotext/font/opentype"
+	"gioui.org/gotext/fontscan"
+	"gioui.org/gotext/language"
+	"gioui.org/gotext/shaping"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/text/unicode/bidi"
 

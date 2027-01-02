@@ -12,10 +12,10 @@ import (
 	"unicode/utf8"
 
 	giofont "gioui.org/font"
+	"gioui.org/gotext/font"
 	"gioui.org/io/system"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"github.com/go-text/typesetting/font"
 	"golang.org/x/image/math/fixed"
 )
 

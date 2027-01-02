@@ -16,8 +16,8 @@ import (
 	_ "image/png"
 
 	giofont "gioui.org/font"
-	fontapi "github.com/go-text/typesetting/font"
-	"github.com/go-text/typesetting/font/opentype"
+	fontapi "gioui.org/gotext/font"
+	"gioui.org/gotext/font/opentype"
 )
 
 // Face is a thread-safe representation of a loaded font. For efficiency, applications
