@@ -300,7 +300,23 @@ static void blitEncCopyBufferToBuffer(CFTypeRef blitEncRef, CFTypeRef srcRef, CF
 	}
 }
 
-static CFTypeRef newTexture(CFTypeRef devRef, NSUInteger width, NSUInteger height, MTLPixelFormat format, MTLTextureUsage usage, int mipmapped) {
+// rime: the GPU of an Apple chip reads the same memory as the CPU, so buffers and
+// pictures are written there, and the GPU does not copy them first. Metal takes
+// 40 MB for the first copy. Each is written once, before the GPU reads it.
+static int sharesMemory(CFTypeRef devRef) {
+	if (@available(macOS 10.15, iOS 13.0, *)) {
+		return ((__bridge id<MTLDevice>)devRef).hasUnifiedMemory;
+	}
+	return 0;
+}
+
+static void replaceTexture(CFTypeRef texRef, NSUInteger level, NSUInteger x, NSUInteger y, NSUInteger width, NSUInteger height, const void *pixels, NSUInteger stride) {
+	@autoreleasepool {
+		[(__bridge id<MTLTexture>)texRef replaceRegion:MTLRegionMake2D(x, y, width, height) mipmapLevel:level withBytes:pixels bytesPerRow:stride];
+	}
+}
+
+static CFTypeRef newTexture(CFTypeRef devRef, NSUInteger width, NSUInteger height, MTLPixelFormat format, MTLTextureUsage usage, int mipmapped, MTLStorageMode storage) {
 	@autoreleasepool {
 		id<MTLDevice> dev = (__bridge id<MTLDevice>)devRef;
 		MTLTextureDescriptor *mtlDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat: format
@@ -308,7 +324,7 @@ static CFTypeRef newTexture(CFTypeRef devRef, NSUInteger width, NSUInteger heigh
 																						  height: height
 																				   	   mipmapped: mipmapped ? YES : NO];
 		mtlDesc.usage = usage;
-		mtlDesc.storageMode =  MTLStorageModePrivate;
+		mtlDesc.storageMode = storage;
 		return CFBridgingRetain([dev newTextureWithDescriptor:mtlDesc]);
 	}
 }
@@ -443,6 +459,9 @@ type Backend struct {
 	// that spirv-cross generates for emulating buffer.length expressions in
 	// shaders.
 	bufSizes []uint32
+
+	// shared is what sharesMemory says.
+	shared bool
 }
 
 type Texture struct {
@@ -453,6 +472,7 @@ type Texture struct {
 	height  int
 	mipmap  bool
 	foreign bool
+	shared  bool
 }
 
 type Shader struct {
@@ -505,6 +525,7 @@ func newMetalDevice(api driver.Metal) (driver.Device, error) {
 		queue:    queue,
 		pixelFmt: C.MTLPixelFormat(api.PixelFormat),
 		bufSizes: make([]uint32, bufferUnits),
+		shared:   C.sharesMemory(dev) != 0,
 	}
 	return b, nil
 }
@@ -635,7 +656,12 @@ func (b *Backend) NewTexture(format driver.TextureFormat, width, height int, min
 	if mipmap {
 		mipmapped = 1
 	}
-	tex := C.newTexture(b.dev, C.NSUInteger(width), C.NSUInteger(height), mformat, usage, mipmapped)
+	shared := b.shared && bindings == driver.BufferBindingTexture // the GPU draws faster in its own
+	storage := C.MTLStorageMode(C.MTLStorageModePrivate)
+	if shared {
+		storage = C.MTLStorageModeShared
+	}
+	tex := C.newTexture(b.dev, C.NSUInteger(width), C.NSUInteger(height), mformat, usage, mipmapped, storage)
 	if tex == 0 {
 		return nil, errors.New("metal: [MTLDevice newTextureWithDescriptor:] failed")
 	}
@@ -644,7 +670,7 @@ func (b *Backend) NewTexture(format driver.TextureFormat, width, height int, min
 		C.CFRelease(tex)
 		return nil, errors.New("metal: [MTLDevice newSamplerStateWithDescriptor:] failed")
 	}
-	return &Texture{backend: b, texture: tex, sampler: s, width: width, height: height, mipmap: mipmap}, nil
+	return &Texture{backend: b, texture: tex, sampler: s, width: width, height: height, mipmap: mipmap, shared: shared}, nil
 }
 
 func samplerFilterFor(f driver.TextureFilter) (C.MTLSamplerMinMagFilter, C.MTLSamplerMipFilter) {
@@ -755,7 +781,11 @@ func (b *Backend) NewBuffer(typ driver.BufferBinding, size int) (driver.Buffer, 
 	if size <= 4096 && typ&(driver.BufferBindingShaderStorageWrite|driver.BufferBindingIndices) == 0 {
 		return &Buffer{size: size, store: make([]byte, size)}, nil
 	}
-	buf := C.newBuffer(b.dev, C.NSUInteger(size), C.MTLResourceStorageModePrivate)
+	mode := C.MTLResourceOptions(C.MTLResourceStorageModePrivate)
+	if b.shared {
+		mode = C.MTLResourceStorageModeShared
+	}
+	buf := C.newBuffer(b.dev, C.NSUInteger(size), mode)
 	return &Buffer{backend: b, size: size, buffer: buf}, nil
 }
 
@@ -922,6 +952,21 @@ func (t *Texture) Upload(offset, size image.Point, pixels []byte, stride int) {
 	if stride == 0 {
 		stride = size.X * 4
 	}
+	if t.shared {
+		t.replace(0, offset, size, pixels, stride)
+		switch {
+		case !t.mipmap:
+		case size.X*size.Y > 256*256: // the GPU is faster, for the 40 MB
+			C.blitEncGenerateMipmapsForTexture(t.backend.startBlit(), t.texture)
+		default:
+			for level := 1; size.X > 1 || size.Y > 1; level++ {
+				pixels, size = halve(pixels, stride, size)
+				stride = size.X * 4
+				t.replace(level, image.Point{}, size, pixels, stride)
+			}
+		}
+		return
+	}
 	dstStride := size.X * 4
 	n := size.Y * dstStride
 	buf, off := t.backend.stagingBuffer(n)
@@ -948,6 +993,10 @@ func (t *Texture) Upload(offset, size image.Point, pixels []byte, stride int) {
 	if t.mipmap {
 		C.blitEncGenerateMipmapsForTexture(enc, t.texture)
 	}
+}
+
+func (t *Texture) replace(level int, offset, size image.Point, pixels []byte, stride int) {
+	C.replaceTexture(t.texture, C.NSUInteger(level), C.NSUInteger(offset.X), C.NSUInteger(offset.Y), C.NSUInteger(size.X), C.NSUInteger(size.Y), unsafe.Pointer(unsafe.SliceData(pixels)), C.NSUInteger(stride))
 }
 
 func (t *Texture) Release() {
@@ -1083,6 +1132,10 @@ func (b *Buffer) Upload(data []byte) {
 	}
 	if b.buffer == 0 {
 		copy(b.store, data)
+		return
+	}
+	if b.backend.shared {
+		copy(bufferStore(b.buffer), data)
 		return
 	}
 	buf, off := b.backend.stagingBuffer(len(data))
