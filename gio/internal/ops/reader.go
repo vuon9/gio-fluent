@@ -40,6 +40,20 @@ func ContentKey(data []byte) Key {
 	return Key{pc: uint32(h), version: uint32(h >> 32)}
 }
 
+// Outline is a path that is written out only when it is drawn for the first time,
+// such as a line of text. It must not change.
+type Outline interface {
+	// AppendPath adds the data that a TypeAux op of the same path has.
+	AppendPath(data []byte) []byte
+}
+
+// DecodeOutline returns the path of a TypeOutline op, and a key for it that is
+// the same in every frame that has it.
+func DecodeOutline(op EncodedOp) (Outline, Key) {
+	bo := binary.LittleEndian
+	return op.Refs[0].(Outline), Key{pc: bo.Uint32(op.Data[1:]), version: bo.Uint32(op.Data[5:])}
+}
+
 // Shadow of op.MacroOp.
 type macroOp struct {
 	ops   *Ops

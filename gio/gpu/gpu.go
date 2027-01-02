@@ -85,6 +85,7 @@ type drawOps struct {
 	pathOpCache  []pathOp
 	qs           quadSplitter
 	pathCache    *opCache
+	outline      []byte // scratch space for an ops.Outline
 }
 
 type opacityLayer struct {
@@ -165,8 +166,9 @@ func decodeStrokeOp(data []byte) float32 {
 }
 
 type quadsOp struct {
-	key opKey
-	aux []byte
+	key     opKey
+	aux     []byte
+	outline ops.Outline // has aux, once it is needed
 }
 
 type opKey struct {
@@ -949,7 +951,7 @@ func (d *drawOps) newPathOp() *pathOp {
 	return &d.pathOpCache[len(d.pathOpCache)-1]
 }
 
-func (d *drawOps) addClipPath(state *drawState, aux []byte, auxKey opKey, bounds f32.Rectangle, off f32.Point) {
+func (d *drawOps) addClipPath(state *drawState, aux []byte, auxKey opKey, bounds f32.Rectangle, off f32.Point, path bool) {
 	npath := d.newPathOp()
 	*npath = pathOp{
 		parent:    state.cpath,
@@ -962,7 +964,7 @@ func (d *drawOps) addClipPath(state *drawState, aux []byte, auxKey opKey, bounds
 		npath.rect = npath.parent.rect
 		npath.intersect = npath.parent.intersect.Intersect(npath.intersect)
 	}
-	if len(aux) > 0 {
+	if path {
 		npath.rect = false
 		npath.pathKey = auxKey
 		npath.path = true
@@ -1058,13 +1060,16 @@ loop:
 				quads.key.Key = ops.ContentKey(quads.aux)
 			}
 
+		case ops.TypeOutline:
+			quads.outline, quads.key.Key = ops.DecodeOutline(encOp)
+
 		case ops.TypeClip:
 			var op ops.ClipOp
 			op.Decode(encOp.Data)
 			quads.key.outline = op.Outline
 			bounds := f32.FRect(op.Bounds)
 			trans, off := transformOffset(state.t)
-			if len(quads.aux) > 0 {
+			if len(quads.aux) > 0 || quads.outline != nil {
 				// There is a clipping path, build the gpu data and update the
 				// cache key such that it will be equal only if the transform is the
 				// same also. Use cached data if we have it.
@@ -1074,6 +1079,10 @@ loop:
 					// Why is this not used for the offset shapes?
 					bounds = v.bounds
 				} else {
+					if quads.outline != nil {
+						d.outline = quads.outline.AppendPath(d.outline[:0])
+						quads.aux = d.outline
+					}
 					var pathData []byte
 					pathData, bounds = d.buildVerts(
 						quads.aux, trans, quads.key.outline, quads.key.strokeWidth,
@@ -1088,7 +1097,7 @@ loop:
 				quads.key = opKey{Key: encOp.Key}
 				quads.key = quads.key.SetTransform(trans)
 			}
-			d.addClipPath(&state, quads.aux, quads.key, bounds, off)
+			d.addClipPath(&state, quads.aux, quads.key, bounds, off, len(quads.aux) > 0 || quads.outline != nil)
 			quads = quadsOp{}
 		case ops.TypePopClip:
 			state.cpath = state.cpath.parent
@@ -1145,7 +1154,7 @@ loop:
 				// this transformed rectangle.
 				k := opKey{Key: encOp.Key}
 				k = k.SetTransform(t)
-				d.addClipPath(&state, clipData, k, bnd, off)
+				d.addClipPath(&state, clipData, k, bnd, off, true)
 			}
 
 			bounds := cl.Round()

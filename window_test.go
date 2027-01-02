@@ -5,7 +5,6 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"slices"
 	"testing"
 	"time"
 
@@ -124,12 +123,24 @@ func TestOffOnClearWindow(t *testing.T) {
 			t.Run(fmt.Sprintf("%s, dark %v", name, dark), func(t *testing.T) {
 				th, other := clearTheme(dark, 1), clearTheme(dark, 1)
 				other.Window = color.NRGBA{}
-				if got, want := draw(th, in(th)), draw(other, in(other)); !slices.Equal(got.Pix, want.Pix) {
+				if got, want := draw(th, in(th)), draw(other, in(other)); !alike(got.Pix, want.Pix) {
 					t.Error("it looks different on a clear window")
 				}
 			})
 		}
 	}
+}
+
+// alike reports whether two pictures look the same. Where the GPU keeps a shape rounds
+// its edge, so those of a second shaper can be off by a few steps: 2 on a Mac, and 5
+// with Vulkan on Linux.
+func alike(a, b []byte) bool {
+	for i := range a {
+		if d := int(a[i]) - int(b[i]); d < -6 || d > 6 {
+			return false
+		}
+	}
+	return len(a) == len(b)
 }
 
 // shown is a pixel that Gio drew on a clear window as macOS shows it over behind:

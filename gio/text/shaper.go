@@ -689,8 +689,7 @@ func (l *Shaper) Shape(gs []Glyph) clip.PathSpec {
 	if ok {
 		return shape
 	}
-	pathOps := new(op.Ops)
-	shape = l.shaper.Shape(pathOps, gs)
+	shape = l.shaper.Shape(gs)
 	l.pathCache.Put(key, gs, shape)
 	return shape
 }
@@ -706,8 +705,7 @@ func (l *Shaper) Bitmaps(gs []Glyph) op.CallOp {
 	if ok {
 		return call
 	}
-	callOps := new(op.Ops)
-	call = l.shaper.Bitmaps(callOps, gs)
+	call = l.shaper.Bitmaps(gs)
 	l.bitmapShapeCache.Put(key, gs, call)
 	return call
 }

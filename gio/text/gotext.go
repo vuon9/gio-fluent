@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"slices"
+	"weak"
 
 	"github.com/go-text/typesetting/di"
 	"github.com/go-text/typesetting/font"
@@ -239,6 +240,8 @@ type shaperImpl struct {
 	segmenter     shaping.Segmenter
 	outScratchBuf []shaping.Output
 	scratchRunes  []rune
+
+	shapes map[glyphKey]weak.Pointer[glyphShape]
 
 	// bitmapGlyphCache caches extracted bitmap glyph images.
 	bitmapGlyphCache bitmapCache
@@ -633,85 +636,6 @@ func alignWidth(minWidth int, lines []line) int {
 	return minWidth
 }
 
-// Shape converts the provided glyphs into a path. The path will enclose the forms
-// of all vector glyphs.
-func (s *shaperImpl) Shape(pathOps *op.Ops, gs []Glyph) clip.PathSpec {
-	var lastPos f32.Point
-	var x fixed.Int26_6
-	var builder clip.Path
-	builder.Begin(pathOps)
-	for i, g := range gs {
-		if i == 0 {
-			x = g.X
-		}
-		ppem, faceIdx, gid := splitGlyphID(g.ID)
-		if faceIdx >= len(s.faces) {
-			continue
-		}
-		face := s.faces[faceIdx]
-		if face == nil {
-			continue
-		}
-		scaleFactor := fixedToFloat(ppem) / float32(face.Upem())
-		glyphData := face.GlyphData(gid)
-
-		var outline font.GlyphOutline
-		switch glyphData := glyphData.(type) {
-		case font.GlyphOutline:
-			outline = glyphData
-		case font.GlyphSVG:
-			outline = glyphData.Outline
-		default:
-			continue
-		}
-
-		// Move to glyph position.
-		pos := f32.Point{
-			X: fixedToFloat((g.X - x) - g.Offset.X),
-			Y: -fixedToFloat(g.Offset.Y),
-		}
-		builder.Move(pos.Sub(lastPos))
-		lastPos = pos
-		var lastArg f32.Point
-
-		// Convert fonts.Segments to relative segments.
-		for _, fseg := range outline.Segments {
-			nargs := 1
-			switch fseg.Op {
-			case gotextot.SegmentOpQuadTo:
-				nargs = 2
-			case gotextot.SegmentOpCubeTo:
-				nargs = 3
-			}
-			var args [3]f32.Point
-			for i := range nargs {
-				a := f32.Point{
-					X: fseg.Args[i].X * scaleFactor,
-					Y: -fseg.Args[i].Y * scaleFactor,
-				}
-				args[i] = a.Sub(lastArg)
-				if i == nargs-1 {
-					lastArg = a
-				}
-			}
-			switch fseg.Op {
-			case gotextot.SegmentOpMoveTo:
-				builder.Move(args[0])
-			case gotextot.SegmentOpLineTo:
-				builder.Line(args[0])
-			case gotextot.SegmentOpQuadTo:
-				builder.Quad(args[0], args[1])
-			case gotextot.SegmentOpCubeTo:
-				builder.Cube(args[0], args[1], args[2])
-			default:
-				panic("unsupported segment op")
-			}
-		}
-		lastPos = lastPos.Add(lastArg)
-	}
-	return builder.End()
-}
-
 func fixedToFloat(i fixed.Int26_6) float32 {
 	return float32(i) / 64.0
 }
@@ -724,32 +648,30 @@ func floatToFixed(f float32) fixed.Int26_6 {
 // The positioning of the bitmaps uses the same logic as Shape(), so the returned
 // CallOp can be added at the same offset as the path data returned by Shape()
 // and will align correctly.
-func (s *shaperImpl) Bitmaps(ops *op.Ops, gs []Glyph) op.CallOp {
+// It is empty when there are none.
+func (s *shaperImpl) Bitmaps(gs []Glyph) op.CallOp {
+	if !slices.ContainsFunc(gs, func(g Glyph) bool {
+		shape := s.glyphShape(g.ID)
+		return shape != nil && shape.bitmap != nil
+	}) {
+		return op.CallOp{}
+	}
 	var x fixed.Int26_6
+	ops := new(op.Ops)
 	bitmapMacro := op.Record(ops)
 	for i, g := range gs {
 		if i == 0 {
 			x = g.X
 		}
-		_, faceIdx, gid := splitGlyphID(g.ID)
-		if faceIdx >= len(s.faces) {
-			continue
-		}
-		face := s.faces[faceIdx]
-		if face == nil {
-			continue
-		}
-		glyphData := face.GlyphData(gid)
-		switch glyphData := glyphData.(type) {
-		case font.GlyphBitmap:
+		if shape := s.glyphShape(g.ID); shape != nil && shape.bitmap != nil {
 			var imgOp paint.ImageOp
 			var imgSize image.Point
 			bitmapData, ok := s.bitmapGlyphCache.Get(g.ID)
 			if !ok {
 				var img image.Image
-				switch glyphData.Format {
+				switch shape.bitmap.Format {
 				case font.PNG, font.JPG, font.TIFF:
-					img, _, _ = image.Decode(bytes.NewReader(glyphData.Data))
+					img, _, _ = image.Decode(bytes.NewReader(shape.bitmap.Data))
 				case font.BlackAndWhite:
 					// This is a complex family of uncompressed bitmaps that don't seem to be
 					// very common in practice. We can try adding support later if needed.

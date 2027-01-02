@@ -70,6 +70,9 @@ func (g *gallery) paletteLayer(gtx layout.Context) {
 			g.palette.Show()
 		}
 	}
+	if !g.palette.Open {
+		return
+	}
 	cmds := g.commands()
 	items := make([]rime.MenuItem, len(cmds))
 	for i, c := range cmds {
