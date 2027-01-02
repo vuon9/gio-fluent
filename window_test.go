@@ -132,10 +132,11 @@ func TestOffOnClearWindow(t *testing.T) {
 }
 
 // alike reports whether two pictures look the same. Where the GPU keeps a shape rounds
-// its edge, so a second frame of a window can be off by one.
+// its edge, so those of a second shaper can be off by a few steps: 2 on a Mac, and 5
+// with Vulkan on Linux.
 func alike(a, b []byte) bool {
 	for i := range a {
-		if d := int(a[i]) - int(b[i]); d < -1 || d > 1 {
+		if d := int(a[i]) - int(b[i]); d < -6 || d > 6 {
 			return false
 		}
 	}

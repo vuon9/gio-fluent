@@ -61,6 +61,9 @@ func (s *shaperImpl) glyphShape(id GlyphID) *glyphShape {
 	case font.GlyphBitmap:
 		shape.bitmap = &data
 	}
+	if !slices.ContainsFunc(shape.segments, func(s gotextot.Segment) bool { return s.Op != gotextot.SegmentOpMoveTo }) {
+		shape.segments = nil // it draws nothing
+	}
 	shape.segments = slices.Clip(shape.segments)
 	for i, seg := range shape.segments {
 		for j, a := range seg.ArgsSlice() {
@@ -103,6 +106,9 @@ func (s *shaperImpl) Shape(gs []Glyph) clip.PathSpec {
 			continue
 		}
 		ppem, _, _ := splitGlyphID(g.ID)
+		if ppem == 0 { // stands for a new line or an empty text, and has the ID of a letter
+			continue
+		}
 		p := placedGlyph{
 			shape: shape,
 			at:    f32.Pt(fixedToFloat(g.X-gs[0].X-g.Offset.X), -fixedToFloat(g.Offset.Y)),

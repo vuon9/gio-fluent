@@ -94,3 +94,25 @@ func TestLinesInOneWindow(t *testing.T) {
 		runtime.GC()
 	}
 }
+
+// What draws nothing makes no path. Vulkan and Direct3D refuse one without points, and
+// the app crashes.
+func TestNoEmptyPath(t *testing.T) {
+	l := NewShaper(NoSystemFonts(), WithCollection(gofont.Collection()))
+	for _, tc := range []struct {
+		name, str string
+		path      bool
+	}{
+		{"empty text", "", false},
+		{"new line", "\n", false},
+		{"spaces", "   ", false},
+		{"letter and new line", "a\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gs := lineOf(l, font.Font{}, tc.str)
+			if path := l.Shape(gs); (path != clip.PathSpec{}) != tc.path {
+				t.Errorf("%d glyphs make the path %v, want one: %v", len(gs), path, tc.path)
+			}
+		})
+	}
+}
