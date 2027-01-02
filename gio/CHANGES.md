@@ -56,6 +56,7 @@ When it is merged, keep two things that are only ours: text one weight step stro
 | `paint.InkOp`: dark text and icons on light look as strong as light ones on dark, where blending in linear light made them thinner. Labels and editors of `widget/material` and `Spans` use it | `op/paint/paint.go`, `gpu/gpu.go`, `drawOp`, `internal/ops/ops.go`, `widget/text.go`, `widget/material/label.go`, `widget/material/editor.go` | It makes the dark text of every Gio app stronger. Would Gio take it, or rather correct it in its shaders? Has a test, `TestInk` |
 | A window can be see-through | `app/window.go`, `frame` | Ours always clears to transparent. Would Gio take it as an option? |
 | Shapes stay drawn from frame to frame | `gpu/covers.go`, `gpu/gpu.go`, `internal/ops/reader.go` | It changes the core of the renderer. Bring numbers |
+| The rows of a shape that look the same, as most of a pane, take one row of the atlas, and what is between its sides needs no cover. The atlas was full in one of five frames of a table that scrolls, and every shape was drawn again | `gpu/band.go`, `gpu/gpu.go`, `gpu/covers.go` | Goes with the row above. Has a test, `TestBand` |
 
 ## Ours to keep
 

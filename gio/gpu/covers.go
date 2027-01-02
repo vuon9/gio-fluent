@@ -50,7 +50,7 @@ func (c *covers) place(ops []*pathOp, add func(image.Point) (placement, bool)) b
 		k := coverKey{p.pathKey, p.off.Sub(f32.FPt(p.clip.Min)), p.clip.Size()}
 		place, ok := c.places[k]
 		if !ok {
-			if place, ok = add(k.size); !ok {
+			if place, ok = add(p.coverSize()); !ok {
 				return false
 			}
 			c.places[k] = place

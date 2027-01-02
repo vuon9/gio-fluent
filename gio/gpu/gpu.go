@@ -142,6 +142,7 @@ type pathOp struct {
 	pathVerts []byte
 	parent    *pathOp
 	place     placement
+	band      *band
 }
 
 type imageOp struct {
@@ -149,9 +150,10 @@ type imageOp struct {
 	clip     image.Rectangle
 	material material
 	clipType clipType
-	// place is either a placement in the path fbos or intersection fbos,
-	// depending on clipType.
+	// place is a placement in the intersection fbos, and cover the path of an
+	// image with a path alone, depending on clipType.
 	place placement
+	cover *pathOp
 	// fade is set for a layer with see-through ends (fade.go).
 	fade *fade
 	// layerOps is the number of operations this
@@ -721,7 +723,10 @@ func (r *renderer) stencilClips(pathCache *opCache) {
 			r.ctx.BindIndexBuffer(r.pather.stenciler.indexBuf)
 		}
 		v, _ := pathCache.get(p.pathKey)
-		r.pather.stencilPath(p.clip, p.off, p.place.Pos, v.data)
+		for part, cover := range p.parts(p.clip) {
+			part.Max.Y = part.Min.Y + cover.Dy()
+			r.pather.stencilPath(part, p.off, cover.Min, v.data)
+		}
 	}
 	if fbo != -1 {
 		r.ctx.EndRenderPass()
@@ -733,8 +738,11 @@ func (r *renderer) prepareIntersections(ops []imageOp) {
 		if img.clipType != clipTypeIntersection {
 			continue
 		}
-		fbo := r.pather.stenciler.cover(img.path.place.Idx)
-		r.ctx.PrepareTexture(fbo.tex)
+		for p := img.path; p != nil; p = p.parent {
+			if p.path && !p.fills(img.clip) {
+				r.ctx.PrepareTexture(r.pather.stenciler.cover(p.place.Idx).tex)
+			}
+		}
 	}
 }
 
@@ -760,38 +768,31 @@ func (r *renderer) intersect(ops []imageOp) {
 			r.ctx.BindPipeline(r.pather.stenciler.ipipeline.pipeline.pipeline)
 			r.ctx.BindVertexBuffer(r.blitter.quadVerts, 0)
 		}
-		r.ctx.Viewport(img.place.Pos.X, img.place.Pos.Y, img.clip.Dx(), img.clip.Dy())
-		r.intersectPath(img.path, img.clip)
+		r.intersectPath(img.path, img.clip, img.place.Pos)
 	}
 	if fbo != -1 {
 		r.ctx.EndRenderPass()
 	}
 }
 
-func (r *renderer) intersectPath(p *pathOp, clip image.Rectangle) {
+func (r *renderer) intersectPath(p *pathOp, clip image.Rectangle, at image.Point) {
 	if p.parent != nil {
-		r.intersectPath(p.parent, clip)
+		r.intersectPath(p.parent, clip, at)
 	}
-	if !p.path {
+	if !p.path || p.fills(clip) {
 		return
-	}
-	uv := image.Rectangle{
-		Min: p.place.Pos,
-		Max: p.place.Pos.Add(p.clip.Size()),
-	}
-	o := clip.Min.Sub(p.clip.Min)
-	sub := image.Rectangle{
-		Min: o,
-		Max: o.Add(clip.Size()),
 	}
 	fbo := r.pather.stenciler.cover(p.place.Idx)
 	r.ctx.BindTexture(0, fbo.tex)
-	coverScale, coverOff := texSpaceTransform(f32.FRect(uv), fbo.size)
-	subScale, subOff := texSpaceTransform(f32.FRect(sub), p.clip.Size())
-	r.pather.stenciler.ipipeline.uniforms.vert.uvTransform = [4]float32{coverScale.X, coverScale.Y, coverOff.X, coverOff.Y}
-	r.pather.stenciler.ipipeline.uniforms.vert.subUVTransform = [4]float32{subScale.X, subScale.Y, subOff.X, subOff.Y}
-	r.pather.stenciler.ipipeline.pipeline.UploadUniforms(r.ctx)
-	r.ctx.DrawArrays(0, 4)
+	for part, cover := range p.parts(clip) {
+		to := part.Min.Sub(clip.Min).Add(at)
+		r.ctx.Viewport(to.X, to.Y, part.Dx(), part.Dy())
+		coverScale, coverOff := texSpaceTransform(f32.FRect(cover), fbo.size)
+		r.pather.stenciler.ipipeline.uniforms.vert.uvTransform = [4]float32{coverScale.X, coverScale.Y, coverOff.X, coverOff.Y}
+		r.pather.stenciler.ipipeline.uniforms.vert.subUVTransform = [4]float32{1, 1, 0, 0}
+		r.pather.stenciler.ipipeline.pipeline.UploadUniforms(r.ctx)
+		r.ctx.DrawArrays(0, 4)
+	}
 }
 
 func (r *renderer) packIntersections(ops []imageOp) {
@@ -800,7 +801,7 @@ func (r *renderer) packIntersections(ops []imageOp) {
 		var npaths int
 		var onePath *pathOp
 		for p := img.path; p != nil; p = p.parent {
-			if p.path {
+			if p.path && !p.fills(img.clip) {
 				onePath = p
 				npaths++
 			}
@@ -808,9 +809,7 @@ func (r *renderer) packIntersections(ops []imageOp) {
 		switch npaths {
 		case 0:
 		case 1:
-			place := onePath.place
-			place.Pos = place.Pos.Sub(onePath.clip.Min).Add(img.clip.Min)
-			ops[i].place = place
+			ops[i].cover = onePath
 			ops[i].clipType = clipTypePath
 		default:
 			sz := image.Point{X: img.clip.Dx(), Y: img.clip.Dy()}
@@ -940,6 +939,7 @@ func (d *drawOps) buildPaths(ctx driver.Device) {
 			d.pathCache.put(p.pathKey, opCacheValue{
 				data:   data,
 				bounds: p.bounds,
+				band:   p.band,
 			})
 		}
 		p.pathVerts = nil
@@ -951,7 +951,7 @@ func (d *drawOps) newPathOp() *pathOp {
 	return &d.pathOpCache[len(d.pathOpCache)-1]
 }
 
-func (d *drawOps) addClipPath(state *drawState, aux []byte, auxKey opKey, bounds f32.Rectangle, off f32.Point, path bool) {
+func (d *drawOps) addClipPath(state *drawState, aux []byte, auxKey opKey, bounds f32.Rectangle, off f32.Point, path bool, flat *band) {
 	npath := d.newPathOp()
 	*npath = pathOp{
 		parent:    state.cpath,
@@ -968,6 +968,7 @@ func (d *drawOps) addClipPath(state *drawState, aux []byte, auxKey opKey, bounds
 		npath.rect = false
 		npath.pathKey = auxKey
 		npath.path = true
+		npath.band = flat
 		npath.pathVerts = aux
 		d.pathOps = append(d.pathOps, npath)
 	}
@@ -1069,6 +1070,7 @@ loop:
 			quads.key.outline = op.Outline
 			bounds := f32.FRect(op.Bounds)
 			trans, off := transformOffset(state.t)
+			var flat *band
 			if len(quads.aux) > 0 || quads.outline != nil {
 				// There is a clipping path, build the gpu data and update the
 				// cache key such that it will be equal only if the transform is the
@@ -1077,7 +1079,7 @@ loop:
 				if v, ok := d.pathCache.get(quads.key); ok {
 					// Since the GPU data exists in the cache aux will not be used.
 					// Why is this not used for the offset shapes?
-					bounds = v.bounds
+					bounds, flat = v.bounds, v.band
 				} else {
 					if quads.outline != nil {
 						d.outline = quads.outline.AppendPath(d.outline[:0])
@@ -1088,16 +1090,17 @@ loop:
 						quads.aux, trans, quads.key.outline, quads.key.strokeWidth,
 					)
 					quads.aux = pathData
+					flat = bandOf(pathData, bounds)
 					// add it to the cache, without GPU data, so the transform can be
 					// reused.
-					d.pathCache.put(quads.key, opCacheValue{bounds: bounds})
+					d.pathCache.put(quads.key, opCacheValue{bounds: bounds, band: flat})
 				}
 			} else {
 				quads.aux, bounds, _ = d.boundsForTransformedRect(bounds, trans)
 				quads.key = opKey{Key: encOp.Key}
 				quads.key = quads.key.SetTransform(trans)
 			}
-			d.addClipPath(&state, quads.aux, quads.key, bounds, off, len(quads.aux) > 0 || quads.outline != nil)
+			d.addClipPath(&state, quads.aux, quads.key, bounds, off, len(quads.aux) > 0 || quads.outline != nil, flat)
 			quads = quadsOp{}
 		case ops.TypePopClip:
 			state.cpath = state.cpath.parent
@@ -1154,7 +1157,7 @@ loop:
 				// this transformed rectangle.
 				k := opKey{Key: encOp.Key}
 				k = k.SetTransform(t)
-				d.addClipPath(&state, clipData, k, bnd, off, true)
+				d.addClipPath(&state, clipData, k, bnd, off, true, nil)
 			}
 
 			bounds := cl.Round()
@@ -1205,13 +1208,15 @@ loop:
 }
 
 func expandPathOp(p *pathOp, clip image.Rectangle) {
-	for p != nil {
+	for ; p != nil; p = p.parent {
+		if p.fills(clip) {
+			continue
+		}
 		pclip := p.clip
 		if !pclip.Empty() {
 			clip = clip.Union(pclip)
 		}
 		p.clip = clip
-		p = p.parent
 	}
 }
 
@@ -1286,7 +1291,7 @@ func (r *renderer) prepareDrawOps(ops []imageOp) {
 		case clipTypeNone:
 			continue
 		case clipTypePath:
-			fbo = r.pather.stenciler.cover(img.place.Idx)
+			fbo = r.pather.stenciler.cover(img.cover.place.Idx)
 		case clipTypeIntersection:
 			fbo = r.pather.stenciler.intersections.fbos[img.place.Idx]
 		}
@@ -1325,7 +1330,6 @@ func (r *renderer) drawOp(with brush, isFBO bool, opOff, viewport image.Point, i
 	drc := img.clip.Add(opOff)
 
 	scale, off := clipSpaceTransform(drc, viewport)
-	var fbo FBO
 	fboIdx := 0
 	if isFBO {
 		fboIdx = 1
@@ -1338,16 +1342,35 @@ func (r *renderer) drawOp(with brush, isFBO bool, opOff, viewport image.Point, i
 		with.blit(m.material, isFBO, m.color, m.color1, m.color2, scale, off, m.opacity, m.uvTrans)
 		return
 	case clipTypePath:
-		fbo = r.pather.stenciler.cover(img.place.Idx)
+		fbo := r.pather.stenciler.cover(img.cover.place.Idx)
+		size := layout.FPt(img.clip.Size())
+		for clip, cover := range img.cover.parts(img.clip) {
+			part := img
+			part.clip = clip
+			if clip != img.clip {
+				from, to := layout.FPt(clip.Min.Sub(img.clip.Min)), layout.FPt(clip.Size())
+				part.material.uvTrans = m.uvTrans.Mul(f32.AffineId().
+					Scale(f32.Point{}, f32.Pt(to.X/size.X, to.Y/size.Y)).
+					Offset(f32.Pt(from.X/size.X, from.Y/size.Y)))
+			}
+			r.drawCovered(with, isFBO, opOff, viewport, part, fbo, cover)
+		}
 	case clipTypeIntersection:
-		fbo = r.pather.stenciler.intersections.fbos[img.place.Idx]
+		fbo := r.pather.stenciler.intersections.fbos[img.place.Idx]
+		r.drawCovered(with, isFBO, opOff, viewport, img, fbo, image.Rectangle{Max: img.clip.Size()}.Add(img.place.Pos))
 	}
+}
+
+// drawCovered draws img through what fbo has at cover.
+func (r *renderer) drawCovered(with brush, isFBO bool, opOff, viewport image.Point, img imageOp, fbo FBO, cover image.Rectangle) {
+	m := img.material
+	fboIdx := 0
+	if isFBO {
+		fboIdx = 1
+	}
+	scale, off := clipSpaceTransform(img.clip.Add(opOff), viewport)
 	r.ctx.BindTexture(1, fbo.tex)
-	uv := image.Rectangle{
-		Min: img.place.Pos,
-		Max: img.place.Pos.Add(drc.Size()),
-	}
-	coverScale, coverOff := texSpaceTransform(f32.FRect(uv), fbo.size)
+	coverScale, coverOff := texSpaceTransform(f32.FRect(cover), fbo.size)
 	p := with.coverer.pipelines[fboIdx][m.material]
 	r.ctx.BindPipeline(p.pipeline)
 	r.ctx.BindVertexBuffer(r.blitter.quadVerts, 0)
