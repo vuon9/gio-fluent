@@ -1,0 +1,25 @@
+2027-01-02 Several fonts in one text, and apps that open sooner
+		<p class="lead">A sentence can have bold words, code and colors, and is still one text to select and copy. A table can have lower rows than the rest of the app. On a Mac, apps open sooner and take less memory.</p>
+		{{picture "text-styles" "A text with bold, italic, crossed out and underlined words, and code"}}
+
+		<h3>New</h3>
+		<ul>
+			<li><b><code>Selectable.Styles</code></b> makes parts of a text bold, italic, code, crossed out, underlined or another color. The text still wraps, and a drag, a copy and Cmd-F go over all of it.</li>
+			<li><b><code>Table.Size</code></b> gives one table the row height of another size, such as <code>"compact"</code> for many rows in a roomy app. Its text stays as large as the app's.</li>
+			<li><b><code>rime.Unsorted</code></b> is the <code>SortBy</code> of a table whose rows have an order of their own. No title has an arrow until one is clicked.</li>
+		</ul>
+
+		<h3>Better</h3>
+		<ul>
+			<li><b>An app on a Mac opens sooner.</b> The window of the gallery, with a table of 500,000 rows, shows after 239 ms, from 340.</li>
+			<li><b>It takes less memory.</b> That window takes 295 MB right after scrolling, from 378, and 242 MB four seconds later, from 274. These are from a Mac with an M4, the middle of 3 runs, without the next change.</li>
+			<li><b>The Mac's own font</b> keeps about 25 MB less memory after some use.</li>
+			<li><b>Text fields</b> take the CPU about a third less time in each frame, and new text shows up sooner.</li>
+		</ul>
+
+		<div class="change"><h3>What to change in your app</h3>
+			<p>Most apps have to change nothing. Two things are different:</p>
+			<ul>
+				<li>If your app is dense, the rows and titles of its tables are 26 high now, from 24, so that the boxes and badges of two rows do not nearly touch.</li>
+				<li>If your app gives Gio fonts from <code>github.com/go-text/typesetting</code>, or takes them from it, import <code>gioui.org/gotext</code> in its place. rime's copy of Gio has its own copy of go-text now.</li>
+			</ul></div>
